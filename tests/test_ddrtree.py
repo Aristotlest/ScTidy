@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from scipy import linalg, sparse
 from scipy.sparse.csgraph import connected_components
-from sctidy.ddrtree import ddrtree, _tree, _update, _assign
+from sctidy.trajectory.ddrtree import ddrtree, _tree, _update, _assign
 
 
 def fixture(kind='branch'):

@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from anndata import AnnData, read_h5ad
-from sctidy import spatial_sct as sct
+from sctidy.spatial import sct
 
 
 def data(batches=2):
@@ -96,7 +96,7 @@ def test_independent_arithmetic_score(categorical, sampled):
 
 @pytest.mark.parametrize('bad', ['missing','unused','rank','regex','notcategorical','sampled_missing'])
 def test_all_libraries_preflight(bad, monkeypatch):
-    from sctidy import _sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
     a=data();a.obs['lib']=np.repeat(['ok','bad'],24)
     if bad=='missing': a.obs.loc[a.obs_names[-1],'batch']=np.nan
     if bad=='unused': a.obs['batch']=a.obs.batch.cat.add_categories(['C'])
@@ -167,7 +167,7 @@ def test_ineligible_gene_and_original_depth():
 
 
 def test_nonfinite_smooth_rejected(monkeypatch):
-    from sctidy import _sct_glmgampoi_pipeline as p
+    from sctidy._kernels import sct_glmgampoi_pipeline as p
     old=p._regularize_batch
     def invalid(*args,**kw):
         ans=old(*args,**kw);ans['parameters'][0,1]=np.nan;return ans

@@ -10,8 +10,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import sc_ambient_rna as m
-from sctidy._r_stats import p_adjust_bh
+from sctidy.qc import ambient_rna as m
+from sctidy._r.stats import p_adjust_bh
 from test_ambient_rna_auto import synthetic, fit
 
 

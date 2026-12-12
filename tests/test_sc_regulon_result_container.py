@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_regulon_inference import run_pyscenic_aucell, run_pyscenic_grn
+from sctidy.regulon.inference import run_pyscenic_aucell, run_pyscenic_grn
 
 ROOT = Path(__file__).resolve().parents[1]
 

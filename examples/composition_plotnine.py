@@ -8,8 +8,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sctidy.sample_analysis import summarize_composition
-from sctidy.visualization import plot_composition
+from sctidy.stats.sample_analysis import summarize_composition
+from sctidy.plotting.visualization import plot_composition
 
 obs = pd.DataFrame({
     'sample': ['s1', 's1', 's1', 's2', 's2'],

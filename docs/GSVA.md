@@ -19,7 +19,7 @@ Tests compare Gaussian and Poisson results to direct calls of the installed back
 ## Continuous score comparison
 
 ```python
-from sctidy.gsva_analysis import compare_score_conditions
+from sctidy.stats.gsva_analysis import compare_score_conditions
 comparison = compare_score_conditions(
     scores, sample_metadata=metadata, condition='condition',
     biological_unit='subject', reference='control', contrast='treated',

@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._gam_cs import CardinalCS, fit_cs
-from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+from sctidy._r.gam_cs import CardinalCS, fit_cs
+from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
 
 
 @pytest.mark.parametrize('case', json.loads(
@@ -49,7 +49,7 @@ def inputs():
     (Path(__file__).parent/'data/gam_cs_k25_r_reference.json').read_text())['cases'],
     ids=lambda case: case['id'])
 def test_k25_original_mgcv_reference(case):
-    from sctidy._gam_cs import GaussianCSREML
+    from sctidy._r.gam_cs import GaussianCSREML
     x, y = np.asarray(case['x']), np.asarray(case['y'])
     before = (x.copy(), y.copy())
     cs, model = fit_cs(x, y, k=25)
@@ -176,7 +176,7 @@ def test_gam_degenerate_context_and_missing_cells():
 
 def test_native_rejects_nonconvergence(monkeypatch):
     from types import SimpleNamespace
-    from sctidy import _gam_cs
+    from sctidy._r import gam_cs as _gam_cs
     monkeypatch.setattr(_gam_cs, 'minimize_scalar',
                         lambda *args, **kwargs: SimpleNamespace(success=False))
     x = np.linspace(0, 1, 60)
@@ -197,7 +197,7 @@ def test_k20_uses_accepted_shared_kernel():
     ], ids=lambda case: case['id'])
 def test_native_solver_all_validated_dimensions(case):
     """All public dimensions must use the Python profile REML, with R accuracy."""
-    from sctidy._gam_cs import GaussianCSREML
+    from sctidy._r.gam_cs import GaussianCSREML
     cs, model = fit_cs(np.asarray(case['x']), np.asarray(case['y']), k=case['k'])
     assert isinstance(model, GaussianCSREML)
     pred, _, half = model.predict(None, pd.DataFrame({'x': case['grid']}), ci=True)
@@ -216,7 +216,7 @@ def test_native_solver_all_validated_dimensions(case):
     ids=lambda case: case['id'])
 def test_k20_reml_with_fixed_original_penalty(case):
     """Isolate REML from the independently documented near-null orientation gap."""
-    from sctidy._gam_cs import GaussianCSREML
+    from sctidy._r.gam_cs import GaussianCSREML
     x, y = np.asarray(case['x']), np.asarray(case['y'])
     cs = CardinalCS(x, k=20)
     cs.penalty = np.asarray(case['raw_penalty'])

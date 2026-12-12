@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
-from sctidy.sc_sample_split import split_by_sample
-from sctidy.sc_annotation_transfer import transfer_cell_labels
-from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
+from sctidy.qc.sample_split import split_by_sample
+from sctidy.annotation.label_transfer import transfer_cell_labels
+from sctidy.plotting.embedding_plotting import prepare_umap, plot_umap
 
 
 def data():
@@ -50,7 +50,7 @@ def test_subcluster_fallback_categories_overwrite_and_inplace():
 
 
 def test_manual_original_preserves_na():
-    from sctidy.sc_annotation import annotate_cells_manual
+    from sctidy.annotation.manual_labels import annotate_cells_manual
     a = data()
     out = annotate_cells_manual(a, groupby='parent', mapping={'A': 'new'},
                                 column='mapped', unmapped='original')

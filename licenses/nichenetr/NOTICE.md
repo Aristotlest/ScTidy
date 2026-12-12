@@ -12,7 +12,7 @@ No R runtime is used.
 - Upstream licence: `License: GPL-3` (upstream DESCRIPTION reproduced as
   `UPSTREAM-DESCRIPTION`). The full GNU GPL version 3 text is in `COPYING`.
 - The derived module is distributed under GPL version 3 terms. R's `GPL-3` field does not
-  by itself grant "or later" permission, so `sc_nichenet.py` is treated as GPL-3.0-only
+  by itself grant "or later" permission, so `communication/nichenet.py` is treated as GPL-3.0-only
   inside the GPL-3.0-or-later scTidy distribution.
 - Behaviour of ROCR 1.0-12 (`prediction`/`performance`, GPL (>= 2)) and caTools 1.18.4
   (`trapz`, GPL-3), as called by nichenetr, is reproduced; the Seurat 6.0.0 `FindMarkers`

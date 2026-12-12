@@ -6,7 +6,7 @@ import pytest
 
 skmisc_loess = pytest.importorskip('skmisc.loess')
 
-from sctidy import scanpy_workflow as sw
+from sctidy.pp import scanpy_workflow as sw
 
 
 class _FakeLoess:

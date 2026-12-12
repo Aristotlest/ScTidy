@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
+from sctidy.clustering.clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
 
 RSCRIPT = _paths.RSCRIPT
 R_SCRIPT = _paths.r_script('plot_clustree_overlay.R')
@@ -382,7 +382,7 @@ def test_r_errors_are_python_errors(oracle, name):
 
 
 def test_r_number_formatting(oracle, tmp_path):
-    from sctidy.sc_clustree_plotting import _r_num
+    from sctidy.clustering.clustree_plotting import _r_num
     values = [0.1 + 0.2, 1 / 3, 123456.7, 1e15, 1e-5, 0.1234567890123456, 100, 0.001, 2.5e-4, 1e5, 123456,
               1e-4, 1234567, 100000.5, 1e16, 12345678901234567, 2e5, 1.5, 0.0, 12.0, 0.30000000000000004]
     script = ('x <- scan("in.txt", quiet = TRUE); writeLines(paste0("r", x), "out.txt")')

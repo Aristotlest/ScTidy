@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from sctidy import pipeline_interactive as pi
+from sctidy.core import pipeline_interactive as pi
 if importlib.util.find_spec('IPython') is not None:
     from IPython.core.interactiveshell import InteractiveShell
 else:
@@ -102,7 +102,7 @@ class InteractivePipelineTests(unittest.TestCase):
         self.assertFalse(pi.pipeline_enabled(None))
 
     def test_absolute_path_reload_state_recognition(self):
-        spec = importlib.util.spec_from_file_location('_pipeline_interactive_reload_test', ROOT / 'sctidy' / 'pipeline_interactive.py')
+        spec = importlib.util.spec_from_file_location('_pipeline_interactive_reload_test', ROOT / 'sctidy' / 'core' / 'pipeline_interactive.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module.enable_pipeline(self.shell)
@@ -216,12 +216,12 @@ class AdapterStandaloneTests(unittest.TestCase):
     def test_load_compiler_ignores_unrelated_modules_without_file(self):
         for filename in ('missing', None):
             with self.subTest(filename=filename):
-                unrelated = types.ModuleType('sctidy.pipeline')
+                unrelated = types.ModuleType('sctidy.core.pipeline')
                 if filename is None:
                     unrelated.__file__ = None
-                with patch.dict(sys.modules, {'sctidy.pipeline': unrelated}):
+                with patch.dict(sys.modules, {'sctidy.core.pipeline': unrelated}):
                     compiler = pi._load_compiler()
-                    self.assertEqual(Path(compiler.__file__).resolve(), ROOT / 'sctidy' / 'pipeline.py')
+                    self.assertEqual(Path(compiler.__file__).resolve(), ROOT / 'sctidy' / 'core' / 'pipeline.py')
                     self.assertEqual(compiler.exec_pipeline('result = 2 >>> str()')['result'], '2')
 
 

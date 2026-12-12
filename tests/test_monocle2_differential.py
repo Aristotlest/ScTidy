@@ -4,7 +4,10 @@ import pytest
 from scipy import sparse
 from scipy.stats import nbinom, chi2, poisson
 from scipy.optimize import minimize_scalar
-from sctidy.monocle2_differential import run_monocle2_differential_gene_test, select_monocle2_ordering_genes
+from sctidy.trajectory.monocle2_differential import (
+    run_monocle2_differential_gene_test,
+    select_monocle2_ordering_genes,
+)
 
 
 def fixture():

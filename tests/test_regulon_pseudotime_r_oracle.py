@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_pseudotime import _pseudotime_bins, analyze_pyscenic_pseudotime_by_cell
+from sctidy.regulon.pseudotime import _pseudotime_bins, analyze_pyscenic_pseudotime_by_cell
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('analyze_pyscenic_pseudotime.R')

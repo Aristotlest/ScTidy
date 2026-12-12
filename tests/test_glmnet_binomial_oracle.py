@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import _glmnet_binomial as gb
+from sctidy._r import glmnet_binomial as gb
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'glmnet_binomial' / 'fixture'
 CASES = {'balanced': 0.5, 'lasso': 1.0, 'wide': 0.5}

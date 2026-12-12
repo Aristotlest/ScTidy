@@ -18,8 +18,8 @@ from scipy import sparse
 
 import anndata as ad
 
-from sctidy.monocle2_trajectory import run_monocle2_trajectory, fit_monocle2_trajectory
-from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
+from sctidy.trajectory.monocle2_trajectory import run_monocle2_trajectory, fit_monocle2_trajectory
+from sctidy.trajectory.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
 
 
 def main():

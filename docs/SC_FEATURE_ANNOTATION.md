@@ -22,8 +22,8 @@ The code below uses the internal human SQLite database shipped with the source d
 
 ```python
 import pandas as pd
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
 
 counts = pd.DataFrame(
     [[3, 2, 1], [0, 1, 0]],

@@ -34,8 +34,8 @@ from scipy import io as spio
 from scipy import sparse
 
 import r_oracle_switch
-from sctidy import sc_sctransform as sct
-from sctidy._sct_sampling import _r_row_stats
+from sctidy.pp import sctransform as sct
+from sctidy._kernels.sct_sampling import _r_row_stats
 
 RSCRIPT = _paths.RSCRIPT
 RTOL = 0.03

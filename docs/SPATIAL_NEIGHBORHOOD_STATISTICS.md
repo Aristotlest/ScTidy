@@ -7,7 +7,7 @@ Complete linear example: [`examples/spatial_neighborhood_statistics.py`](../exam
 ## Within-library enrichment / avoidance
 
 ```python
-from sctidy.spatial_neighborhood_statistics import spatial_neighborhood_enrichment
+from sctidy.spatial.neighborhood_statistics import spatial_neighborhood_enrichment
 edge_statistics = spatial_neighborhood_enrichment(
     adata, graph_key='spatial_connectivities', library_column='library_id',
     annotation_column='cell_type', n_permutations=999, random_seed=42,
@@ -65,7 +65,7 @@ High-cost runs are not authorized automatically; for large analyses the caller m
 ## From library residuals to patient inference
 
 ```python
-from sctidy.spatial_neighborhood_statistics import compare_spatial_neighborhoods
+from sctidy.spatial.neighborhood_statistics import compare_spatial_neighborhoods
 result = compare_spatial_neighborhoods(
     edge_statistics, libraries=library_metadata,
     patient_column='patient_id', sample_column='sample_id', condition_column='condition',

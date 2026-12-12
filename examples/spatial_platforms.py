@@ -12,9 +12,9 @@ import pandas as pd
 from scipy import io, sparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+from sctidy.io.spatial_io import read_visium, read_visium_hd, read_stereoseq
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
 
 with tempfile.TemporaryDirectory(prefix='sctidy-spatial-') as temporary:
     root = Path(temporary)

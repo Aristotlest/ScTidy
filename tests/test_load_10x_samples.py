@@ -18,8 +18,8 @@ import pytest
 from scipy import io, sparse
 
 import _paths
-from sctidy.object_io import _r_make_unique, load_samples
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.io.object_io import _r_make_unique, load_samples
+from sctidy.core.tidy_object import sctidy_object
 
 R_DIR = Path(_paths.R_SCRIPTS_DIR)
 HAVE_R = (os.path.exists(_paths.RSCRIPT) and (R_DIR / 'load_10x_samples.R').is_file()
@@ -276,8 +276,8 @@ def test_platform_is_required_and_checked(tmp_path):
 
 def test_removed_names_are_gone():
     import sctidy
-    import sctidy.object_io as object_io
-    import sctidy.spatial_io as spatial_io
+    import sctidy.io.object_io as object_io
+    import sctidy.io.spatial_io as spatial_io
     for name in ('load_10x_samples', 'find_10x_sample_paths'):
         assert not hasattr(object_io, name) and not hasattr(sctidy, name)
     assert not hasattr(spatial_io, 'read_visium_list')
@@ -310,7 +310,7 @@ writeLines(toJSON(list(genes = rownames(m), cells = colnames(m), i = x@i, j = x@
 @pytest.mark.skipif(not HAVE_R, reason='reference R or r_scripts missing')
 def test_sample_merge_matches_seurat_merge(tmp_path):
     """Samples filtered by min_cells hold different genes; the merge must equal Seurat merge."""
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     s1, s2 = _fixture(tmp_path / 'data')
     # make the per-sample gene sets differ: S2 detects 'EDGE' in 3+ cells, S1 only in 2
     s2_dir = tmp_path / 'data2' / 'S2'

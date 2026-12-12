@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
 
 
 def synthetic():
@@ -30,7 +30,10 @@ def test_auto_counts_ddrtree_order_plot():
     assert (a['cells']['metadata:State'] == 0).all()
     assert a['parameters']['random_seed'] == 42
     assert np.isfinite(a['cells'].Pseudotime).all()
-    from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
+    from sctidy.trajectory.monocle_trajectory_plotting import (
+        prepare_monocle_trajectory,
+        plot_monocle_trajectory,
+    )
     frame = a['cells']
     obj = prepare_monocle_trajectory(frame[['x', 'y']], frame.drop(columns=['x', 'y', 'cell_id']),
                                      nodes=a['nodes'], edges=a['edges'])
@@ -40,7 +43,7 @@ def test_auto_counts_ddrtree_order_plot():
 
 
 def test_explicit_genes_bypass(monkeypatch):
-    from sctidy import monocle2_differential
+    from sctidy.trajectory import monocle2_differential
     def fail(*args, **kwargs):
         raise AssertionError('DE must not run')
     monkeypatch.setattr(monocle2_differential, 'select_monocle2_ordering_genes', fail)

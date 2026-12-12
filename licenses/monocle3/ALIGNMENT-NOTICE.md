@@ -5,7 +5,7 @@ Source: Bio-Babel/Monocle3-python, commit
 `monocle3/alignment.py` and `_batchelor.py` are the direct Python inputs.
 Original Artistic-2.0 declaration, original LICENSE pointer, full Artistic text
 and underlying Monocle3 MIT copyright/disclaimer are retained in this directory.
-Distinct modified names: `monocle3_alignment.py` and `_monocle3_mnn.py`.
+Distinct modified names: `trajectory/monocle3_alignment.py` and `trajectory/_monocle3_mnn.py`.
 Original package is neither installed, imported nor replaced by these modules.
 Source SHA256 inventory and modification hashes: ALIGNMENT-SOURCES.json.
 
@@ -18,7 +18,7 @@ contributor); BiocNeighbors 2.0.1 (GPL-3; Aaron Lun, author/maintainer/copyright
 holder). No years or extra copyright claims are invented. Their complete
 original DESCRIPTION metadata is retained as BATCHELOR-DESCRIPTION and
 BIOCNEIGHBORS-DESCRIPTION. GPL-3.txt is the unmodified full R-distributed GPL-3.
-The reducedMNN modified core `_monocle3_mnn.py`, including its R-reference
+The reducedMNN modified core `trajectory/_monocle3_mnn.py`, including its R-reference
 adaptations, is supplied under GPL-3, preserving the Python source's Artistic
 notices as well. This is not a claim that upstream Python's single Artistic
 label removes the underlying GPL requirements. Combined distribution must

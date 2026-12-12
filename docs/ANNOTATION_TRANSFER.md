@@ -9,7 +9,7 @@ Empty objects and zero shared barcodes are rejected. IDs use `single_cell._valid
 Default copying detaches ordinary nested metadata in obs/var/raw.var/uns and aligned DataFrames in obsm/varm/raw.varm, including their attrs, using existing local copy helpers. Raw expression matrices are not rebuilt. This does not promise isolation for malicious/custom deepcopy implementations or resource failures.
 
 ```python
-from sctidy.sc_annotation_transfer import transfer_cell_labels
+from sctidy.annotation.label_transfer import transfer_cell_labels
 
 annotated = transfer_cell_labels(
     target, reference, columns=['cell_type'],

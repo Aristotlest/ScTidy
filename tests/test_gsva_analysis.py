@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from sctidy.gsva_analysis import run_gsva
+from sctidy.stats.gsva_analysis import run_gsva
 
 
 class GsvaAnalysisTests(unittest.TestCase):
@@ -92,7 +92,7 @@ class GsvaAnalysisTests(unittest.TestCase):
         # Keep backend failures and extreme floating-point probes out of pytest's process.
         code = """
 import pandas as pd
-from sctidy.gsva_analysis import run_gsva
+from sctidy.stats.gsva_analysis import run_gsva
 x = pd.DataFrame([[1,2,3],[3,2,1],[2,4,1],[5,3,2],[1,1,2],[4,2,5]],
                   index=['001','A','b','c','d','e'], columns=['s1','s2','s3'])
 for scale in (1e-308, 1e160):
@@ -132,7 +132,7 @@ else:
 
     @unittest.skipUnless(importlib.util.find_spec('gseapy'), 'optional gseapy backend not installed')
     def test_pipeline(self):
-        from sctidy.pipeline import exec_pipeline
+        from sctidy.core.pipeline import exec_pipeline
         ns = {"expression": self.expression, "sets": self.sets, "run_gsva": run_gsva}
         exec_pipeline("result = expression >>> run_gsva(gene_sets=sets, min_gene_set_size=2, max_gene_set_size=4)", namespace=ns)
         pd.testing.assert_frame_equal(ns["result"], run_gsva(self.expression, gene_sets=self.sets, min_gene_set_size=2, max_gene_set_size=4))

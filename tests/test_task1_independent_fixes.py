@@ -4,9 +4,9 @@ import warnings
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_qc import calculate_gene_qc
-from sctidy.sc_qc_flags import filter_flagged_cells, summarize_cell_retention
-from sctidy.sc_doublets import remove_doublets, VERSION
+from sctidy.qc.metrics import calculate_gene_qc
+from sctidy.qc.flags import filter_flagged_cells, summarize_cell_retention
+from sctidy.qc.doublets import remove_doublets, VERSION
 
 
 class IndependentFixTests(unittest.TestCase):

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 from numpy.testing import assert_allclose
-from sctidy.bulk_limma import run_bulk_limma
+from sctidy.stats.bulk_limma import run_bulk_limma
 from sctidy._vendor.tmm import tmm_normalization, filter_by_cpm
 
 
@@ -107,11 +107,11 @@ class BulkLimmaTests(unittest.TestCase):
             run_bulk_limma(self.c, self.m, condition='group', biological_unit='unit')
 
     def test_backend_na_family(self):
-        from sctidy import bulk_limma
+        from sctidy.stats import bulk_limma
         real=bulk_limma.e_bayes
         def inject(*args,**kwargs):
             f=real(*args,**kwargs); f['p_value'][0,0]=np.nan; return f
-        with patch('sctidy.bulk_limma.e_bayes',side_effect=inject):
+        with patch('sctidy.stats.bulk_limma.e_bayes',side_effect=inject):
             t=self.run_model()['df']['B - A']
         p=t.loc[t.passed_filter,'p_value'].to_numpy(); filled=np.where(np.isnan(p),1,p); ix=np.argsort(filled)
         q=np.minimum.accumulate((filled[ix]*len(p)/np.arange(1,len(p)+1))[::-1])[::-1].clip(0,1)

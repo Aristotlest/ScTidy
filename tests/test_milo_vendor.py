@@ -29,11 +29,16 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.dimensionality import build_neighbors
-from sctidy.history import get_history, methods_text
-from sctidy.sc_milo import (RESULT_COLUMNS, annotate_milo_nhoods, annotate_milo_nhoods_continuous,
-                            build_milo_nhoods, run_milo_da)
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.pp.dimensionality import build_neighbors
+from sctidy.core.history import get_history, methods_text
+from sctidy.stats.milo import (
+    RESULT_COLUMNS,
+    annotate_milo_nhoods,
+    annotate_milo_nhoods_continuous,
+    build_milo_nhoods,
+    run_milo_da,
+)
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'sctidy' / '_vendor' / 'milo'
@@ -364,7 +369,7 @@ def test_runtime_closure_imports_no_upstream_and_vendor_provenance(tmp_path):
         import warnings
         import numpy as np, pandas as pd, anndata as ad
         from scipy import sparse
-        from sctidy.sc_milo import build_milo_nhoods, run_milo_da, annotate_milo_nhoods
+        from sctidy.stats.milo import build_milo_nhoods, run_milo_da, annotate_milo_nhoods
         rng = np.random.default_rng(2)
         n, k = 240, 8
         x = np.concatenate([rng.normal(0, 1, (n // 2, 3)), rng.normal(4, 1, (n // 2, 3))])
@@ -410,7 +415,7 @@ def test_runtime_closure_imports_no_upstream_and_vendor_provenance(tmp_path):
     assert result.stdout.strip() == 'vendored milo smoke passed'  # pydeseq2 quiet=True
 
 
-_SUM_IMPORT = (b'\nfrom ..._numba_sum import sequential_sum as _sequential_sum'
+_SUM_IMPORT = (b'\nfrom ..._utils.numba_sum import sequential_sum as _sequential_sum'
                b'  # scTidy: np.sum in njit -> fastmath-independent sum\n')
 
 

@@ -14,8 +14,8 @@ from scipy import sparse
 from scipy.special import gammaln
 from scipy.optimize import minimize, root
 
-from sctidy.spatial_sct import sctransform_v2, sctransform_glmgampoi, sctransform_glmgampoi_offset
-from sctidy._sct_glmgampoi_pipeline import _fit_nonreg, _derive_options
+from sctidy.spatial.sct import sctransform_v2, sctransform_glmgampoi, sctransform_glmgampoi_offset
+from sctidy._kernels.sct_glmgampoi_pipeline import _fit_nonreg, _derive_options
 from test_spatial_sct_v2 import fixture
 
 
@@ -313,7 +313,7 @@ def test_invalid_preflight(bad):
     if bad == 'duplicate': options['nonreg_predictors']=['z','z']
     if bad == 'bool': a.obs['z']=True
     # Each public fit route is forbidden, including failures in later libraries.
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('fit started')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('fit started')):
         with pytest.raises((ValueError, TypeError)):
             call(a, **options)
 
@@ -325,7 +325,7 @@ def test_poisson_ineligible_and_injected_failure():
     b,d = _fit_nonreg(y,pars,np.ones((40,1)),x)
     assert d['fit_status'].tolist() == ['poisson_supplied','ineligible']
     assert np.isnan(b[1]).all() and np.isfinite(b[0]).all()
-    with patch('sctidy._sct_glmgampoi_model.fit_glmgampoi', return_value=dict(
+    with patch('sctidy._kernels.sct_glmgampoi_model.fit_glmgampoi', return_value=dict(
             diagnostics=[dict(usable=False,status='injected')],beta=np.zeros((1,2)))):
         with pytest.raises(ValueError,match='injected'):
             _fit_nonreg(y,pars,np.ones((40,1)),x)
@@ -348,7 +348,7 @@ def test_library_sources_isolation_dense_failure(tmp_path):
     other = call(dense, kind='design', library_column='library')
     np.testing.assert_array_equal(other.layers['sct_residuals'], single.layers['sct_residuals'])
     before = a.X.copy()
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_nonreg', side_effect=ValueError('injected nonreg failure')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_nonreg', side_effect=ValueError('injected nonreg failure')):
         with pytest.raises(ValueError, match='injected nonreg failure'):
             call(a, kind='design')
     assert 'sct_glmgampoi' not in a.uns and 'sct_residuals' not in a.layers
@@ -358,6 +358,6 @@ def test_library_sources_isolation_dense_failure(tmp_path):
 def test_library_preflight_before_any_fit():
     a=data(); a.obs['library']=['A']*8+['B']*8
     a.obs.loc[a.obs_names[8:],'z']=1.
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_v2',side_effect=AssertionError('fit started')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_v2',side_effect=AssertionError('fit started')):
         with pytest.raises(ValueError,match='nonreg design'):
             call(a,library_column='library')

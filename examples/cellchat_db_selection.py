@@ -19,7 +19,11 @@ def main():
     import numpy as np
     import pandas as pd
     import anndata as ad
-    from sctidy.sc_cellchat import import_cellchat_db, select_cellchat_resource, infer_cellchat_native
+    from sctidy.communication.cellchat import (
+        import_cellchat_db,
+        select_cellchat_resource,
+        infer_cellchat_native,
+    )
     metadata = dict(species='human', package_version='2.2.0',
         source_commit='623f48f7bb0ddf3b317055d1581150fcc5fad4e3',
         schema='CellChatDB-2.2.0-native', database_version='CellChatDB v1+v2',

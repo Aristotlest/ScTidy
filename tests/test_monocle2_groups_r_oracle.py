@@ -36,10 +36,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle2_beam import identify_monocle2_branch_genes
-from sctidy.monocle2_differential import (add_monocle2_custom_group, compare_monocle2_groups,
-                                   compare_monocle2_states)
-from sctidy.monocle2_volcano_plotting import prepare_monocle2_branch_volcano
+from sctidy.trajectory.monocle2_beam import identify_monocle2_branch_genes
+from sctidy.trajectory.monocle2_differential import (
+    add_monocle2_custom_group,
+    compare_monocle2_groups,
+    compare_monocle2_states,
+)
+from sctidy.trajectory.monocle2_volcano_plotting import prepare_monocle2_branch_volcano
 
 RSCRIPT = Path(_paths.RSCRIPT)
 R_SOURCE = _paths.r_script('compare_monocle2_groups.R')

@@ -44,7 +44,7 @@ def noise(seed=0):
 @lru_cache(maxsize=None)
 def clean_trajectory():
     """Rooted at the State holding most trunk cells (replicated BEAM needs a root-State leaf)."""
-    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+    from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
     counts, meta = tree()
     genes = list(counts.index)
     first = fit_monocle2_trajectory(counts, meta, ordering_genes=genes, **TRAJECTORY_KWARGS)
@@ -56,7 +56,7 @@ def clean_trajectory():
 
 @lru_cache(maxsize=None)
 def noise_trajectory():
-    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+    from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
     counts, meta = noise()
     result = fit_monocle2_trajectory(counts, meta, ordering_genes=list(counts.index), **TRAJECTORY_KWARGS)
     return counts, meta, result
@@ -64,7 +64,7 @@ def noise_trajectory():
 
 @lru_cache(maxsize=None)
 def stability(kind, n_resamples=6):
-    from sctidy.monocle2_ext_stability import assess_monocle2_trajectory_stability
+    from sctidy.trajectory.monocle2_ext_stability import assess_monocle2_trajectory_stability
     counts, meta, result = clean_trajectory() if kind == 'clean' else noise_trajectory()
     return assess_monocle2_trajectory_stability(counts, meta, result, n_resamples=n_resamples,
                                                 trajectory_kwargs=TRAJECTORY_KWARGS)

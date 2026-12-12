@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_anchor_transfer import find_transfer_anchors, transfer_anchor_labels, _weight_matrix
+from sctidy.annotation.anchor_transfer import find_transfer_anchors, transfer_anchor_labels, _weight_matrix
 
 R = _paths.RSCRIPT
 # Same explicit library as the filter oracle (the reference R library).
@@ -34,7 +34,7 @@ def find(a,b,**kw):
 
 
 def test_default_features_and_filter_boundaries():
-    from sctidy.sc_anchor_transfer import run_seurat_label_transfer
+    from sctidy.annotation.anchor_transfer import run_seurat_label_transfer
     a,b,labels = fixture()
     with pytest.raises(ValueError, match='highly_variable'):
         find(a,b,features=None)
@@ -78,7 +78,7 @@ def test_default_features_invalid_or_empty(values):
 
 
 def test_top_dim_features_r_balanced_rounding():
-    from sctidy.sc_anchor_transfer import _top_dim_features
+    from sctidy.annotation.anchor_transfer import _top_dim_features
     # Five available genes: R round(5/2)=2, so the middle gene is excluded.
     # Four extremes first appear at nfeatures=3 (round(3/2)=2).
     np.testing.assert_array_equal(_top_dim_features(np.array([[-4.],[-1.],[0.],[2.],[3.]])),
@@ -229,7 +229,7 @@ def test_input_boundaries():
 
 
 def test_exact_ties_and_zero_bandwidth():
-    from sctidy.sc_anchor_transfer import _neighbors
+    from sctidy.annotation.anchor_transfer import _neighbors
     ix,dist = _neighbors(np.array([[0.],[0.],[1.]]),np.array([[0.]]),3)
     np.testing.assert_array_equal(ix,[[0,1,2]])
     anchors = pd.DataFrame(dict(query_cell=['a','b'],score=[1.,1.]))
@@ -238,7 +238,7 @@ def test_exact_ties_and_zero_bandwidth():
 
 
 def test_clipped_scaling_and_thin_wrapper(tmp_path):
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     a,b,_ = fixture()
     result = sctidy_object(b).find_transfer_anchors(a, features=list(a.var_names),
         reference_source='X',query_source='X',expression_scale='LogNormalize',

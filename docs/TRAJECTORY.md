@@ -3,7 +3,7 @@
 `sc_trajectory.run_paga` and `run_dpt` are independent Scanpy alternatives requiring an explicit existing neighbors graph. They do not normalize data, build neighbors, select features, plot, or infer a Monocle-style principal graph.
 
 ```python
-from sctidy.sc_trajectory import run_paga, run_dpt
+from sctidy.trajectory.paga import run_paga, run_dpt
 
 paga = run_paga(adata, groupby='celltype', neighbors_key='neighbors')
 ordered = run_dpt(paga, root_cell='barcode-001', neighbors_key='neighbors')

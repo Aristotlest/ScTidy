@@ -45,9 +45,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._rplot_scales import r_col2hex
-from sctidy.gsea_plotting import plot_preranked_gsea_gene, prepare_preranked_gsea_curve
-from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+from sctidy.plotting._rplot_scales import r_col2hex
+from sctidy.stats.gsea_plotting import plot_preranked_gsea_gene, prepare_preranked_gsea_curve
+from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
 
 RSCRIPT = _paths.RSCRIPT
 R_GSEA = _paths.r_script('plot_preranked_gsea_gene.R')

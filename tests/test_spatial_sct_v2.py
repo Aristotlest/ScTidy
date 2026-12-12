@@ -12,8 +12,12 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.spatial_sct import (sctransform_v2, sctransform_nb, sctransform_nb_offset,
-                         sctransform_glmgampoi_offset)
+from sctidy.spatial.sct import (
+    sctransform_v2,
+    sctransform_nb,
+    sctransform_nb_offset,
+    sctransform_glmgampoi_offset,
+)
 import r_oracle_switch
 
 
@@ -73,7 +77,7 @@ def test_arithmetic_nonmutation_metadata_serialization(fitted, tmp_path):
 
 
 def test_preflight_and_cross_entry_collisions():
-    from sctidy import _sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
     with patch.object(pipe, '_fit_library_v2', side_effect=AssertionError('must not fit')):
         for opts in [dict(n_cells=-1), dict(n_genes=-1), dict(n_cells=False),
                      dict(n_genes=True), dict(n_cells='all'), dict(n_genes=1.5),
@@ -133,7 +137,7 @@ def test_sources_match_explicit_counts(fitted):
 
 
 def test_seed_forwarding_without_rng():
-    from sctidy import spatial_sct
+    from sctidy.spatial import sct as spatial_sct
     with patch.object(spatial_sct, '_sctransform', return_value='sentinel') as f:
         assert run(fixture(), random_seed=73) == 'sentinel'
         assert f.call_args.kwargs['seed'] == 73 and f.call_args.kwargs['method'] == 'v2'
@@ -147,7 +151,7 @@ def test_boundaries_and_explicit_failure():
     assert np.isnan(out.layers['sct_residuals'][:, [0, 2]]).all()
     assert out.layers['sct_corrected'][:, [0, 2]].nnz == 0
     assert np.isfinite(out.layers['sct_residuals'][:, 1]).all()
-    from sctidy import _sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
     with patch.object(pipe, '_fit_depth_offset_model', side_effect=ValueError('scientific failure')):
         with pytest.raises(ValueError, match='scientific failure'): run(fixture())
     assert 'sct_v2' not in a.uns
@@ -228,7 +232,7 @@ writeLines('Actual v2 equals explicit offset under pinned all-cell/all-gene opti
 @pytest.mark.skipif(not r_oracle_switch.opt_in('SCT_RUN_R_ORACLE'), reason=r_oracle_switch.reason('SCT_RUN_R_ORACLE'))
 def test_actual_pinned_v2_r_oracle(fitted, tmp_path):
     # Frozen tolerances in SPEC.md: 3%/0.03 scientific estimates, one integer UMI.
-    from sctidy._sct_glmgampoi_pipeline import _fit_library_v2
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fit_library_v2
     root = Path(os.environ.get('SCT_V2_ORACLE_DIR', str(tmp_path)))
     root.mkdir(parents=True, exist_ok=True)
     a, public = fitted

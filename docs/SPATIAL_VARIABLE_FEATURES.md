@@ -79,7 +79,7 @@ Seurat object compatibility or scientific validation on real samples.
 import anndata as ad
 import numpy as np
 from scipy import sparse
-from sctidy.spatial_variable_features import find_spatially_variable_features
+from sctidy.spatial.variable_features import find_spatially_variable_features
 
 xy = np.array([(x, y) for y in range(9) for x in range(9)], dtype=float)
 a = ad.AnnData(sparse.csr_matrix(np.column_stack([xy[:, 0], xy.sum(1) % 2])))

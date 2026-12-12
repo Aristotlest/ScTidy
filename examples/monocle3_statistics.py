@@ -7,12 +7,25 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from anndata import AnnData
-from sctidy.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
-from sctidy.monocle3_clustering import cluster_monocle3_cells
-from sctidy.monocle3_trajectory import learn_monocle3_graph, order_monocle3_cells, plot_monocle3_graph
-from sctidy.monocle3_graph_test import run_monocle3_graph_test
-from sctidy.monocle3_models import fit_monocle3_models, get_monocle3_coefficient_table, evaluate_monocle3_fits, compare_monocle3_models, predict_monocle3_models
-from sctidy.monocle3_gene_modules import find_monocle3_gene_modules, aggregate_monocle3_gene_expression
+from sctidy.trajectory.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
+from sctidy.trajectory.monocle3_clustering import cluster_monocle3_cells
+from sctidy.trajectory.monocle3_trajectory import (
+    learn_monocle3_graph,
+    order_monocle3_cells,
+    plot_monocle3_graph,
+)
+from sctidy.trajectory.monocle3_graph_test import run_monocle3_graph_test
+from sctidy.trajectory.monocle3_models import (
+    fit_monocle3_models,
+    get_monocle3_coefficient_table,
+    evaluate_monocle3_fits,
+    compare_monocle3_models,
+    predict_monocle3_models,
+)
+from sctidy.trajectory.monocle3_gene_modules import (
+    find_monocle3_gene_modules,
+    aggregate_monocle3_gene_expression,
+)
 
 
 def run_example():

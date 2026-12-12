@@ -18,8 +18,8 @@ from matplotlib.collections import PathCollection
 from matplotlib.figure import Figure
 from scipy import sparse
 
-from sctidy.cellrank_analysis import plot_cellrank_result, run_cellrank_fate
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.trajectory.cellrank_analysis import plot_cellrank_result, run_cellrank_fate
+from sctidy.core.tidy_object import sctidy_object
 
 PY_SCRIPTS = Path(_paths.setting('SCTIDY_PY_SCRIPTS') or _paths.MISSING_DIR)
 STATES = {'A': ['end_A'], 'B': ['end_B'], 'C': ['end_C1', 'end_C2']}

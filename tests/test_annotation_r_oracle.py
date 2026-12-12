@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_annotation import annotate_clusters
-from sctidy.sc_annotation_transfer import transfer_cell_labels
+from sctidy.annotation.manual_labels import annotate_clusters
+from sctidy.annotation.label_transfer import transfer_cell_labels
 
 RSCRIPT = _paths.RSCRIPT
 RDIR = _paths.R_SCRIPTS_DIR

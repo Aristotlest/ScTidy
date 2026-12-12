@@ -84,7 +84,7 @@ official_source, ORACLE_DIR = resolved
 sys.path.insert(0, str(PROJECT))
 import numpy as np
 import pandas as pd
-from sctidy import sc_integration as adapter
+from sctidy.integration import harmony as adapter
 from sctidy._vendor import harmony as vendor_package
 from sctidy._vendor.harmony import harmony as internal
 
@@ -169,7 +169,7 @@ class ActualTests(unittest.TestCase):
                     exact(a.Z_corr, b.Z_corr)
 
     def test_actual_adapter_full_equivalence(self):
-        from sctidy.sc_tidy_object import sctidy_object
+        from sctidy.core.tidy_object import sctidy_object
         for dtype in (np.float32, np.float64, np.int32):
             for wrapped in (False, True):
                 for inplace in (False, True):
@@ -182,7 +182,7 @@ class ActualTests(unittest.TestCase):
                     bb = sctidy_object(b) if wrapped else b
                     kw = dict(batch_column='batch', inplace=inplace, random_seed=7, max_iter_harmony=2, max_iter_kmeans=3)
                     state = np.random.get_state()
-                    with patch('sctidy.history.datetime', FrozenClock):
+                    with patch('sctidy.core.history.datetime', FrozenClock):
                         # Current adapter with the oracle substituted at its import of the vendored backend.
                         with patch.dict(sys.modules, {'sctidy._vendor.harmony.harmony': oracle}), \
                                 patch.object(vendor_package, 'harmony', oracle), \

@@ -3,7 +3,7 @@
 `sc_doublets.run_scrublet` (wrapper `sctidy_object.run_scrublet`) wraps the embedded official Scrublet 0.2.3 scoring closure in `_vendor/scrublet/` without replacing simulation, preprocessing, PCA, neighbor scoring or thresholding. Run after explicit QC filtering and before normalization. Declare integer counts with `source='X'`, `'layer:counts'` or `'raw'`, and an independent capture-library `library_column`; sample/donor/batch is not inferred to be a capture.
 
 ```python
-from sctidy.sc_doublets import run_scrublet, remove_doublets
+from sctidy.qc.doublets import run_scrublet, remove_doublets
 scored = run_scrublet(adata, source='layer:counts', library_column='capture', random_seed=42)
 filtered = remove_doublets(scored, unassessed='keep')
 ```

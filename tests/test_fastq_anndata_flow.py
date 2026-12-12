@@ -11,10 +11,10 @@ import nbformat
 import pytest
 from scipy import sparse
 
-from sctidy import fastq_workflow as fw
-from sctidy import starsolo_workflow as sw
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.scanpy_workflow import normalize_log1p
+from sctidy.fastq import omics_workflow as fw
+from sctidy.fastq import starsolo_workflow as sw
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.pp.scanpy_workflow import normalize_log1p
 from test_fastq_workflow import synthetic_cellranger
 from test_starsolo_workflow import inputs, solo
 

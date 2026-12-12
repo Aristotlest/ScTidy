@@ -22,7 +22,7 @@ class InvalidMissingColorTests(unittest.TestCase):
             raise unittest.SkipTest(f'Plot dependencies unavailable: {exc}') from exc
         cls.mpl.use('Agg')  # Test-only; implementation must not change rcParams.
         cls.plt = importlib.import_module('matplotlib.pyplot')
-        cls.v = importlib.import_module('sctidy.visualization')
+        cls.v = importlib.import_module('sctidy.plotting.visualization')
 
     def setUp(self):
         self.existing = set(self.plt.get_fignums())

@@ -6,10 +6,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
-from sctidy.sc_regulon_plotting import plot_pyscenic_sample_diagnostics
-from sctidy.monocle2_plotting import plot_monocle2_gene_trends
-from sctidy.gsea_plotting import prepare_preranked_gsea_curve, plot_preranked_gsea_gene
+from sctidy.regulon.specificity import summarize_pyscenic_auc
+from sctidy.regulon.plotting import plot_pyscenic_sample_diagnostics
+from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
+from sctidy.stats.gsea_plotting import prepare_preranked_gsea_curve, plot_preranked_gsea_gene
 
 # Samples, not cells, are the points. Zero is observed; NA is not replaced by zero.
 auc = pd.DataFrame({'TF(+)': [0., np.nan, 0.6, 0.8]}, index=['c1','c2','c3','c4'])

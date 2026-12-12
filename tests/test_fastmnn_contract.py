@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import _fastmnn_core as core
-from sctidy.sc_fastmnn import run_fastmnn
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.integration import _fastmnn_core as core
+from sctidy.integration.fastmnn import run_fastmnn
+from sctidy.core.tidy_object import sctidy_object
 
 KEY = 'X_fastmnn'
 # d = 50 exceeds min(cells, features) of the small fixtures; asserted once below.

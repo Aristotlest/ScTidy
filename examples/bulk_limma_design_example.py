@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from sctidy.bulk_limma import run_bulk_limma_design
+from sctidy.stats.bulk_limma import run_bulk_limma_design
 
 
 def main():

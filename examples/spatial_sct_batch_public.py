@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from anndata import AnnData
-from sctidy.spatial_sct import sctransform_nb_theta_given
+from sctidy.spatial.sct import sctransform_nb_theta_given
 
 rng = np.random.default_rng(1783)
 n, p = 48, 72

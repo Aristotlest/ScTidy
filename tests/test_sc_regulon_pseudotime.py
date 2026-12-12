@@ -5,8 +5,11 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 from scipy.stats import spearmanr
 
-from sctidy.pipeline import exec_pipeline
-from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_sample as analyze, summarize_pyscenic_pseudotime as curves
+from sctidy.core.pipeline import exec_pipeline
+from sctidy.regulon.pseudotime import (
+    analyze_pyscenic_pseudotime_by_sample as analyze,
+    summarize_pyscenic_pseudotime as curves,
+)
 
 
 def fixture(ranges=None):

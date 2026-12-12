@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 import anndata as ad
-from sctidy.spatial_deconvolution import run_rctd, run_rctd_list
+from sctidy.spatial.deconvolution import run_rctd, run_rctd_list
 from test_spatial_deconvolution import fixture, run
 
 

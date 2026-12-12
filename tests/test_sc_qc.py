@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.sc_qc import calculate_qc, _outputs
+from sctidy.qc.metrics import calculate_qc, _outputs
 
 _OUTPUTS = _outputs('RNA')
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture(matrix=None):
@@ -228,8 +228,8 @@ def test_h5ad_roundtrip(tmp_path):
 
 
 def test_synthetic_annotation_linear_example():
-    from sctidy.sc_features import annotate_sc_features
-    from sctidy.object_io import create_sc_object
+    from sctidy.pp.features import annotate_sc_features
+    from sctidy.io.object_io import create_sc_object
     obj=create_sc_object(np.array([[2,3,5],[0,0,4],[0,0,0]],dtype=np.int64),obs_ids=['c1','c2','c3'],feature_ids=['TP53','MT-CYB','SCTIDY_UNKNOWN_FEATURE'])
     annotated=annotate_sc_features(obj,species='human',from_type='SYMBOL')
     qc=annotated.calculate_qc(source='X')

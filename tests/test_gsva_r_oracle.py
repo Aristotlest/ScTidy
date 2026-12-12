@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.bulk_limma import as_expression_matrix
-from sctidy.gsva_analysis import compare_score_conditions, run_gsva
+from sctidy.stats.bulk_limma import as_expression_matrix
+from sctidy.stats.gsva_analysis import compare_score_conditions, run_gsva
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('run_gsva.R')

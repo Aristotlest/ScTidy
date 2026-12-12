@@ -9,7 +9,7 @@
   files (*.R in glmnet/doc) were not opened.
 
 ## Isolation statement
-- Not opened/printed/grepped/diffed: any `_glmnet_binomial.py` (scTidy tree,
+- Not opened/printed/grepped/diffed: any `_r/glmnet_binomial.py` (scTidy tree,
   the temporary scTidy snapshot, backups, tarballs), anything in the separate glmnet source-audit directory,
   docs/REGULON_RESPONSE_AND_ENET.md, or glmnet R/Fortran/C++ source (no
   print/body/deparse/getAnywhere, no tarballs, no R or src directories).
@@ -95,11 +95,11 @@ this is purely a caller-side choice; the inner solver is unchanged.
 
 ## Integration into scTidy (2026-11-24, integrator)
 
-- Module copied unchanged to `sctidy/_glmnet_irls.py`; `_glmnet_binomial.py`
+- Module copied unchanged to `sctidy/_r/glmnet_irls.py`; `_r/glmnet_binomial.py`
   imports `binomial_null_deviance` and `irls_wls_binomial` from it.
 - The old `compute_null_deviance`, `compute_deviance` and `irls_wls_binomial`
-  were removed from `_glmnet_binomial.py` by AST line ranges. Disclosure: one
-  whole-file read of the old `_glmnet_binomial.py` by the integrator
+  were removed from `_r/glmnet_binomial.py` by AST line ranges. Disclosure: one
+  whole-file read of the old `_r/glmnet_binomial.py` by the integrator
   displayed those bodies; no code was written from it (the solver is this
   unmodified clean-room module, and the caller change is the tolerance line).
 - D7 decided at integration: the caller scales the absolute tolerance as
@@ -109,7 +109,7 @@ this is purely a caller-side choice; the inner solver is unchanged.
 
 ## Path driver clean room (2026-12-05)
 
-The integration of 2026-11-24 replaced only the solver. The lambda-path driver, standardisation, early stopping and cross-validation in `_glmnet_binomial.py` were still those of the earlier port, and no record said where that code came from. They were therefore re-implemented in a second two-stage clean room.
+The integration of 2026-11-24 replaced only the solver. The lambda-path driver, standardisation, early stopping and cross-validation in `_r/glmnet_binomial.py` were still those of the earlier port, and no record said where that code came from. They were therefore re-implemented in a second two-stage clean room.
 
 - **Stage 1 (specification).** A separate AI agent with no access to the earlier code wrote `DRIVER_SPEC.md`. It worked only from:
   - the interface description `DRIVER_INTERFACE.md`, which gives names, signatures and returned fields, and was written by the maintainer;
@@ -117,11 +117,11 @@ The integration of 2026-11-24 replaced only the solver. The lambda-path driver, 
   - this directory's solver documents;
   - black-box runs of glmnet 5.2 under R 4.6.2.
 
-  Its record is `DRIVER_PROVENANCE_STAGE1.md`. No glmnet source, no function body and no scTidy glmnet file other than `_glmnet_irls.py` was opened.
+  Its record is `DRIVER_PROVENANCE_STAGE1.md`. No glmnet source, no function body and no scTidy glmnet file other than `_r/glmnet_irls.py` was opened.
 - **Stage 2 (implementation).** Another separate agent implemented the module from the specification alone. It did not read the stage-1 prototype. It passed the specification's acceptance tests against the R outputs, 142 tests in all. Its record is `DRIVER_PROVENANCE_STAGE2.md`.
 - **Maintainer decisions.** They are D8, Q2 and Q7 in `DECISIONS.md`.
 - **Integration (2026-12-05).** The integrator had read the earlier driver, and wrote no algorithm code. The integration steps were:
-  - The stage-2 module was copied to `sctidy/_glmnet_binomial.py`, replacing the old file completely.
+  - The stage-2 module was copied to `sctidy/_r/glmnet_binomial.py`, replacing the old file completely.
   - The docstring was changed to name the published documents.
   - The input check on `thresh` was relaxed to accept 0, because an unchanged test uses it to force non-convergence.
 

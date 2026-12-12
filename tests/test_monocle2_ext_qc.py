@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._monocle2_ext_common import EXTENSION_NOTE
-from sctidy.monocle2_ext_qc import diagnose_monocle2_trajectory
+from sctidy.trajectory._monocle2_ext_common import EXTENSION_NOTE
+from sctidy.trajectory.monocle2_ext_qc import diagnose_monocle2_trajectory
 
 from _monocle2_ext_synthetic import clean_trajectory, noise_trajectory, stability
 

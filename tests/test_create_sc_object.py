@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.object_io import create_sc_object, read_sc_object
+from sctidy.io.object_io import create_sc_object, read_sc_object
 
 
 class CreateScObjectTests(unittest.TestCase):
@@ -75,7 +75,7 @@ class CreateScObjectTests(unittest.TestCase):
             create_sc_object(bad, obs_ids=['c'], feature_ids=['g'])
 
     def test_rejections_and_alias_identity(self):
-        import sctidy.object_io as object_io
+        import sctidy.io.object_io as object_io
         self.assertFalse(hasattr(object_io, 'ReadScTidyObject') or hasattr(object_io, 'CreateScTidyObject'))
         for values in ([[1.5]], [[np.nan]], [[np.inf]], [[-1]], [[True]], [['1']]):
             with self.subTest(values=values), self.assertRaises((ValueError, TypeError)):

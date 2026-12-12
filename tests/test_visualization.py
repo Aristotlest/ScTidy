@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 from scipy import sparse
-from sctidy import visualization as v
+from sctidy.plotting import visualization as v
 
 HAS_MPL = importlib.util.find_spec('matplotlib') is not None
 if HAS_MPL:
@@ -273,7 +273,7 @@ def guard(name, *a, **k):
         raise ImportError('deliberately unavailable')
     return real(name, *a, **k)
 builtins.__import__ = guard
-from sctidy import visualization as v
+from sctidy.plotting import visualization as v
 import anndata as ad
 import numpy as np
 import pandas as pd

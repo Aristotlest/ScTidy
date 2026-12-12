@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import sc_cellchat as cc
+from sctidy.communication import cellchat as cc
 
 RSCRIPT = _paths.RSCRIPT
 pytestmark = pytest.mark.skipif(not os.path.exists(RSCRIPT), reason='reference Rscript missing')

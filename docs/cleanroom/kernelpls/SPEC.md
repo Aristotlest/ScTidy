@@ -8,7 +8,7 @@ specification author. The implementer must work from this document only.
 
 - No source code of R package `pls` was read, printed or deparsed (no
   `body()`, `getAnywhere`, printing `kernelpls.fit`, no R/ directory or tarball).
-- No scTidy implementation was read (`_scslide_core.py` and any copy, in any
+- No scTidy implementation was read (`stats/_scslide_core.py` and any copy, in any
   location). A file-name-only grep showed that the interface names
   `kernel_pls`/`pls_r2_rmsep` are not referenced anywhere else in the repo;
   no file contents were opened.

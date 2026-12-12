@@ -6,7 +6,7 @@ build (``-march=nocona``: no contraction into fused multiply-adds; Rcpp sugar ``
 double sum):
 
 * Rcpp sugar ``lgamma``/``digamma`` call R ``lgammafn``/``digamma`` (nmath, ported in
-  :mod:`sctidy._glmgampoi_overdisp`).  In the inlined weight vectors ``pow(v, -1)`` is folded to ``1.0 / v``;
+  :mod:`sctidy._kernels.glmgampoi_overdisp`).  In the inlined weight vectors ``pow(v, -1)`` is folded to ``1.0 / v``;
   the out-of-line Rcpp sugar sums and ``pow(v, -2)`` call the C library ``pow`` (checked in the disassembly of
   the installed ``DESeq2.so``); ``R_pow_di`` is R's repeated squaring.
 * Armadillo 15.8 ``x.t() * (x.each_col() % w)`` (``x`` not square, ``p >= 2``) calls BLAS

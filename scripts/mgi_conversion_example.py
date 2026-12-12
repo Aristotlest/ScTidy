@@ -7,9 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def main():
     import pandas as pd
-    from sctidy.gene_annotation_db import convert_gene_ids
-    from sctidy.object_io import create_sc_object
-    from sctidy.sc_features import annotate_sc_features
+    from sctidy.core.gene_annotation_db import convert_gene_ids
+    from sctidy.io.object_io import create_sc_object
+    from sctidy.pp.features import annotate_sc_features
 
     for species, ids, target, expected in (
         ('human', ['7157', 'ENSG00000141510', 'TP53'], 'mouse', 'Trp53'),

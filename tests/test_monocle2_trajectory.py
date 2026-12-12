@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle2_trajectory import order_monocle2_cells, _walk, _adjacency
+from sctidy.trajectory.monocle2_trajectory import order_monocle2_cells, _walk, _adjacency
 
 
 def fixture(y=None, z=None, edges=None):
@@ -224,8 +224,11 @@ def test_explicit_ids_and_metadata_validation():
 
 
 def test_ddrtree_end_to_end_and_real_plot_consumer():
-    from sctidy.ddrtree import ddrtree
-    from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle2_trajectory
+    from sctidy.trajectory.ddrtree import ddrtree
+    from sctidy.trajectory.monocle_trajectory_plotting import (
+        prepare_monocle_trajectory,
+        plot_monocle2_trajectory,
+    )
     t = np.linspace(-2, 2, 24)
     x = np.vstack([t, np.sin(t), t*t])
     fitted = ddrtree(x, n_centers=6, max_iter=12, random_seed=7)
@@ -267,8 +270,8 @@ M2_OPTIONS = dict(min_expression=.1, min_cells=2, max_variable_genes_for_de_test
 
 def test_run_monocle2_equals_trajectory_input_then_ordering():
     from scipy import sparse
-    from sctidy.monocle2_trajectory import run_monocle2_trajectory, fit_monocle2_trajectory
-    from sctidy.sc_trajectory_input import prepare_trajectory_input
+    from sctidy.trajectory.monocle2_trajectory import run_monocle2_trajectory, fit_monocle2_trajectory
+    from sctidy.trajectory.inputs import prepare_trajectory_input
     a = _anndata_counts()
     before = a.copy()
     out = run_monocle2_trajectory(a, source='layer:counts', min_cells_expressed=3, min_mean_counts=.1, **M2_OPTIONS)
@@ -291,8 +294,8 @@ def test_run_monocle2_equals_trajectory_input_then_ordering():
 
 
 def test_run_monocle2_samples_cells_when_asked_and_plots_directly():
-    from sctidy.monocle2_trajectory import run_monocle2_trajectory
-    from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory
+    from sctidy.trajectory.monocle2_trajectory import run_monocle2_trajectory
+    from sctidy.trajectory.monocle_trajectory_plotting import plot_monocle2_trajectory
     options = dict(M2_OPTIONS, root_cell=None)
     out = run_monocle2_trajectory(_anndata_counts(), source='layer:counts', target_cells=30, **options)
     assert len(out['cells']) == out['trajectory_input']['n_cells'] == 30

@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from scipy import sparse
 
-from sctidy import _scdblfinder as S
-from sctidy import sc_markers as M
+from sctidy.qc import _scdblfinder as S
+from sctidy.annotation import markers as M
 
 
 def _bits(x):

@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.spatial_sct import sctransform_glmgampoi
+from sctidy.spatial.sct import sctransform_glmgampoi
 import r_oracle_switch
 
 
@@ -108,7 +108,7 @@ def test_invalid_inputs(kwargs):
 
 
 def test_rank_df_and_all_libraries_preflight(monkeypatch):
-    from sctidy import _sct_glmgampoi_pipeline as pipeline
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipeline
     def forbidden(*args, **kwargs):
         raise AssertionError('fit must not start')
     monkeypatch.setattr(pipeline, '_fit_library_design', forbidden)
@@ -132,7 +132,12 @@ def test_collisions(slot, key):
 
 
 def test_old_entries_symmetric_collisions():
-    from sctidy.spatial_sct import sctransform_nb, sctransform_nb_offset, sctransform_glmgampoi_offset, sctransform_v2
+    from sctidy.spatial.sct import (
+        sctransform_nb,
+        sctransform_nb_offset,
+        sctransform_glmgampoi_offset,
+        sctransform_v2,
+    )
     a = fixture(); a.uns['sct_glmgampoi'] = {}
     for fun in [sctransform_nb, sctransform_nb_offset, sctransform_glmgampoi_offset, sctransform_v2]:
         with pytest.raises(ValueError, match='already exists'):
@@ -156,7 +161,7 @@ def test_ineligible_allzero_and_poisson():
 
 
 def test_failure_no_partial_result(monkeypatch):
-    from sctidy import _sct_glmgampoi_design as design
+    from sctidy._kernels import sct_glmgampoi_design as design
     original = design._fit_glmgampoi
     def failing(*args, **kwargs):
         fit = original(*args, **kwargs)
@@ -195,7 +200,7 @@ def test_near_poisson_gene_is_fitted_at_the_poisson_boundary_not_aborted():
     # A Poisson gene whose objective at alpha=1e-16 beats alpha=0 only by float roundoff used to
     # abort the non-batch fit with 'lower_search_boundary'; the batch path already treated it as
     # the Poisson boundary (alpha = 0).
-    from sctidy._sct_glmgampoi_pipeline import _fit_library_design
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fit_library_design
     rng = np.random.default_rng(0)
     n = 2000
     depth = rng.lognormal(8, .5, n)

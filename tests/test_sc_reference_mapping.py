@@ -8,8 +8,8 @@ import pytest
 from scipy import sparse
 from sklearn.decomposition import PCA
 
-from sctidy.sc_label_prediction import fit_reference_mapping as fit, map_query_labels as map_labels
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.annotation.label_prediction import fit_reference_mapping as fit, map_query_labels as map_labels
+from sctidy.core.tidy_object import sctidy_object
 
 
 def obj(x=None, labels=None):
@@ -259,7 +259,7 @@ def test_invalid_raw_axis_and_unselected_values():
 
 
 def test_barcode_transfer_still_exact():
-    from sctidy.sc_annotation_transfer import transfer_cell_labels
+    from sctidy.annotation.label_transfer import transfer_cell_labels
     a = obj(labels=[0, 0, 1, 1]); q = obj(np.array([[99., 0.]]))
     q.obs_names = ['not-shared']
     with pytest.raises(ValueError, match='no shared barcodes'):

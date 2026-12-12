@@ -4,7 +4,7 @@ import warnings
 import numpy as np
 import pandas as pd
 from plotnine import ggplot
-from sctidy.sc_cellchat_plotting import plot_cellchat_communication_dotplot
+from sctidy.communication.cellchat_plotting import plot_cellchat_communication_dotplot
 
 
 def table():

@@ -138,7 +138,7 @@ def _anndata(case):
 @pytest.mark.parametrize('n_jobs', [1, 2])
 @pytest.mark.parametrize('key', sorted(CASES))
 def test_native_statistical_analysis_matches_cellphonedb(oracle, key, n_jobs):
-    from sctidy.sc_cellphonedb import run_cellphonedb_statistical
+    from sctidy.communication.cellphonedb import run_cellphonedb_statistical
     data, out = oracle
     case, expected = data['cases'][key], out[key]
     if n_jobs > 1:  # only n_jobs=1 is supported in this release

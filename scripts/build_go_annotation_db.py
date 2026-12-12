@@ -1,8 +1,8 @@
 """Developer-only builder of the offline GO snapshot ``annotations/go_3.24.sqlite``.
 
-Moved out of ``sctidy.gene_annotation_db`` (private ``_build_go_annotation_db``)
+Moved out of ``sctidy.core.gene_annotation_db`` (private ``_build_go_annotation_db``)
 in version unification U1 (2026-11-26); the function body is unchanged. ORA only
-reads the snapshot (``sctidy._ora_data``) and never calls this builder.
+reads the snapshot (``sctidy.stats._ora_data``) and never calls this builder.
 
 Usage::
 
@@ -21,7 +21,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sctidy.gene_annotation_db import _SPECIES, _path, _ro  # noqa: E402
+from sctidy.core.gene_annotation_db import _SPECIES, _path, _ro  # noqa: E402
 
 
 def build_go_annotation_db(orgdb_paths, go_db_path, db_path, *, reference_dir, overwrite=False):

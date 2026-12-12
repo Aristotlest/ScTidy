@@ -7,7 +7,7 @@ import builtins
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
 
 
 def test_gam_native_render_and_import_message(monkeypatch):
@@ -21,7 +21,7 @@ def test_gam_native_render_and_import_message(monkeypatch):
     result.draw()
     original=builtins.__import__
     def unavailable(name,*args,**kwargs):
-        if name=='sctidy._gam_cs': raise ImportError('synthetic unavailable internal module')
+        if name=='sctidy._r.gam_cs': raise ImportError('synthetic unavailable internal module')
         return original(name,*args,**kwargs)
     monkeypatch.setattr(builtins,'__import__',unavailable)
     with pytest.raises(ImportError,match='internal _gam_cs') as err:

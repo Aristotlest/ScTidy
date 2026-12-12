@@ -273,7 +273,7 @@ Tests use `python -B` with
 
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B \
-  -c 'from sctidy.sc_doublets import run_scdblfinder, run_scrublet, remove_doublets; print("imports OK")'
+  -c 'from sctidy.qc.doublets import run_scdblfinder, run_scrublet, remove_doublets; print("imports OK")'
 ```
 
 ### Linear synthetic example
@@ -286,7 +286,7 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_doublets import run_scdblfinder, remove_doublets
+from sctidy.qc.doublets import run_scdblfinder, remove_doublets
 
 rng = np.random.default_rng(908)
 means = np.full((72, 40), 0.25)

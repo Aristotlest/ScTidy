@@ -434,7 +434,7 @@ Consulted (2026-11-23), all as text/prose; downloaded copies kept outside the cl
 Isolation statement: during this stage no SoupX source code was read, printed, deparsed or
 summarised (no GitHub code files, no `licenses/soupx/*`, no R function bodies,
 no installed package R directory — the package is not installed), and no scTidy port code
-(`sc_ambient_rna.py` in any location, build/validation copies) or `licenses/soupx/NOTICE.md` was
+(`qc/ambient_rna.py` in any location, build/validation copies) or `licenses/soupx/NOTICE.md` was
 opened. No R code was executed against SoupX. The local validation directory was not read.
 
 ---

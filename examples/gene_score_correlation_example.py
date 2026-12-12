@@ -8,8 +8,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.gene_score_correlation import calculate_gene_score_correlation, correlate_gene_scores
-from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
+from sctidy.stats.gene_score_correlation import calculate_gene_score_correlation, correlate_gene_scores
+from sctidy.stats.gene_score_correlation_plotting import plot_gene_score_correlation
 
 
 # Replace this synthetic input with your already annotated AnnData.

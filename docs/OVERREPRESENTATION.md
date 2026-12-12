@@ -3,7 +3,7 @@
 ## Marker-table analysis
 
 ```python
-from sctidy.overrepresentation import run_overrepresentation_analysis
+from sctidy.stats.overrepresentation import run_overrepresentation_analysis
 
 kegg = run_overrepresentation_analysis(markers, pathway_database="kegg", species="human")
 go = run_overrepresentation_analysis(markers, pathway_database="go", species="human",
@@ -67,7 +67,7 @@ different family definitions.
 Output is `term_id, term_description, gene_ratio, bg_ratio, rich_factor, fold_enrichment,
 odds_ratio, z_score, p_value, adjusted_p_value, q_value, genes, gene_symbols, overlap, gene_set_size,
 query_size, background_size, cluster`. The port computes clusterProfiler's table and renames it once
-at the public boundary (`sctidy._ora_stats.PUBLIC_COLUMNS`): `ID`→`term_id`,
+at the public boundary (`sctidy.stats._ora_stats.PUBLIC_COLUMNS`): `ID`→`term_id`,
 `Description`→`term_description`, `GeneRatio`→`gene_ratio`, `BgRatio`→`bg_ratio`,
 `geneID`→`genes`, `Count`→`overlap`, `SetSize`→`gene_set_size`, `DESize`→`query_size`,
 `UniverseSize`→`background_size`, `ONTOLOGY`→`ontology`; `pvalue`, `p.adjust`, `qvalue`
@@ -83,7 +83,7 @@ IDs labelled by `add_enrichment_gene_symbols` (offline ENTREZID-to-SYMBOL; sever
 ID joined with `;`; an unmapped ID stays verbatim with one `UserWarning`). The R oracle drops it
 before comparing. Results sort by raw p (stable) within each cluster/ontology.
 Q-values are enrichit's `calculate_qvalue` (qvalue 2.46 smoother, then bootstrap
-fallbacks; NA with a warning if every attempt fails), ported in `sctidy._qvalue`.
+fallbacks; NA with a warning if every attempt fails), ported in `sctidy._r.qvalue`.
 The cutoffs are `as.data.frame` / `get_enriched`: raw p and adjusted p must both be
 `<= p_value_cutoff`; the q-value cutoff is applied row by row, and rows whose
 q-value is NA bypass it, with R's warning. If no q-value could be estimated the
@@ -121,7 +121,7 @@ Synthetic fixtures are not evidence of performance on real research data.
 ## Offline enrichment symbol postprocessing
 
 ```python
-from sctidy.overrepresentation import add_enrichment_gene_symbols
+from sctidy.stats.overrepresentation import add_enrichment_gene_symbols
 
 # run_overrepresentation_analysis already returns gene_symbols. For another table whose
 # column is known to hold ENTREZIDs, e.g. an R enrichment table, select it explicitly:
@@ -141,7 +141,7 @@ Unmapped nonblank IDs remain verbatim, with one `UserWarning` per call reporting
 `enrich_gene_sets` performs one one-sided hypergeometric over-representation test over caller-supplied local gene sets. It requires an explicit tested-gene background and exact, case-sensitive IDs; it does not map symbols/Entrez IDs, download KEGG/GO, choose marker genes, simplify GO terms, filter by significance, or save results. Those choices remain explicit upstream/downstream.
 
 ```python
-from sctidy.overrepresentation import enrich_gene_sets
+from sctidy.stats.overrepresentation import enrich_gene_sets
 
 ora = enrich_gene_sets(
     marker_ids,

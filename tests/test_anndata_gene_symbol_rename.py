@@ -5,8 +5,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.gene_annotation_db import convert_gene_ids_to_symbol as rename
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.gene_annotation_db import convert_gene_ids_to_symbol as rename
+from sctidy.core.tidy_object import sctidy_object
 from test_bulk_gene_symbol_rename import database, offline
 
 

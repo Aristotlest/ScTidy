@@ -38,10 +38,10 @@ before = len(blocked)
 import numpy as np
 import pandas as pd
 import anndata as ad
-from sctidy import sc_integration
-from sctidy.sc_integration import run_harmony
+from sctidy.integration import harmony as sc_integration
+from sctidy.integration.harmony import run_harmony
 from sctidy._vendor.harmony import harmony
-assert Path(sc_integration.__file__).resolve() == ROOT/'sctidy'/'sc_integration.py'
+assert Path(sc_integration.__file__).resolve() == ROOT/'sctidy'/'integration'/'harmony.py'
 assert Path(harmony.__file__).resolve() == ROOT/'sctidy'/'_vendor/harmony/harmony.py'
 rng = np.random.default_rng(71)
 a = ad.AnnData(np.ones((60,3)),obs=pd.DataFrame({'batch':['a','b']*30},index=[f'c{i}' for i in range(60)]))

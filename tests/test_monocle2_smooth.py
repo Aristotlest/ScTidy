@@ -8,9 +8,14 @@ from scipy.optimize import minimize
 from scipy.stats import nbinom, poisson, chi2
 from scipy.optimize._numdiff import approx_derivative
 
-from sctidy.monocle2_smooth import (NaturalSplineBasis, fit_monocle2_fixed_size_nb_glm,
-    fit_monocle2_gene_trends, compare_monocle2_smooth_groups,
-    _loglik_score_info, _design_check)
+from sctidy.trajectory.monocle2_smooth import (
+    NaturalSplineBasis,
+    fit_monocle2_fixed_size_nb_glm,
+    fit_monocle2_gene_trends,
+    compare_monocle2_smooth_groups,
+    _loglik_score_info,
+    _design_check,
+)
 
 
 @pytest.fixture
@@ -311,7 +316,7 @@ def test_positive_constant_and_unused_categories(data):
 
 def test_identical_groups_roundoff_lr_is_zero():
     # Group B copies group A: 2*(LL_full - LL_reduced) is ~ -1e-13 for some genes (roundoff).
-    from sctidy.monocle2_smooth import compare_monocle2_smooth_groups
+    from sctidy.trajectory.monocle2_smooth import compare_monocle2_smooth_groups
     rng=np.random.default_rng(0)
     t=np.sort(rng.uniform(0,10,60))
     base=rng.negative_binomial(5,.5,size=(200,60)).astype(float)
@@ -325,7 +330,7 @@ def test_identical_groups_roundoff_lr_is_zero():
 
 
 def test_bad_lr_not_clipped(data,monkeypatch):
-    from sctidy import monocle2_smooth as module
+    from sctidy.trajectory import monocle2_smooth as module
     actual=module.fit_monocle2_fixed_size_nb_glm
     def broken(design,response,size,**kwargs):
         result=actual(design,response,size,**kwargs)

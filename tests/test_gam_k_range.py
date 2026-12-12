@@ -1,7 +1,7 @@
 """mgcv dimension semantics, with unimplemented numerical scope explicit."""
 import numpy as np
 import pytest
-from sctidy._gam_cs import CardinalCS, fit_cs
+from sctidy._r.gam_cs import CardinalCS, fit_cs
 
 @pytest.mark.parametrize('k', [0, 1, 2, np.int64(2)])
 def test_small_integer_k_warns_and_matches_three(k):

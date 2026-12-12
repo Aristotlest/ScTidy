@@ -29,7 +29,7 @@ from unittest.mock import patch
 
 import sctidy._vendor.deseq2 as deseq2_pkg
 from sctidy._vendor.deseq2 import _core
-from sctidy.differential_expression import run_pseudobulk_de
+from sctidy.stats.differential_expression import run_pseudobulk_de
 
 HB = {'ENSG00000206172': 'HBA1', 'ENSG00000188536': 'HBA2'}
 dd, od = sys.argv[1], sys.argv[2]

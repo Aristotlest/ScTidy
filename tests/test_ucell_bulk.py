@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.ucell_scoring import add_ucell_score, score_ucell_bulk
+from sctidy.pp.ucell_scoring import add_ucell_score, score_ucell_bulk
 
 
 def test_bulk_matches_cell_entry_and_returns_contract():

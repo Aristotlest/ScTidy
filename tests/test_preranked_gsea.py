@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sctidy.preranked_gsea import run_preranked_gsea
+from sctidy.stats.preranked_gsea import run_preranked_gsea
 
 
 @unittest.skipUnless(importlib.util.find_spec('gseapy'), 'optional gseapy backend not installed')

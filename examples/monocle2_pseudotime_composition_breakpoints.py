@@ -6,9 +6,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory
-from sctidy.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
-from sctidy.sc_pseudotime_composition import select_pseudotime_composition_bins
+from sctidy.trajectory.monocle_trajectory_plotting import prepare_monocle_trajectory
+from sctidy.trajectory.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
+from sctidy.trajectory.pseudotime_composition import select_pseudotime_composition_bins
 
 ids=[f'cell_{i:02d}' for i in range(30)]
 pseudotime=np.linspace(0,1,30)

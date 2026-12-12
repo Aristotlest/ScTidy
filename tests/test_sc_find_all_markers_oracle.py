@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_markers import _r_round3, find_all_markers
+from sctidy.annotation.markers import _r_round3, find_all_markers
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'seurat_find_all_markers' / 'fixture'
 CASES = {

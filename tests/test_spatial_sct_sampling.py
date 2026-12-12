@@ -8,8 +8,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy._sct_sampling import _select, _library_rng, _density_probabilities
-from sctidy.spatial_sct import sctransform_v2, sctransform_glmgampoi
+from sctidy._kernels.sct_sampling import _select, _library_rng, _density_probabilities
+from sctidy.spatial.sct import sctransform_v2, sctransform_glmgampoi
 import r_oracle_switch
 
 
@@ -177,7 +177,7 @@ def test_serialization(fitted, tmp_path):
 
 
 def test_sampled_rank_before_fit(monkeypatch):
-    from sctidy import _sct_glmgampoi_pipeline as pipeline
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipeline
     def forbidden(*args, **kwargs):
         raise AssertionError('fit must not start')
     monkeypatch.setattr(pipeline, '_fit_library_design', forbidden)

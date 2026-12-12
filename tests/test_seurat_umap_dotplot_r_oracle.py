@@ -36,8 +36,8 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
-from sctidy.sc_embedding_plotting import plot_umap, prepare_umap
+from sctidy.plotting.dotplot import plot_dotplot, prepare_dotplot
+from sctidy.plotting.embedding_plotting import plot_umap, prepare_umap
 
 RSCRIPT = _paths.RSCRIPT
 R_UMAP = _paths.r_script('plot_umap.R')
@@ -604,7 +604,7 @@ def test_r_errors_are_python_errors(oracle, name):
 def test_oracle_design_is_discriminating(oracle):
     """The fixture exercises the branches that separate R from naive choices."""
     a, want = oracle
-    from sctidy._rplot_scales import icu_numeric_sort
+    from sctidy.plotting._rplot_scales import icu_numeric_sort
     labels = [x for x in dict.fromkeys(a.obs.ctype) if isinstance(x, str) and x]
     assert icu_numeric_sort(labels) != sorted(labels)                 # ICU vs code point
     assert want['umap']['cat_default']['colour_limits'][:3] == ['9', '09', 'B cell']  # tie keeps appearance
@@ -630,7 +630,7 @@ def _r_str_sort(tmp_path, labels):
 
 def test_icu_numeric_sort_matches_stringr(tmp_path):
     """Randomised ASCII labels sorted by stringr::str_sort(numeric=TRUE) in R."""
-    from sctidy._rplot_scales import icu_numeric_sort
+    from sctidy.plotting._rplot_scales import icu_numeric_sort
     rng = np.random.default_rng(7)
     alphabet = list('abcXYZ019 _-.+()/') + ['0', '1', '2']
     labels = [''.join(rng.choice(alphabet, rng.integers(1, 6))) for _ in range(800)]
@@ -647,7 +647,7 @@ CJK_FIXED = ['T细胞', '巨噬细胞', 'T细胞2', 'T细胞10', 'T细胞02', 'C
 
 def test_icu_numeric_sort_cjk_matches_stringr(tmp_path):
     """Chinese, mixed ASCII+Chinese and digits after Han (URO + Ext-A) equal R str_sort exactly."""
-    from sctidy._rplot_scales import icu_numeric_sort
+    from sctidy.plotting._rplot_scales import icu_numeric_sort
     rng = np.random.default_rng(11)
     han = [chr(c) for c in rng.choice(np.r_[0x4E00:0xA000, 0x3400:0x4DC0], 60, replace=False)]
     alphabet = han[:12] + list('aZ09 _.-')
@@ -661,7 +661,7 @@ def test_icu_numeric_sort_cjk_matches_stringr(tmp_path):
 
 def test_icu_han_table_matches_stringr(tmp_path):
     """The bundled Han rank table is R's str_sort of every URO + Ext-A character."""
-    from sctidy._icu_han_order import HAN_ORDER
+    from sctidy._utils.icu_han_order import HAN_ORDER
     script = ('x <- intToUtf8(c(0x4E00:0x9FFF, 0x3400:0x4DBF), multiple = TRUE); '
               'writeLines(as.character(utf8ToInt(paste(stringr::str_sort(x, numeric = TRUE), collapse = ""))), '
               '"out.txt")')
@@ -678,7 +678,7 @@ FALLBACK = ['T细胞', 'Ｔ细胞', 'ｂ', 'b', '１０', '2', '（', 'Ä', 'é'
 
 
 def test_icu_numeric_sort_fallback_warns(tmp_path):
-    from sctidy._rplot_scales import icu_numeric_sort
+    from sctidy.plotting._rplot_scales import icu_numeric_sort
     with pytest.warns(UserWarning, match='may differ from R') as rec:
         got = icu_numeric_sort(FALLBACK)
     assert len(rec) == 1
@@ -695,7 +695,7 @@ def test_icu_numeric_sort_fallback_warns(tmp_path):
 
 def test_lab_colour_ramp_matches_scales(tmp_path):
     """scales::colour_ramp / pal_seq_gradient / viridis_pal()(256) gradients, exact hex."""
-    from sctidy._rplot_scales import R_VIRIDIS_256, r_colour_ramp
+    from sctidy.plotting._rplot_scales import R_VIRIDIS_256, r_colour_ramp
     rng = np.random.default_rng(11)
     x = np.r_[rng.random(1500), 0., 1., .5]
     sets = [['#D3D3D3', '#0000FF'], ['#000000', '#FF0000', '#FFFF00'], list(R_VIRIDIS_256),

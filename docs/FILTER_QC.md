@@ -45,7 +45,7 @@ A complete runnable example: create small synthetic counts, specify a fixed rule
 import numpy as np
 import pandas as pd
 from anndata import AnnData
-from sctidy.sc_qc_filter import filter_qc
+from sctidy.qc.filtering import filter_qc
 
 x = np.array([[1, 2], [2, 3], [0, 1]], dtype=np.int32)
 a = AnnData(x, obs=pd.DataFrame({'nFeature_RNA': [2, 2, 1],

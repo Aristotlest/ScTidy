@@ -11,7 +11,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_cellchat import infer_cellchat_communication
+from sctidy.communication.cellchat import infer_cellchat_communication
 
 x = np.array([[2, 0, 1], [2, 0, 1], [0, 3, 1], [0, 3, 1]], float)
 a = ad.AnnData(

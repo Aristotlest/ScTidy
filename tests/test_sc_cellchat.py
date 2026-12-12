@@ -14,7 +14,7 @@ import pytest
 from scipy import sparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy import sc_cellchat as cc
+from sctidy.communication import cellchat as cc
 
 
 GENES = ["L", "R", "L1", "L2", "R1", "R2", "A", "I", "Ag", "Ant"]

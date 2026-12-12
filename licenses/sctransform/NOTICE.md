@@ -1,6 +1,6 @@
 # Native SCT port provenance
 
-`_sct_kernels.py` and `spatial_sct.py` implement a bounded native port of the
+`_kernels/sct_kernels.py` and `spatial/sct.py` implement a bounded native port of the
 sctransform 0.4.2 explicit `nb_offset` path, not glmGamPoi. Distributed under
 GPL-3.0-or-later for these derived modules. This notice does not relicense other
 scTidy components. The new `method='nb'` path is an independent NumPy/SciPy

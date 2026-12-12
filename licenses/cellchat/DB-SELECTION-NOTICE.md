@@ -1,6 +1,6 @@
 # Official native table import and selection provenance
 
-The new `_cellchat_native.py` adapts the bounded standard Wilcoxon branch of
+The new `communication/_cellchat_native.py` adapts the bounded standard Wilcoxon branch of
 `identifyOverExpressedGenes`, native-complex `identifyOverExpressedInteractions`,
 `subsetData`, `extractGene` and `extractGeneSubset` from CellChat (Suoqin Jin and
 contributors), https://github.com/jinworks/CellChat, installed package **2.2.0**,
@@ -12,7 +12,7 @@ They were downloaded at the declared installed commit and parsed without executi
 them; selected function bodies were compared with the actual installed namespace.
 Hashes and package DESCRIPTION evidence are in DB-SELECTION-SOURCES.json.
 
-The communication core (`sc_cellchat.py`) is pinned to the same commit; its earlier
+The communication core (`communication/cellchat.py`) is pinned to the same commit; its earlier
 pin was 75253cd0c9e68410e6e721a6d3a0419a1d7e358f (kept as `modeling.R` for history).
 LR expression/complex, coreceptor and agonist/antagonist helper bodies are identical
 at both commits; triMean's wrapper differs (75253cd collapse::fquantile versus

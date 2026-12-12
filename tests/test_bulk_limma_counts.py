@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from numpy.testing import assert_allclose
 
-from sctidy import bulk_limma as bulk
+from sctidy.stats import bulk_limma as bulk
 from sctidy._vendor.expression_filter import filter_by_expr
 from sctidy._vendor.tmm import filter_by_cpm
 

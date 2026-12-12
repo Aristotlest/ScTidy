@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_pseudotime_composition import select_pseudotime_composition_bins
+from sctidy.trajectory.pseudotime_composition import select_pseudotime_composition_bins
 
 RSCRIPT = _paths.RSCRIPT
 RDIR = _paths.R_SCRIPTS_DIR

@@ -1,9 +1,13 @@
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.monocle2_branch_metrics import (calculate_monocle2_abcs, calculate_monocle2_ilrs,
-    detect_monocle2_bifurcation_points, _basis_predict)
-from sctidy.monocle2_smooth import NaturalSplineBasis
+from sctidy.trajectory.monocle2_branch_metrics import (
+    calculate_monocle2_abcs,
+    calculate_monocle2_ilrs,
+    detect_monocle2_bifurcation_points,
+    _basis_predict,
+)
+from sctidy.trajectory.monocle2_smooth import NaturalSplineBasis
 
 
 def curves(times=(2., 3., 5.), a=(1., 4., 2.), b=(2., 1., 2.)):
@@ -101,7 +105,7 @@ def test_frozen_basis_explicit_linear_extrapolation():
 
 
 def test_real_nb_details_reference_scale_and_reuse():
-    from sctidy.monocle2_smooth import compare_monocle2_smooth_groups
+    from sctidy.trajectory.monocle2_smooth import compare_monocle2_smooth_groups
     t = np.r_[np.linspace(2, 8, 30), np.linspace(2, 12, 30)]
     cells = [f'c{i}' for i in range(len(t))]
     m = pd.DataFrame({'Pseudotime': t, 'group': ['A']*30+['B']*30}, index=cells)
@@ -125,7 +129,7 @@ def test_real_nb_details_reference_scale_and_reuse():
 
 
 def test_missing_fit_gene_not_silently_dropped():
-    from sctidy.monocle2_smooth import compare_monocle2_smooth_groups
+    from sctidy.trajectory.monocle2_smooth import compare_monocle2_smooth_groups
     t = np.tile(np.linspace(2, 10, 20), 2)
     c = [f'c{i}' for i in range(len(t))]
     x = pd.DataFrame([np.rint(3+t)], index=['bad'], columns=c)

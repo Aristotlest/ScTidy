@@ -8,8 +8,10 @@ import pytest
 from scipy import sparse
 from scipy.stats import t
 from statsmodels.stats.multitest import multipletests
-from sctidy.spatial_neighborhood_statistics import (spatial_neighborhood_enrichment as enrich,
-                                               compare_spatial_neighborhoods as compare)
+from sctidy.spatial.neighborhood_statistics import (
+    spatial_neighborhood_enrichment as enrich,
+    compare_spatial_neighborhoods as compare,
+)
 
 
 def fixture(labels=(0, 1, 0, 1), edges=((0, 1), (1, 2), (2, 3)), libraries=None):
@@ -133,7 +135,7 @@ def test_reproducible_reordering_no_mutation_and_sparse_budget():
     assert (a.obsp['g'] != before.obsp['g']).nnz == 0
     assert np.array_equal(np.random.get_state()[1], state[1])
     assert np.random.get_state()[2:] == state[2:]
-    with patch('sctidy.spatial_neighborhood_statistics._graph', side_effect=AssertionError('graph allocated')):
+    with patch('sctidy.spatial.neighborhood_statistics._graph', side_effect=AssertionError('graph allocated')):
         with pytest.raises(MemoryError): run(a, max_working_bytes=1)
     large = fixture([0, 1] * 5000, tuple((i, i+1) for i in range(9999)))
     with patch.object(sparse.csr_matrix, 'toarray', side_effect=AssertionError('dense forbidden')):
@@ -307,7 +309,7 @@ def test_duplicate_obs_columns_fail_before_graph_or_annotation_selection(column)
     a.obs['stratum'] = 'one'
     a.obs = pd.concat([a.obs, a.obs[[column]]], axis=1)
     before = a.obs.copy(deep=True)
-    with patch('sctidy.spatial_neighborhood_statistics._graph', side_effect=AssertionError('graph reached')):
+    with patch('sctidy.spatial.neighborhood_statistics._graph', side_effect=AssertionError('graph reached')):
         # _native already rejects duplicate source columns before selection.
         with pytest.raises(ValueError, match='duplicate column names'):
             run(a, exchangeability_strata=['stratum'])

@@ -11,9 +11,9 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-from sctidy.sc_regulon_inference import run_pyscenic_grn
+from sctidy.regulon.inference import run_pyscenic_grn
 
-INFER = 'sctidy._grn_native.infer_network'
+INFER = 'sctidy.regulon._grn_native.infer_network'
 
 
 def fixture():

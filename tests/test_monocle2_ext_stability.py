@@ -6,9 +6,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-import sctidy.monocle2_trajectory as trajectory_module
-from sctidy._monocle2_ext_common import EXTENSION_NOTE
-from sctidy.monocle2_ext_stability import assess_monocle2_trajectory_stability
+import sctidy.trajectory.monocle2_trajectory as trajectory_module
+from sctidy.trajectory._monocle2_ext_common import EXTENSION_NOTE
+from sctidy.trajectory.monocle2_ext_stability import assess_monocle2_trajectory_stability
 
 from _monocle2_ext_synthetic import TRAJECTORY_KWARGS, clean_trajectory, stability
 

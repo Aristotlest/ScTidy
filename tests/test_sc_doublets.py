@@ -9,9 +9,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.pipeline import exec_pipeline
-from sctidy.sc_doublets import run_scrublet, remove_doublets, VERSION
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.pipeline import exec_pipeline
+from sctidy.qc.doublets import run_scrublet, remove_doublets, VERSION
+from sctidy.core.tidy_object import sctidy_object
 
 
 def synthetic(n=300, libraries=None):
@@ -40,8 +40,8 @@ class ScrubletTests(unittest.TestCase):
         exec_pipeline("result = a >>> run_scrublet(source='X', library_column='library', n_prin_comps=10) >>> remove_doublets()", namespace=ns)
         wrapped = sctidy_object(a).run_scrublet(source='X', library_column='library', n_prin_comps=10).remove_doublets()
         self.assertEqual(list(ns['result'].obs_names), list(wrapped.adata.obs_names))
-        from sctidy.sc_qc_flags import summarize_cell_retention
-        from sctidy.sc_annotation import summarize_celltype_qc
+        from sctidy.qc.flags import summarize_cell_retention
+        from sctidy.annotation.manual_labels import summarize_celltype_qc
         self.assertTrue(summarize_cell_retention(ns['result'])['reconciles'])
         self.assertEqual(int(summarize_celltype_qc(b, sample_column='sample', cell_type_column='celltype').n_cells.sum()), 300)
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,7 +54,7 @@ class ScrubletTests(unittest.TestCase):
         params = list(inspect.signature(run_scrublet).parameters.values())[1:]
         other = list(inspect.signature(sctidy_object.run_scrublet).parameters.values())[1:]
         self.assertEqual(params, other)
-        from sctidy import sc_doublets
+        from sctidy.qc import doublets as sc_doublets
         self.assertTrue(hasattr(sc_doublets, 'run_scdblfinder'))
         self.assertFalse(hasattr(sc_doublets, 'RunScDblFinder'))
         sdf = list(inspect.signature(sc_doublets.run_scdblfinder).parameters.values())[1:]

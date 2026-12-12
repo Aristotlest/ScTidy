@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_object import sctidy_object
 from test_dimensionality import unchanged
 
 
@@ -26,13 +26,13 @@ def fixture(n=30):
 
 
 def run(a, **kw):
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     return run_clustering(a, **dict({'resolutions': (.2,.6), 'n_neighbors': 5}, **kw))
 
 
 class ClusteringTests(unittest.TestCase):
     def test_public_real_copy(self):
-        from sctidy import sc_clustering as c
+        from sctidy.clustering import scanpy_clustering as c
         self.assertFalse(hasattr(c, 'RunClustering'))
         a=fixture(); original=a.copy()
         b=run(a,n_pcs=3,default_resolution=.2,identity_column='selected')
@@ -61,14 +61,14 @@ class ClusteringTests(unittest.TestCase):
              {'default_resolution':.2,'identity_column':'reference','overwrite':True}]
         for kw in bad:
             a=fixture(); old=a.copy()
-            with self.subTest(kw=kw), patch('sctidy.dimensionality._build_scanpy_neighbors',side_effect=AssertionError('backend before validation')):
+            with self.subTest(kw=kw), patch('sctidy.pp.dimensionality._build_scanpy_neighbors',side_effect=AssertionError('backend before validation')):
                 with self.assertRaises((ValueError,TypeError)): run(a,**kw)
             unchanged(self,a,old)
 
     def test_late_failures_atomic(self):
-        for where in ('_cluster_leiden','run_scanpy_umap'):
+        for where in ('sctidy.clustering.graph_clusters._cluster_leiden','sctidy.pp.dimensionality.run_scanpy_umap'):
             a=fixture(); old=a.copy()
-            with patch('sctidy.dimensionality.'+where,side_effect=RuntimeError('late failure')):
+            with patch(where,side_effect=RuntimeError('late failure')):
                 with self.assertRaises(RuntimeError): run(a,inplace=True)
             unchanged(self,a,old)
 
@@ -96,7 +96,7 @@ class ClusteringTests(unittest.TestCase):
         self.assertEqual(a.uns['series'].iloc[0],{'v':[1]})
 
     def test_roundtrip_and_real_harmony(self):
-        from sctidy.sc_integration import run_harmony
+        from sctidy.integration.harmony import run_harmony
         a=fixture(); a.obsm['X_pca']=a.obsm.pop('X_pca_harmony')
         a=run_harmony(a,batch_column='batch',n_clusters=2,max_iter_harmony=2)
         b=run(a,default_resolution=.6,identity_column='chosen')
@@ -125,7 +125,7 @@ class ClusteringTests(unittest.TestCase):
         self.assertFalse(run(fixture()[:20]).is_view)
 
     def test_dimension_count_changes_graph_from_full_source(self):
-        from sctidy.dimensionality import build_neighbors
+        from sctidy.pp.dimensionality import build_neighbors
         a=fixture()
         b=run(a,n_pcs=2)
         expected=build_neighbors(a, route='scanpy',reduction='pca_harmony',dims=2,n_neighbors=5)
@@ -135,9 +135,9 @@ class ClusteringTests(unittest.TestCase):
         np.testing.assert_array_equal(b.uns['sctidy']['clustering']['dimensions'],[0,1])
 
     def test_later_resolution_metadata_and_commit_failure(self):
-        from sctidy import dimensionality
+        from sctidy.clustering import graph_clusters
         from anndata._core.aligned_mapping import AlignedActual
-        native=dimensionality._cluster_leiden
+        native=graph_clusters._cluster_leiden
         setter=AlignedActual.__setitem__
         for stage in ('second','metadata','commit'):
             a=fixture(); old=a.copy(); calls=[]
@@ -148,8 +148,8 @@ class ClusteringTests(unittest.TestCase):
             def commit(mapping,key,value):
                 if mapping.parent is a and key=='X_umap': raise RuntimeError('commit')
                 return setter(mapping,key,value)
-            target={'second':'sctidy.dimensionality._cluster_leiden',
-                    'metadata':'sctidy.sc_clustering._prepare_metadata',
+            target={'second':'sctidy.clustering.graph_clusters._cluster_leiden',
+                    'metadata':'sctidy.clustering.scanpy_clustering._prepare_metadata',
                     'commit':'anndata._core.aligned_mapping.AlignedActual.__setitem__'}[stage]
             replacement={'second':second,'metadata':lambda *args: (_ for _ in ()).throw(RuntimeError('metadata')),
                          'commit':commit}[stage]

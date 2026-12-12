@@ -11,8 +11,8 @@ This module uses Spearman by default and also supports Pearson. It can compute s
 Run from the project root or after installing scTidy. It uses the existing anndata, NumPy, pandas, SciPy, pyUCell and plotnine; there are no new dependencies.
 
 ```python
-from sctidy.gene_score_correlation import calculate_gene_score_correlation
-from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
+from sctidy.stats.gene_score_correlation import calculate_gene_score_correlation
+from sctidy.stats.gene_score_correlation_plotting import plot_gene_score_correlation
 
 result = calculate_gene_score_correlation(
     adata,
@@ -39,7 +39,7 @@ You can use the thin facade `obj.calculate_gene_score_correlation(...)` directly
 Existing GSVA/UCell or other scores do not need to be recomputed:
 
 ```python
-from sctidy.gene_score_correlation import correlate_gene_scores
+from sctidy.stats.gene_score_correlation import correlate_gene_scores
 result = correlate_gene_scores(
     score_table,  # one row per cell; contains unique string barcodes, two score columns and metadata
     score_names=['Program_A', 'Program_B'],

@@ -9,8 +9,8 @@ import numpy as np
 from scipy import sparse
 from scipy.special import digamma
 
-from sctidy import _sct_kernels as kernels
-from sctidy.spatial_sct import sctransform_nb
+from sctidy._kernels import sct_kernels as kernels
+from sctidy.spatial.sct import sctransform_nb
 from test_spatial_sct import fixture
 
 

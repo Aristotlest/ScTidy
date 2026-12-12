@@ -26,7 +26,7 @@ is unchanged except the edgeR solver branch and that summation (below).
 
 Change in _milo_glmm.py: the seven np.sum calls inside the numba kernels
 (_pearson_excess, _pseudo_likelihood, _fit_nb_glmm_rows) call
-sctidy._numba_sum.sequential_sum (imported once after the scipy import), numba's
+sctidy._utils.numba_sum.sequential_sum (imported once after the scipy import), numba's
 own np.sum algorithm written out. numba 0.61.2 shares the compiled np.sum of a
 signature across callers whatever their fastmath flag, so a fastmath np.sum
 compiled earlier in the process (for example by CellRank) changed the mixed

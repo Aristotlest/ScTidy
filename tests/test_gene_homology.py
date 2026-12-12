@@ -9,8 +9,8 @@ import sqlite3
 import pandas as pd
 import pytest
 
-from sctidy.gene_annotation_db import build_gene_homology_db as build, convert_gene_ids as convert
-from sctidy._mgi_homology import _HOM, _XREF, _NAMES, _URL
+from sctidy.core.gene_annotation_db import build_gene_homology_db as build, convert_gene_ids as convert
+from sctidy.core._mgi_homology import _HOM, _XREF, _NAMES, _URL
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -165,15 +165,15 @@ def test_tampered_reports(fixture,mode):
 
 
 def test_same_species_attrs_and_no_orthology(fixture,monkeypatch):
-    from sctidy.gene_annotation_db import _query_native
-    from sctidy import gene_annotation_db
+    from sctidy.core.gene_annotation_db import _query_native
+    from sctidy.core import gene_annotation_db
     assert not hasattr(gene_annotation_db,'query_gene_ids')
     ids=['ENSG1','ENSG1','ONLY','missing']
     expected=_query_native(ids,db_path=fixture['native'],species='hsa',strip_ensembl_version=True)
     actual=convert(ids,db_path=fixture['native'],species='human',target_species=None)
     pd.testing.assert_frame_equal(actual,expected);assert actual.attrs==expected.attrs
     def forbidden(*a,**k):raise AssertionError('orthology must not be opened')
-    monkeypatch.setattr('sctidy._mgi_homology._convert',forbidden)
+    monkeypatch.setattr('sctidy.core._mgi_homology._convert',forbidden)
     pd.testing.assert_frame_equal(convert(ids,db_path=fixture['native'],species='human'),expected)
 
 

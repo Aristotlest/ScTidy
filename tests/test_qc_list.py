@@ -6,8 +6,8 @@ import pytest
 import warnings
 from scipy import sparse
 
-from sctidy.sc_qc_filter import filter_qc_mad, run_qc_list
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.filtering import filter_qc_mad, run_qc_list
+from sctidy.core.tidy_object import sctidy_object
 
 
 def sample(n=30, offset=0.0):

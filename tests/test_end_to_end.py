@@ -8,10 +8,16 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.single_cell import (set_metadata, map_annotations, get_expression, fetch_data,
-                         get_embedding, get_metadata)
-from sctidy.sample_analysis import summarize_composition, aggregate_pseudobulk, check_sample_design
-from sctidy.differential_expression import run_pseudobulk_de
+from sctidy.core.single_cell import (
+    set_metadata,
+    map_annotations,
+    get_expression,
+    fetch_data,
+    get_embedding,
+    get_metadata,
+)
+from sctidy.stats.sample_analysis import summarize_composition, aggregate_pseudobulk, check_sample_design
+from sctidy.stats.differential_expression import run_pseudobulk_de
 
 
 def available(*names):
@@ -45,11 +51,12 @@ class EndToEndTests(unittest.TestCase):
     @unittest.skipUnless(available('scanpy', 'umap', 'igraph', 'matplotlib'),
                          'single-cell chain requires Scanpy/UMAP/igraph/Matplotlib')
     def test_single_cell_chain(self):
-        from sctidy.sc_qc import calculate_qc
-        from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable
-        from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap, find_clusters
-        from sctidy.visualization import summarize_expression, plot_feature
-        from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
+        from sctidy.qc.metrics import calculate_qc
+        from sctidy.pp.scanpy_workflow import normalize_log1p, select_highly_variable
+        from sctidy.pp.dimensionality import run_pca, build_neighbors, run_scanpy_umap
+        from sctidy.clustering.graph_clusters import find_clusters
+        from sctidy.plotting.visualization import summarize_expression, plot_feature
+        from sctidy.plotting.dotplot import prepare_dotplot, plot_dotplot
         from matplotlib.figure import Figure
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         a, _ = cells()
@@ -154,7 +161,7 @@ class EndToEndTests(unittest.TestCase):
     @unittest.skipUnless(available('IPython'), 'interactive chain requires IPython')
     def test_real_interactive_cross_module_pipeline(self):
         from IPython.core.interactiveshell import InteractiveShell
-        from sctidy.pipeline_interactive import enable_pipeline, disable_pipeline, pipeline_enabled
+        from sctidy.core.pipeline_interactive import enable_pipeline, disable_pipeline, pipeline_enabled
         a, _ = cells()
         shell = InteractiveShell()
         shell.user_ns.update(a=a, map_annotations=map_annotations, summarize_composition=summarize_composition)

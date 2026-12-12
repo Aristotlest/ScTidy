@@ -3,15 +3,17 @@ import json
 from pathlib import Path
 import tomllib
 
+import _package
+
 import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
-from sctidy.sc_regulon_auc_plotting import prepare_pyscenic_auc, plot_pyscenic_auc
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.clustering.clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
+from sctidy.regulon.auc_plotting import prepare_pyscenic_auc, plot_pyscenic_auc
 
 
 def test_public_inventory_and_packaging():
@@ -20,9 +22,9 @@ def test_public_inventory_and_packaging():
     manifest = json.loads((root / 'docs/api_manifest.json').read_text())
     # Modules ship inside the sctidy package (packages.find include sctidy*).
     assert tomllib.loads((root / 'pyproject.toml').read_text())['tool']['setuptools']['packages']['find']['include'] == ['sctidy*']
-    modules = {p.stem for p in (root / 'sctidy').glob('*.py')}
+    modules = {_package.module_name(p) for p in _package.source_files()}
     actual = inventory()
-    for name in ('sc_clustree_plotting', 'sc_regulon_auc_plotting'):
+    for name in ('clustering.clustree_plotting', 'regulon.auc_plotting'):
         assert manifest[name] == actual[name]
         assert name in modules
 

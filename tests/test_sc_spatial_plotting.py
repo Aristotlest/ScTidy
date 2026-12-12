@@ -9,9 +9,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_spatial_plotting import prepare_spatial as prepare, plot_spatial as plot
-from sctidy.sc_integration import _copy_uns
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.spatial.spatial_plots import prepare_spatial as prepare, plot_spatial as plot
+from sctidy.integration.harmony import _copy_uns
+from sctidy.core.tidy_object import sctidy_object
 
 
 @pytest.fixture
@@ -633,7 +633,7 @@ def test_module_imports_without_matplotlib():
         "        if name.split('.')[0] in ('matplotlib', 'plotnine', 'mizani'):\n"
         "            raise ImportError(name)\n"
         "sys.meta_path.insert(0, Deny())\n"
-        "import sctidy.sc_spatial_plotting as m\n"
+        "import sctidy.spatial.spatial_plots as m\n"
         "assert callable(m.prepare_spatial)\n")
     result = subprocess.run([sys.executable, '-B', '-c', probe], capture_output=True, text=True,
                             cwd=Path(__file__).resolve().parents[1])

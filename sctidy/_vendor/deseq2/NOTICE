@@ -27,7 +27,7 @@ doi:10.1186/s13059-014-0550-8
 Ported from DESeq2 (translated by hand, not copied; nothing in the source tree
 was built or executed; see SOURCE_MANIFEST.json for file hashes and lines):
 R/core.R: DESeq, estimateSizeFactorsForMatrix (poscounts, through
-sctidy._deseq2_size_factors), estimateDispersionsGeneEst,
+sctidy.stats._deseq2_size_factors), estimateDispersionsGeneEst,
 estimateDispersionsFit (parametric; automatic local substitution),
 localDispersionFit, estimateDispersionsMAP,
 estimateDispersionsPriorVar, nbinomWaldTest, replaceOutliers,
@@ -65,7 +65,7 @@ _nmath.py: src/nmath stirlerr.c, bd0.c, pgamma.c (logcf, log1pmx,
   pnorm.c (pnorm_both).
 _linpack.py: src/appl/dqrdc2.f, the qy branch of dqrsl.f, dqrutl.f (dqrqy).
 _core.py: R matprod dispatch (src/main/array.c), R_pow (src/main/arithmetic.c),
-  p.adjust "BH" (through sctidy._r_stats), glm.fit IRLS for the Gamma
+  p.adjust "BH" (through sctidy._r.stats), glm.fit IRLS for the Gamma
   (identity) trend (src/library/stats/R/glm.R) on Cdqrls
   (src/library/stats/src/lm.c) / dqrls.f with dqrdc2.f and dqrsl.f job 1110.
 These files are distributed under GPL-3 as part of scTidy (compatible with

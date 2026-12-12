@@ -1,7 +1,7 @@
 # Combined expression violin
 
 ```python
-from sctidy.expression_violin import plot_expression_violin
+from sctidy.plotting.expression_violin import plot_expression_violin
 result = plot_expression_violin(
     data=adata, features=['G1', 'G2'], source='X', groupby='condition',
     comparisons=[('control', 'treated')], plot_n_columns=2,

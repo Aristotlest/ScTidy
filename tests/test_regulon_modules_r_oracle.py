@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
+from sctidy.regulon.specificity import analyze_pyscenic_modules
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('analyze_pyscenic_modules.R')
@@ -212,9 +212,9 @@ writeLines(toJSON(list(
 
 def test_module_result_feeds_the_downstream_functions_whole():
     """select / heatmap / conditions take the whole result as they take its df."""
-    from sctidy.sc_regulon_module_plotting import prepare_pyscenic_modules_heatmap
-    from sctidy.sc_regulon_specificity import select_pyscenic_candidates
-    from sctidy.sc_regulon_conditions import _modules
+    from sctidy.regulon.module_plotting import prepare_pyscenic_modules_heatmap
+    from sctidy.regulon.specificity import select_pyscenic_candidates
+    from sctidy.regulon.conditions import _modules
     auc, meta = _data()
     result = analyze_pyscenic_modules(auc, meta, row_cluster_k=3)
     pd.testing.assert_frame_equal(select_pyscenic_candidates(result), select_pyscenic_candidates(result['df']))

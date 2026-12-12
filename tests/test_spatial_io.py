@@ -15,9 +15,9 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import io, sparse
-from sctidy.object_io import load_samples
-from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.io.object_io import load_samples
+from sctidy.io.spatial_io import read_visium, read_visium_hd, read_stereoseq
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture_10x(root, h5=False, old=False):
@@ -135,7 +135,7 @@ def test_load_samples_visium_sequence_options_and_errors(tmp_path):
 
 
 def test_find_sample_paths_visium(tmp_path):
-    from sctidy.object_io import find_sample_paths
+    from sctidy.io.object_io import find_sample_paths
     fixture_10x(tmp_path / 'runs' / 'B' / 'outs')
     fixture_10x(tmp_path / 'runs' / 'A')
     (tmp_path / 'runs' / 'notes').mkdir()
@@ -176,7 +176,7 @@ def test_hd_parquet(tmp_path):
 
 
 def test_missing_pyarrow_explicit_error(tmp_path, monkeypatch):
-    from sctidy import spatial_io
+    from sctidy.io import spatial_io
     root = fixture_10x(tmp_path / 'square_016um')
     (root / 'spatial/tissue_positions.parquet').touch()
     monkeypatch.setattr(spatial_io.importlib.util, 'find_spec', lambda name: None)
@@ -288,7 +288,7 @@ def test_bad_matrix(tmp_path, problem):
 
 def test_image_transform_and_optin(tmp_path):
     from matplotlib.image import imsave
-    from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+    from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
     root = fixture_10x(tmp_path / 'outs')
     folder = root / 'spatial'
     imsave(folder / 'tissue_hires_image.png', np.zeros((20, 40, 3)))
@@ -312,8 +312,8 @@ def test_image_transform_and_optin(tmp_path):
 
 @pytest.mark.parametrize('platform', ['visium', 'hd', 'stereoseq'])
 def test_existing_qc_normalize_plot(tmp_path, platform):
-    from sctidy.sc_tidy_object import sctidy_object
-    from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+    from sctidy.core.tidy_object import sctidy_object
+    from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
     if platform == 'visium':
         a = read_visium(fixture_10x(tmp_path / 'outs'), sample_id='s')
     elif platform == 'hd':

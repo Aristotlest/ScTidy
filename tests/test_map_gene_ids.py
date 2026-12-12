@@ -8,7 +8,7 @@ import warnings
 import pandas as pd
 import pytest
 
-from sctidy.gene_annotation_db import build_gene_annotation_db as build, map_gene_ids
+from sctidy.core.gene_annotation_db import build_gene_annotation_db as build, map_gene_ids
 
 # idmapping_selected.tab columns: 1 UniProtKB-AC, 3 GeneID, 13 NCBI-taxon (22 in total).
 IDMAPPING = [('P12345', '101', '9606'), ('P23456', '102; 999', '9606'),

@@ -8,7 +8,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_label_prediction import fit_reference_mapping, map_query_labels
+from sctidy.annotation.label_prediction import fit_reference_mapping, map_query_labels
 
 reference = ad.AnnData(
     np.array([[0., 1.], [1., 1.], [8., 1.], [9., 1.]]),

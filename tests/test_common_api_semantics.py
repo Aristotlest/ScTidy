@@ -12,14 +12,15 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import dimensionality as d
-from sctidy import scanpy_workflow as w
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
-from sctidy.sc_qc import calculate_qc, calculate_gene_qc, calculate_qc_metrics
-from sctidy.sc_qc_filter import filter_qc
-from sctidy.sc_markers import find_all_markers
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.clustering import graph_clusters as gc
+from sctidy.pp import dimensionality as d
+from sctidy.pp import scanpy_workflow as w
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
+from sctidy.qc.metrics import calculate_qc, calculate_gene_qc, calculate_qc_metrics
+from sctidy.qc.filtering import filter_qc
+from sctidy.annotation.markers import find_all_markers
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():
@@ -38,7 +39,7 @@ def fixture():
 
 def without_history(adata):
     """Copy without the analysis history, which records each run's call name and time, and
-    without the native-edit baseline that reading ``obj.adata`` stores (sctidy._native)."""
+    without the native-edit baseline that reading ``obj.adata`` stores (sctidy.core._native)."""
     out = adata.copy()
     out.uns.get('sctidy', {}).pop('history', None)
     out.uns.get('sctidy', {}).pop('native_baseline', None)
@@ -129,7 +130,7 @@ def test_changed_seed_reaches_real_dimensionality_backends(stages):
             (d.build_neighbors, 'pp.neighbors', stages[8].adata,
              {'route': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5}),
             (d.run_scanpy_umap, 'tl.umap', stages[9].adata, {'neighbors_key': 'neighbors'}),
-            (d._cluster_leiden, 'tl.leiden', stages[9].adata, {'neighbors_key': 'neighbors'}),
+            (gc._cluster_leiden, 'tl.leiden', stages[9].adata, {'neighbors_key': 'neighbors'}),
         ):
             namespace, name = native.split('.')
             owner = getattr(sc, namespace)
@@ -184,6 +185,6 @@ def test_selected_manifest_matches_current_ast():
     from scripts.source_inventory import inventory
     current = inventory()
     manifest = json.loads((Path(__file__).resolve().parents[1] / 'docs/api_manifest.json').read_text())
-    for module in ('object_io', 'sc_features', 'sc_qc', 'sc_qc_filter', 'scanpy_workflow',
-                   'dimensionality', 'sc_markers', 'sc_tidy_object'):
+    for module in ('io.object_io', 'pp.features', 'qc.metrics', 'qc.filtering', 'pp.scanpy_workflow',
+                   'pp.dimensionality', 'annotation.markers', 'core.tidy_object'):
         assert current[module]['public'] == manifest[module]['public']

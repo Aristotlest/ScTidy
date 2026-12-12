@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from sctidy.monocle2_trajectory import order_monocle2_cells
+from sctidy.trajectory.monocle2_trajectory import order_monocle2_cells
 
 
 def test_independent_right_angle_projection_and_cell_mst():

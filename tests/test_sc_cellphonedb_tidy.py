@@ -15,7 +15,7 @@ import pytest
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 
-from sctidy.sc_cellphonedb import plot_cellphonedb_interactions, tidy_cellphonedb_interactions
+from sctidy.communication.cellphonedb import plot_cellphonedb_interactions, tidy_cellphonedb_interactions
 
 ORACLE_PATH = Path(_paths.setting('SCTIDY_PY_SCRIPTS') or _paths.MISSING_DIR) / 'cellphonedb_process.py'
 

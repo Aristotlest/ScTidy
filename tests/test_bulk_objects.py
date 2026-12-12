@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import verbs as tv
-from sctidy.bulk_limma import run_bulk_limma, run_bulk_limma_design, run_bulk_limma_expression
-from sctidy.object_io import create_sc_object, read_sc_object
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import verbs as tv
+from sctidy.stats.bulk_limma import run_bulk_limma, run_bulk_limma_design, run_bulk_limma_expression
+from sctidy.io.object_io import create_sc_object, read_sc_object
+from sctidy.core.tidy_object import sctidy_object
 
 
 def counts_table(n_genes=120, seed=3):
@@ -138,13 +138,13 @@ def test_verbs_work_on_bulk_objects():
 
 
 def test_single_cell_only_functions_reject_bulk():
-    from sctidy.dimensionality import build_neighbors, run_scanpy_umap
-    from sctidy.sc_cell_calling import call_droplet_cells
-    from sctidy.sc_clustering import _run_clustering as run_clustering
-    from sctidy.sc_doublets import run_scrublet
-    from sctidy.sc_qc import calculate_qc
-    from sctidy.sc_qc_filter import filter_qc
-    from sctidy.velocity_analysis import run_velocity
+    from sctidy.pp.dimensionality import build_neighbors, run_scanpy_umap
+    from sctidy.qc.cell_calling import call_droplet_cells
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
+    from sctidy.qc.doublets import run_scrublet
+    from sctidy.qc.metrics import calculate_qc
+    from sctidy.qc.filtering import filter_qc
+    from sctidy.trajectory.velocity_analysis import run_velocity
     obj = bulk_object()
     calls = [lambda: calculate_qc(obj, source='layer:counts'), lambda: filter_qc(obj),
              lambda: run_scrublet(obj, source='layer:counts', library_column='group'),
@@ -206,7 +206,7 @@ def test_expression_entry_is_identical_to_explicit_design():
 
 def test_pseudobulk_output_is_marked_bulk_counts():
     from scipy import sparse
-    from sctidy.sample_analysis import aggregate_pseudobulk
+    from sctidy.stats.sample_analysis import aggregate_pseudobulk
     rng = np.random.default_rng(0)
     obs = pd.DataFrame({'sample': np.repeat(['p1', 'p2', 'p3', 'p4'], 10),
                         'celltype': np.tile(['T', 'B'], 20)}, index=[f'c{i}' for i in range(40)])
@@ -218,7 +218,7 @@ def test_pseudobulk_output_is_marked_bulk_counts():
         pb = aggregate_pseudobulk(a, sample_column='sample', groupby='celltype', source='layer:counts')
     pb = getattr(pb, 'adata', pb)
     assert (pb.uns['sctidy']['data_type'], pb.uns['sctidy']['value_type']) == ('bulk', 'counts')
-    from sctidy.sc_qc import calculate_qc
+    from sctidy.qc.metrics import calculate_qc
     with pytest.raises(ValueError, match='bulk object'):
         calculate_qc(pb, source='layer:counts')
 

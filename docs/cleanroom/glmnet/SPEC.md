@@ -10,9 +10,9 @@ package vignette prose), FROM CALLER CONTRACT, or DESIGN DECISION.
 
 - No glmnet R code, Fortran or C++ (glmnetpp) was read; nothing under
   `the separate glmnet source-audit directory` was opened.
-- No scTidy implementation was read (`_glmnet_binomial.py` and any copy;
+- No scTidy implementation was read (`_r/glmnet_binomial.py` and any copy;
   `docs/REGULON_RESPONSE_AND_ENET.md` was not opened). A file-NAME-only grep
-  showed that the interface names occur only in `sctidy/_glmnet_binomial.py`;
+  showed that the interface names occur only in `sctidy/_r/glmnet_binomial.py`;
   its contents were not opened, so no caller code was seen.
 - Sources: Friedman, Hastie & Tibshirani (2010) as published; rendered help
   prose of `?glmnet`, `?glmnet.control`, `?glmnet.fit`; prose of the glmnet

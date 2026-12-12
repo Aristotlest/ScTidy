@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy._sct_sampling import _gene_abundance, _select, _density_probabilities
+from sctidy._kernels.sct_sampling import _gene_abundance, _select, _density_probabilities
 from test_spatial_sct_fit_options import call, meta
 from test_spatial_sct_v2 import fixture
 
@@ -34,7 +34,7 @@ def test_independent_arithmetic(eps):
                          [dict(use_geometric_mean=v) for v in [0, None, 'false', np.nan]] +
                          [dict(use_geometric_mean_offset=v) for v in [True, 1, None]])
 def test_preflight(options):
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library', side_effect=AssertionError('fit')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library', side_effect=AssertionError('fit')):
         with pytest.raises(ValueError, match='gmean_eps|geometric_mean'):
             call(fixture(), 'offset', **options)
 

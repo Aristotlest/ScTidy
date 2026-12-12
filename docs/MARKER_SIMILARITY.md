@@ -1,7 +1,7 @@
 # Marker similarity
 
 ```python
-from sctidy.marker_similarity import compare_marker_sets
+from sctidy.annotation.marker_similarity import compare_marker_sets
 result = compare_marker_sets(query, reference, background=common_tested_genes,
                              adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10,
                              min_shared_genes=3)

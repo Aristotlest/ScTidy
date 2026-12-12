@@ -51,14 +51,15 @@ def trigger():
 
 
 def route(D, seed=1):
-    from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-    from sctidy.sc_qc import add_qc_metrics
-    from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-    from sctidy.sc_workflow import set_workflow
-    from sctidy.dimensionality import run_pca
-    from sctidy.sc_snn_clustering import run_seurat_umap
-    from sctidy.dimensionality import build_neighbors, find_clusters
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.qc.doublets import run_scdblfinder, remove_doublets
+    from sctidy.qc.metrics import add_qc_metrics
+    from sctidy.pp.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
+    from sctidy.workflows.samples_workflow import set_workflow
+    from sctidy.pp.dimensionality import run_pca
+    from sctidy.pp.snn_graph import run_seurat_umap
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
+    from sctidy.annotation.markers import find_all_markers
     out = {}
     a = set_workflow(d1.read_input(D), 'seurat_default')
     a = run_scdblfinder(a, source='layer:counts', library_column='sample', n_components=50, min_cells=100, random_seed=seed)

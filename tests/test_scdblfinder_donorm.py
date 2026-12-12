@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 from scipy import sparse
 
-from sctidy import _scdblfinder as sdf
+from sctidy.qc import _scdblfinder as sdf
 
 FIX = Path(__file__).resolve().parent / 'fixtures' / 'scdblfinder' / 'stage-oracle' / 'fixture'
 BRENT = FIX / 'brent_oracle.json'

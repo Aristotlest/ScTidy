@@ -14,9 +14,9 @@ import pandas as pd
 import pytest
 
 import sctidy as st
-from sctidy.function_params import _descriptions, params
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.function_params import _descriptions, params
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,7 +28,7 @@ def _public_callables():
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         for module_name, entry in manifest.items():
-            if module_name.startswith('_'):
+            if any(part.startswith('_') for part in module_name.split('.')):
                 continue
             try:
                 module = importlib.import_module(f'sctidy.{module_name}')
@@ -84,7 +84,7 @@ def test_parameter_selection_and_errors():
     assert two['parameter'].tolist() == ['route', 'cluster_method']
     with pytest.raises(KeyError, match="no parameter 'nope'"):
         st.find_clusters.params('nope')
-    from sctidy import verbs
+    from sctidy.core import verbs
     assert verbs.mutate.params('columns')['parameter'].tolist() == ['**columns']
 
 
@@ -105,7 +105,7 @@ def test_method_forms_leave_out_self():
 
 def test_lookup_by_name():
     expected = st.run_pca.params()
-    for name in ('run_pca', 'sctidy.run_pca', 'dimensionality.run_pca', 'sctidy.dimensionality.run_pca'):
+    for name in ('run_pca', 'sctidy.run_pca', 'pp.dimensionality.run_pca', 'sctidy.pp.dimensionality.run_pca'):
         pd.testing.assert_frame_equal(params(name), expected)
     pd.testing.assert_frame_equal(params('sctidy_object.run_pca'), sctidy_object.run_pca.params())
     with pytest.raises(KeyError, match='no scTidy function'):
@@ -158,7 +158,7 @@ def test_display_shows_signature_and_full_descriptions():
 
 
 def test_attribute_and_import_hook_keep_modules_ordinary():
-    from sctidy import dimensionality
+    from sctidy.pp import dimensionality
     assert type(dimensionality.__loader__) is SourceFileLoader
     assert 'def run_pca' in inspect.getsource(st.run_pca)
     assert pickle.loads(pickle.dumps(st.run_pca)) is st.run_pca

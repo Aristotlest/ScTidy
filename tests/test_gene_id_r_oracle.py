@@ -15,8 +15,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import gene_annotation_db as gdb
-from sctidy import overrepresentation as ora
+from sctidy.core import gene_annotation_db as gdb
+from sctidy.stats import overrepresentation as ora
 
 RSCRIPT = _paths.RSCRIPT
 RLIB = _paths.R_LIBS

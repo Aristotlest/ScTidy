@@ -2,14 +2,22 @@
 import ast
 from pathlib import Path
 
+import _package
+
 import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy._api_utils import (cluster_column, format_resolution, parse_resolution, qc_assay,
-                               check_renamed, RenamedColumnError)
+from sctidy.core._api_utils import (
+    cluster_column,
+    format_resolution,
+    parse_resolution,
+    qc_assay,
+    check_renamed,
+    RenamedColumnError,
+)
 
 PACKAGE = Path(__file__).resolve().parents[1] / 'sctidy'
 
@@ -43,12 +51,12 @@ def _graph_data(n=24, seed=3):
 
 
 def _snn(a):
-    from sctidy.dimensionality import build_neighbors
+    from sctidy.pp.dimensionality import build_neighbors
     return build_neighbors(a, route='seurat', reduction='pca', dims=3, n_neighbors=5)
 
 
 def test_snn_default_columns_and_no_seurat_clusters():
-    from sctidy.dimensionality import find_clusters
+    from sctidy.clustering.graph_clusters import find_clusters
     a = _snn(_graph_data())
     out = find_clusters(a, route='seurat', resolutions=[0.8, 1])
     assert 'seurat_leiden_igraph_res_0_8' in out.obs and 'seurat_leiden_igraph_res_1_0' in out.obs
@@ -70,7 +78,7 @@ def test_snn_default_columns_and_no_seurat_clusters():
 
 @pytest.mark.parametrize('algorithm,name', [(1, 'louvain'), (2, 'louvain_mlr'), (3, 'slm')])
 def test_snn_algorithm_names(algorithm, name):
-    from sctidy.dimensionality import find_clusters
+    from sctidy.clustering.graph_clusters import find_clusters
     out = find_clusters(_snn(_graph_data()), route='seurat', resolutions=0.8, cluster_method=name)
     column = f'seurat_{name}_res_0_8'
     assert column in out.obs
@@ -78,7 +86,7 @@ def test_snn_algorithm_names(algorithm, name):
 
 
 def test_find_clusters_snn_sets_idents_to_last_column():
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     obj = sctidy_object(_snn(_graph_data()))
     out = obj.find_clusters(route='seurat', resolutions=[0.4, 1.2])
     adata = out.adata if hasattr(out, 'adata') else out
@@ -88,7 +96,8 @@ def test_find_clusters_snn_sets_idents_to_last_column():
 
 def test_leiden_and_run_clustering_default_names():
     pytest.importorskip('leidenalg')
-    from sctidy.dimensionality import _cluster_leiden as cluster_leiden, build_neighbors
+    from sctidy.clustering.graph_clusters import _cluster_leiden as cluster_leiden
+    from sctidy.pp.dimensionality import build_neighbors
     a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     out = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     assert 'scanpy_leiden_res_0_8' in out.obs and 'leiden' not in out.obs
@@ -100,7 +109,8 @@ def test_leiden_and_run_clustering_default_names():
 
 
 def test_louvain_igraph_multilevel_names_and_determinism():
-    from sctidy.dimensionality import _cluster_louvain as cluster_louvain, build_neighbors
+    from sctidy.clustering.graph_clusters import _cluster_louvain as cluster_louvain
+    from sctidy.pp.dimensionality import build_neighbors
     a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     out = cluster_louvain(a, neighbors_key='neighbors', resolution=0.8, random_seed=1)
     assert 'scanpy_louvain_res_0_8' in out.obs and 'louvain' not in out.obs
@@ -128,12 +138,12 @@ def test_scanpy_default_flavors_equal_scanpy_and_are_named(function, flavor, bac
     import sys
     import warnings
     import scanpy as sc
-    from sctidy import dimensionality
-    from sctidy.dimensionality import build_neighbors
+    from sctidy.clustering import graph_clusters
+    from sctidy.pp.dimensionality import build_neighbors
     a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     with warnings.catch_warnings():
         warnings.simplefilter('error')        # the flavor runs without warnings
-        out = getattr(dimensionality, function)(a, neighbors_key='neighbors', resolution=0.8,
+        out = getattr(graph_clusters, function)(a, neighbors_key='neighbors', resolution=0.8,
                                                 random_seed=3, flavor=flavor)
     column = f'scanpy_{scanpy_name}_{flavor}_res_0_8'
     assert column in out.obs and 'pkg_resources' not in sys.modules
@@ -147,16 +157,17 @@ def test_scanpy_default_flavors_equal_scanpy_and_are_named(function, flavor, bac
     np.testing.assert_array_equal(out.obs[column].astype(str).to_numpy(),
                                   ref.obs['ref'].astype(str).to_numpy())
     with pytest.raises(ValueError, match='2\\*\\*31-1'):
-        getattr(dimensionality, function)(a, neighbors_key='neighbors', flavor=flavor,
+        getattr(graph_clusters, function)(a, neighbors_key='neighbors', flavor=flavor,
                                           random_seed=2**31)
     with pytest.raises(ValueError, match='flavor must be one of'):
-        getattr(dimensionality, function)(a, neighbors_key='neighbors', flavor='rapids')
+        getattr(graph_clusters, function)(a, neighbors_key='neighbors', flavor='rapids')
 
 
 def test_multiresolution_and_run_clustering_take_every_scanpy_method():
     pytest.importorskip('umap')
-    from sctidy.dimensionality import CLUSTER_METHODS, build_neighbors, find_clusters
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.graph_clusters import CLUSTER_METHODS, find_clusters
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     assert list(CLUSTER_METHODS) == ['leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag']
     a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     for method in CLUSTER_METHODS:
@@ -174,7 +185,7 @@ def test_multiresolution_and_run_clustering_take_every_scanpy_method():
 def test_run_clustering_column_names():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     out = run_clustering(_graph_data(), reduction='pca', resolutions=(0.2, 1), n_neighbors=5)
     assert {'scanpy_leiden_res_0_2', 'scanpy_leiden_res_1_0'} <= set(out.obs)
     assert not any(c.startswith('leiden') for c in out.obs)
@@ -201,7 +212,7 @@ def _qc_data(spatial=False):
 
 @pytest.mark.parametrize('spatial,assay', [(False, 'RNA'), (True, 'Spatial')])
 def test_calculate_qc_columns(spatial, assay):
-    from sctidy.sc_qc import calculate_qc
+    from sctidy.qc.metrics import calculate_qc
     a = _qc_data(spatial)
     assert qc_assay(a) == assay
     out = calculate_qc(a, source='X')
@@ -212,7 +223,7 @@ def test_calculate_qc_columns(spatial, assay):
 
 
 def test_seurat_import_renaming_and_collision():
-    from sctidy.column_names import standardize_column_names
+    from sctidy.core.column_names import standardize_column_names
     frame = pd.DataFrame({'orig.ident': ['a'], 'percent.mt': [1.0], 'nCount_RNA': [3],
                           'RNA_snn_res.0.8': ['0'], 'plain': [1]})
     with pytest.warns(UserWarning):
@@ -229,7 +240,7 @@ def test_seurat_import_renaming_and_collision():
 
 def test_seurat_import_records_mapping():
     # Renaming moved from the R bridge to the readers (rename_columns=True).
-    from sctidy import r_object_bridge as bridge, object_io
+    from sctidy.io import r_object_bridge as bridge, object_io
     source = Path(bridge.__file__).read_text(encoding='utf-8')
     assert '_seurat_names' not in source and "report['renamed_columns']" not in source
     reader = Path(object_io.__file__).read_text(encoding='utf-8')
@@ -251,7 +262,7 @@ def _marker_data():
 
 def test_marker_columns_both_methods():
     import warnings
-    from sctidy.sc_markers import find_all_markers, filter_all_markers
+    from sctidy.annotation.markers import find_all_markers, filter_all_markers
     a = _marker_data()
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
@@ -269,7 +280,7 @@ def test_marker_columns_both_methods():
 
 
 def test_bulk_limma_p_value_column_hint():
-    from sctidy.bulk_limma import _check_p_options
+    from sctidy.stats.bulk_limma import _check_p_options
     _check_p_options(0.05, 'fdr')
     _check_p_options(0.05, 'p_value')
     with pytest.raises(ValueError, match="'adj.P.Val' was renamed to 'fdr'"):
@@ -282,7 +293,8 @@ def test_bulk_limma_p_value_column_hint():
 
 def test_sample_id_defaults():
     import inspect
-    from sctidy import sc_qc_filter, sc_sample_split, sc_composition_plotting
+    from sctidy.qc import filtering as sc_qc_filter, sample_split as sc_sample_split
+    from sctidy.stats import composition_plotting as sc_composition_plotting
     assert inspect.signature(sc_qc_filter.preview_qc_mad).parameters['batch_column'].default == 'sample_id'
     assert inspect.signature(sc_qc_filter.run_qc_report).parameters['batch_column'].default == 'sample_id'
     assert inspect.signature(sc_sample_split.split_by_ident).parameters['identity_column'].default == 'sample_id'
@@ -299,11 +311,11 @@ def _defaults(node):
 
 def test_no_orig_ident_defaults_in_package():
     hits = []
-    for path in sorted(PACKAGE.glob('*.py')):
+    for path in _package.source_files():
         tree = ast.parse(path.read_text(encoding='utf-8'))
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                hits += [(path.name, node.name, k) for k, v in _defaults(node) if v == 'orig.ident']
+                hits += [(_package.relpath(path), node.name, k) for k, v in _defaults(node) if v == 'orig.ident']
     assert not hits
 
 
@@ -316,13 +328,13 @@ _DOTTED = {'pct.1', 'pct.2', 'P.Value', 'adj.P.Val', 'p.adjust', 'S.Score', 'G2M
            'seurat_clusters', 'gene_ID'}
 # Allowed only as old-name hint maps, the read-time rename rules and the
 # read-time workflow detection (old names are looked up, never output names).
-_ALLOWED = {'_api_utils.py', 'column_names.py', 'bulk_limma.py', '_workflow.py'}
+_ALLOWED = {'core/_api_utils.py', 'core/column_names.py', 'stats/bulk_limma.py', 'core/_workflow.py'}
 
 
 def test_no_public_output_builds_dotted_names():
     hits = []
-    for path in sorted(PACKAGE.glob('*.py')):
-        if path.name in _ALLOWED:
+    for path in _package.source_files():
+        if _package.relpath(path) in _ALLOWED:
             continue
         tree = ast.parse(path.read_text(encoding='utf-8'))
         docstrings = {id(n.body[0].value) for n in ast.walk(tree)
@@ -337,7 +349,7 @@ def test_no_public_output_builds_dotted_names():
         for node in ast.walk(tree):
             if (isinstance(node, ast.Constant) and isinstance(node.value, str)
                     and node.value in _DOTTED and id(node) not in docstrings):
-                hits.append((path.name, node.lineno, node.value))
+                hits.append((_package.relpath(path), node.lineno, node.value))
             if isinstance(node, ast.JoinedStr):
                 head = ''.join(v.value for v in node.values if isinstance(v, ast.Constant))
                 if '_res.' in head or head.endswith('_res.'):
@@ -356,8 +368,8 @@ def test_old_name_key_error_hint():
 
 
 def test_filter_qc_old_metric_hint():
-    from sctidy.sc_qc import calculate_qc
-    from sctidy.sc_qc_filter import filter_qc
+    from sctidy.qc.metrics import calculate_qc
+    from sctidy.qc.filtering import filter_qc
     out = calculate_qc(_qc_data(), source='X')
     with pytest.raises(RenamedColumnError, match="'total_counts' was renamed to 'nCount_RNA'"):
         filter_qc(out, method='mad', qc_columns=['total_counts'])
@@ -377,7 +389,8 @@ def _no_graph_key_suggestion(text, *graph_keys):
 
 
 def test_snn_collision_suggests_reduction_not_graph_key():
-    from sctidy.dimensionality import build_neighbors, find_clusters
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
     a = find_clusters(_snn(_two_reductions()), route='seurat', resolutions=0.8)
     h = build_neighbors(a, route='seurat', reduction='harmony', dims=3, n_neighbors=5, key_added='integrated_snn')
     with pytest.raises(ValueError) as info:
@@ -402,7 +415,7 @@ def test_snn_collision_suggests_reduction_not_graph_key():
 
 
 def test_snn_collision_unknown_reduction_gives_no_value():
-    from sctidy.dimensionality import find_clusters
+    from sctidy.clustering.graph_clusters import find_clusters
     a = find_clusters(_snn(_two_reductions()), route='seurat', resolutions=0.8)
     a.obsp['custom'] = a.obsp['snn'].copy()          # no build_neighbors(route='seurat') record
     with pytest.raises(ValueError) as info:   # raised before the graph-type warning
@@ -414,7 +427,8 @@ def test_snn_collision_unknown_reduction_gives_no_value():
 
 def test_scanpy_multiresolution_collision_suggests_reduction():
     pytest.importorskip('leidenalg')
-    from sctidy.dimensionality import build_neighbors, _cluster_leiden as cluster_leiden, find_clusters
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import _cluster_leiden as cluster_leiden, find_clusters
     a = build_neighbors(_two_reductions(), route='scanpy', reduction='pca', n_neighbors=5)
     a = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     b = build_neighbors(a, route='scanpy', reduction='harmony', n_neighbors=5, key_added='hn')
@@ -447,7 +461,7 @@ def test_scanpy_multiresolution_collision_suggests_reduction():
 def test_run_clustering_collision_suggests_reduction():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     out = run_clustering(_two_reductions(), reduction='pca', resolutions=(0.8,), n_neighbors=5)
     with pytest.raises(ValueError) as info:
         run_clustering(out, reduction='harmony', resolutions=(0.8,), n_neighbors=5,
@@ -471,7 +485,8 @@ def test_run_clustering_collision_suggests_reduction():
 
 # ---------------------------------------------------------------- naming batch 3 E: frozen use_rep
 def test_snn_collision_names_recorded_reduction_after_new_graph():
-    from sctidy.dimensionality import build_neighbors, find_clusters
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
     a = find_clusters(_snn(_two_reductions()), route='seurat', resolutions=0.8)
     record = a.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']
     assert record['use_rep'] == 'X_pca'
@@ -502,7 +517,8 @@ def test_snn_collision_names_recorded_reduction_after_new_graph():
 
 def test_scanpy_collision_names_recorded_reduction_after_rebuild():
     pytest.importorskip('leidenalg')
-    from sctidy.dimensionality import build_neighbors, _cluster_leiden as cluster_leiden, find_clusters
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import _cluster_leiden as cluster_leiden, find_clusters
     a = build_neighbors(_two_reductions(), route='scanpy', reduction='pca', n_neighbors=5)
     a = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     assert a.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['use_rep'] == 'X_pca'
@@ -528,7 +544,7 @@ def test_scanpy_collision_names_recorded_reduction_after_rebuild():
 def test_run_clustering_records_use_rep():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     out = run_clustering(_two_reductions(), reduction='harmony', resolutions=(0.8,), n_neighbors=5)
     assert out.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['use_rep'] == 'X_harmony'
 
@@ -540,7 +556,7 @@ def _graph_type_warnings(caught):
 
 def test_snn_graph_type_recorded_and_warning():
     import warnings
-    from sctidy.dimensionality import find_clusters
+    from sctidy.clustering.graph_clusters import find_clusters
     a = _snn(_graph_data())
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
@@ -574,7 +590,11 @@ def test_snn_graph_type_recorded_and_warning():
 
 def test_scanpy_graph_type_recorded():
     pytest.importorskip('leidenalg')
-    from sctidy.dimensionality import build_neighbors, _cluster_leiden as cluster_leiden, _cluster_louvain as cluster_louvain
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import (
+        _cluster_leiden as cluster_leiden,
+        _cluster_louvain as cluster_louvain,
+    )
     a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     out = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     assert out.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['graph_type'] == 'umap_connectivities'
@@ -591,7 +611,7 @@ def test_scanpy_graph_type_recorded():
 def test_run_clustering_graph_type_recorded():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     out = run_clustering(_graph_data(), reduction='pca', resolutions=(0.2, 1), n_neighbors=5)
     registry = out.uns['sctidy']['cluster_columns']
     assert {registry[c]['graph_type'] for c in ('scanpy_leiden_res_0_2', 'scanpy_leiden_res_1_0')} \
@@ -599,7 +619,7 @@ def test_run_clustering_graph_type_recorded():
 
 
 def test_imported_cluster_columns_graph_type():
-    from sctidy.column_names import standardize_column_names
+    from sctidy.core.column_names import standardize_column_names
     a = _graph_data()
     a.obs['RNA_snn_res.0.5'] = '0'
     a.obs['leiden'] = pd.Categorical(['0'] * a.n_obs)

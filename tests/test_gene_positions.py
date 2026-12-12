@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.gene_positions import add_gene_positions, genes_on_chromosomes, sex_genes
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.gene_positions import add_gene_positions, genes_on_chromosomes, sex_genes
+from sctidy.core.tidy_object import sctidy_object
 
 GTF_LINES = [
     '#!genome-build GRCh38',
@@ -193,7 +193,7 @@ class SexGeneTests(unittest.TestCase):
         self.assertTrue(any('1 GTF sex-gene records have no gene_name' in str(w.message) for w in caught))
 
     def test_builtin_lists_and_sources(self):
-        from sctidy._sex_genes_data import SEX_GENE_SOURCES
+        from sctidy.core._sex_genes_data import SEX_GENE_SOURCES
         human, mouse = sex_genes(), sex_genes(species='mouse')
         self.assertEqual(len(human), 139)
         self.assertEqual(human[-2:], ['XIST', 'TSIX'])

@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle2_beam import build_monocle2_branch_dataset
+from sctidy.trajectory.monocle2_beam import build_monocle2_branch_dataset
 
 
 RSCRIPT = Path(_paths.RSCRIPT)

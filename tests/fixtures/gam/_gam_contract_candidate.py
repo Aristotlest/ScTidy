@@ -134,7 +134,7 @@ def dsyr2(alpha,x,y,a,lower=1):
     return result
 
 
-from sctidy._gam_cs import CardinalCS as _ProductionCardinalCS
+from sctidy._r.gam_cs import CardinalCS as _ProductionCardinalCS
 from scipy.interpolate import CubicSpline
 from scipy.linalg.lapack import dptsv
 
@@ -190,7 +190,7 @@ class ResearchCardinalCS(_ProductionCardinalCS):
 
 def fit_cs_research(x,y,*,k=10):
     """Unpublished k=3..30 Gaussian cs fit with the verified arithmetic graph."""
-    from sctidy._gam_cs import GaussianCSREML
+    from sctidy._r.gam_cs import GaussianCSREML
     x=np.asarray(x,dtype=float);y=np.asarray(y,dtype=float)
     if x.ndim!=1 or y.ndim!=1 or x.shape!=y.shape or not len(x):
         raise ValueError('x and y must be nonempty aligned one-dimensional arrays')

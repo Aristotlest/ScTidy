@@ -13,7 +13,7 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 from scipy import sparse
 
-from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, HVG_COLUMNS
+from sctidy.pp.scanpy_workflow import normalize_log1p, select_highly_variable, HVG_COLUMNS
 
 HAS_SCANPY = importlib.util.find_spec('scanpy') is not None
 
@@ -497,7 +497,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
             unchanged(self, a, before)
 
     def test_injected_candidate_failure_atomic_all(self):
-        from sctidy import scanpy_workflow as workflow
+        from sctidy.pp import scanpy_workflow as workflow
         for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(route='seurat', n_top_genes=45))]:
             a = fixture(large=True)
@@ -564,7 +564,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
             self.hvg_inplace(a)
 
     def test_copy_uns_preparation_failure_atomic(self):
-        from sctidy import scanpy_workflow as workflow
+        from sctidy.pp import scanpy_workflow as workflow
         for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(route='seurat', n_top_genes=45))]:
             a = fixture(large=True)

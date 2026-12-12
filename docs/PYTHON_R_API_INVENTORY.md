@@ -25,67 +25,67 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 
 | R file | Python module | Status | Limits |
 | --- | --- | --- | --- |
-| `add_enrichment_gene_symbols.R` | [overrepresentation.py](../sctidy/overrepresentation.py) | mapped (with limits) | Standalone offline post-processing of ENTREZID results; supports tuple/list and slash-separated strings; unmapped IDs keep the original ID with a warning; statistical inference is not changed; with the same-version OrgDb 3.24.6 snapshot, the SYMBOL column matches the hsa/mmu R oracle exactly (including empty strings, whitespace, NA and unmapped IDs). |
-| `add_ucell_score.R` | [ucell_scoring.py](../sctidy/ucell_scoring.py) | mapped (with limits) | ucell_scoring.add_ucell_score is based on vendored pyUCell 0.8.0, patched to follow R UCell 2.18.0 (reference environment; the ranking/scoring code is the same as 2.15.0) (zero-value tie blocks are counted when their frankv rank is ≤max_rank; float64 scores); compared against R add_ucell_score.R in 3 cases (max_rank 50/120/300, impute/skip, w_neg 1/0.5, including +/- and missing genes) with relative error ≤1e-12; assay/BiocParallel/force_gc are not implemented. |
-| `aggregate_seurat_pseudobulk.R` | [sample_analysis.py](../sctidy/sample_analysis.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `analyze_pyscenic_conditions.R` | [sc_regulon_conditions.py](../sctidy/sc_regulon_conditions.py) | mapped (with limits) | sc_regulon_conditions.analyze_pyscenic_conditions compared against the original R script (after source analyze_pyscenic_modules.R, unmodified) in 3 sets (default; min_cells=3 + module table + factor grouping; samples missing from the design + reversed levels + threshold 2; including NA AUC, all-zero regulons, rare groups, shuffled cells/design rows): sample_df/response_df/module_summary row order, strings, integers, logicals and NA positions match, floating-point rtol 1e-10, diagnostics/settings keys and coverage tables match, and 11 stop() branches raise errors as well; the native interface uses an exact barcode strategy; R's barcode intersection and removal of cells with missing annotation are not reproduced and scTidy does not offer them (it raises an error); the hc_eligible column is named hc_tree_eligible. |
-| `analyze_pyscenic_modules.R` | [sc_regulon_specificity.py](../sctidy/sc_regulon_specificity.py) | mapped (with limits) | sc_regulon_specificity.analyze_pyscenic_modules returns R's 8 list elements (df, group_mean_matrix, group_z_matrix, modules, module_summary, diagnostics, settings, sample_summary; matrices, modules with dominant groups and ties, module_summary, sample_summary, settings and diagnostic counts compared against the R script in 3 cell/sample cases); its df (leaf_order='input') compared against the original R script (cell/sample mode, k=2/3/4, 11 dist×hclust method sets including ties from all-zero distances): mean/rest/delta/RSS/nearest gap/eligible-row z rtol 1e-10; rss_rank/module/row_order/eligibility/consistency match exactly; the default leaf_order='lexical' is invariant to column permutation (its leaf order differs from R); z for ineligible regulons is NaN (in R it is the centered value with sd:=1); dist/hclust/cutree are ports of R stats (_r_hclust, matching the R oracle for 48 method sets); select_pyscenic_candidates is compared against the original R function (tests/test_regulon_select_r_oracle.py: cell/sample mode pipelines, min_consistency NULL/given, min_comparable_samples 1/2/3, each threshold and group_specificity, equal values tied in regulon C order; hand-built tables cover threshold boundaries and NA; errors for min_consistency without sample information and for parameter validation): candidate_exploratory=hc_candidate, candidate_rank=hc_selection_rank (including NA), candidate row order and settings (attrs['candidate_selection']) match exactly, gap rtol 1e-10; sample support is required only when min_consistency is given; hc_main_eligible and candidate_main are Python extensions. |
-| `analyze_pyscenic_pseudotime.R` | [sc_regulon_pseudotime.py](../sctidy/sc_regulon_pseudotime.py) | mapped (with limits) | The R counterpart is sc_regulon_pseudotime.analyze_pyscenic_pseudotime_r: compared against the original R script with 4 parameter sets (tests/test_regulon_pseudotime_r_oracle.py: cell-level Spearman rho/p, global BH FDR, dynamic, support, exclusion reasons, adaptive-bin summaries/per-sample profiles, trajectory HC module/row order; rho/FDR/profile rtol 1e-10, p rtol 1e-8). In the same module, analyze_pyscenic_pseudotime/summarize_pyscenic_pseudotime are a Python-only sample-coverage design, not an R port; the native interface uses an exact barcode strategy. |
-| `annotate_clusters.R` | [sc_annotation.py](../sctidy/sc_annotation.py) | mapped (with limits) | sc_annotation.annotate_clusters compared against the original R script: character/factor clusters × 4 mapping kinds (original/fixed unmatched/unassigned keys) and integer/float cluster labels match exactly (including NA and empty strings). |
-| `annotate_pyscenic_regulons.R` | [sc_regulon_annotation.py](../sctidy/sc_regulon_annotation.py) | mapped (with limits) | sc_regulon_annotation.annotate_pyscenic_regulons_go_kegg reproduces R enrichGO(keyType SYMBOL/ENSEMBL/ENTREZID, readable)/bitr+enrichKEGG, top_n and the summary pivot (clusterProfiler 4.22/enrichit 0.2.7: non-ENTREZID keys are first mapped to Entrez; when all keys map, it uses Entrez recursion + setReadable; when some keys are unmapped, it uses the hybrid key space); GO uses OrgDb 3.24.6/GO.db 3.24.0 snapshots and key tables of the same versions; in 6 R oracle sets (including the frozen KEGG download and the ENSEMBL hybrid), strings, warnings and the whole full_results table match, numeric rtol 1e-10; @result is not filtered by cutoff (the default reproduces R; apply_cutoffs=True filters as get_enriched does); KEGG is live REST, and a download failure raises an error instead of R's silent NULL; annotate_pyscenic_regulons keeps local ORA with explicit gene_sets/background. |
-| `as_expression_matrix.R` | [bulk_limma.py](../sctidy/bulk_limma.py) | mapped (with limits) | bulk_limma.as_expression_matrix reproduces the R input checks and log2(x+1) and returns a genes x samples float DataFrame; gene_column is 0-based (1-based in R); float/logical gene IDs are rejected instead of relying on as.character; against the R oracle (original script sourced) the relative error is ≤4e-16. |
-| `build_trajectory_input_from_seurat.R` | [sc_trajectory_input.py](../sctidy/sc_trajectory_input.py) | mapped (with limits) | sc_trajectory_input.prepare_trajectory_input(rng='r') ports the R set.seed/sample.int stream, factor level order, the per-sample seed seed+i and the single-sample fallback; compared against the original R script in 5 cases (global, fraction + numeric labels, balanced per sample, single-sample fallback, unused factor levels), the selected cells and kept genes match exactly; the default rng='numpy' is not equivalent; strings are sorted by code point (same as the R C locale). |
-| `calculate_seurat_gene_score_correlation.R` | [gene_score_correlation.py](../sctidy/gene_score_correlation.py) | mapped (with limits) | gene_score_correlation.calculate_gene_score_correlation compared against the original R script (UCell 2.18.0) for spearman/pearson: cell scores, cell-level and sample-level correlation/r²/p, and sample_scores row order and means match; sample means use the R mean() algorithm to keep exact ties. |
+| `add_enrichment_gene_symbols.R` | [stats/overrepresentation.py](../sctidy/stats/overrepresentation.py) | mapped (with limits) | Standalone offline post-processing of ENTREZID results; supports tuple/list and slash-separated strings; unmapped IDs keep the original ID with a warning; statistical inference is not changed; with the same-version OrgDb 3.24.6 snapshot, the SYMBOL column matches the hsa/mmu R oracle exactly (including empty strings, whitespace, NA and unmapped IDs). |
+| `add_ucell_score.R` | [pp/ucell_scoring.py](../sctidy/pp/ucell_scoring.py) | mapped (with limits) | ucell_scoring.add_ucell_score is based on vendored pyUCell 0.8.0, patched to follow R UCell 2.18.0 (reference environment; the ranking/scoring code is the same as 2.15.0) (zero-value tie blocks are counted when their frankv rank is ≤max_rank; float64 scores); compared against R add_ucell_score.R in 3 cases (max_rank 50/120/300, impute/skip, w_neg 1/0.5, including +/- and missing genes) with relative error ≤1e-12; assay/BiocParallel/force_gc are not implemented. |
+| `aggregate_seurat_pseudobulk.R` | [stats/sample_analysis.py](../sctidy/stats/sample_analysis.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `analyze_pyscenic_conditions.R` | [regulon/conditions.py](../sctidy/regulon/conditions.py) | mapped (with limits) | sc_regulon_conditions.analyze_pyscenic_conditions compared against the original R script (after source analyze_pyscenic_modules.R, unmodified) in 3 sets (default; min_cells=3 + module table + factor grouping; samples missing from the design + reversed levels + threshold 2; including NA AUC, all-zero regulons, rare groups, shuffled cells/design rows): sample_df/response_df/module_summary row order, strings, integers, logicals and NA positions match, floating-point rtol 1e-10, diagnostics/settings keys and coverage tables match, and 11 stop() branches raise errors as well; the native interface uses an exact barcode strategy; R's barcode intersection and removal of cells with missing annotation are not reproduced and scTidy does not offer them (it raises an error); the hc_eligible column is named hc_tree_eligible. |
+| `analyze_pyscenic_modules.R` | [regulon/specificity.py](../sctidy/regulon/specificity.py) | mapped (with limits) | sc_regulon_specificity.analyze_pyscenic_modules returns R's 8 list elements (df, group_mean_matrix, group_z_matrix, modules, module_summary, diagnostics, settings, sample_summary; matrices, modules with dominant groups and ties, module_summary, sample_summary, settings and diagnostic counts compared against the R script in 3 cell/sample cases); its df (leaf_order='input') compared against the original R script (cell/sample mode, k=2/3/4, 11 dist×hclust method sets including ties from all-zero distances): mean/rest/delta/RSS/nearest gap/eligible-row z rtol 1e-10; rss_rank/module/row_order/eligibility/consistency match exactly; the default leaf_order='lexical' is invariant to column permutation (its leaf order differs from R); z for ineligible regulons is NaN (in R it is the centered value with sd:=1); dist/hclust/cutree are ports of R stats (_r_hclust, matching the R oracle for 48 method sets); select_pyscenic_candidates is compared against the original R function (tests/test_regulon_select_r_oracle.py: cell/sample mode pipelines, min_consistency NULL/given, min_comparable_samples 1/2/3, each threshold and group_specificity, equal values tied in regulon C order; hand-built tables cover threshold boundaries and NA; errors for min_consistency without sample information and for parameter validation): candidate_exploratory=hc_candidate, candidate_rank=hc_selection_rank (including NA), candidate row order and settings (attrs['candidate_selection']) match exactly, gap rtol 1e-10; sample support is required only when min_consistency is given; hc_main_eligible and candidate_main are Python extensions. |
+| `analyze_pyscenic_pseudotime.R` | [regulon/pseudotime.py](../sctidy/regulon/pseudotime.py) | mapped (with limits) | The R counterpart is sc_regulon_pseudotime.analyze_pyscenic_pseudotime_r: compared against the original R script with 4 parameter sets (tests/test_regulon_pseudotime_r_oracle.py: cell-level Spearman rho/p, global BH FDR, dynamic, support, exclusion reasons, adaptive-bin summaries/per-sample profiles, trajectory HC module/row order; rho/FDR/profile rtol 1e-10, p rtol 1e-8). In the same module, analyze_pyscenic_pseudotime/summarize_pyscenic_pseudotime are a Python-only sample-coverage design, not an R port; the native interface uses an exact barcode strategy. |
+| `annotate_clusters.R` | [annotation/manual_labels.py](../sctidy/annotation/manual_labels.py) | mapped (with limits) | sc_annotation.annotate_clusters compared against the original R script: character/factor clusters × 4 mapping kinds (original/fixed unmatched/unassigned keys) and integer/float cluster labels match exactly (including NA and empty strings). |
+| `annotate_pyscenic_regulons.R` | [regulon/annotation.py](../sctidy/regulon/annotation.py) | mapped (with limits) | sc_regulon_annotation.annotate_pyscenic_regulons_go_kegg reproduces R enrichGO(keyType SYMBOL/ENSEMBL/ENTREZID, readable)/bitr+enrichKEGG, top_n and the summary pivot (clusterProfiler 4.22/enrichit 0.2.7: non-ENTREZID keys are first mapped to Entrez; when all keys map, it uses Entrez recursion + setReadable; when some keys are unmapped, it uses the hybrid key space); GO uses OrgDb 3.24.6/GO.db 3.24.0 snapshots and key tables of the same versions; in 6 R oracle sets (including the frozen KEGG download and the ENSEMBL hybrid), strings, warnings and the whole full_results table match, numeric rtol 1e-10; @result is not filtered by cutoff (the default reproduces R; apply_cutoffs=True filters as get_enriched does); KEGG is live REST, and a download failure raises an error instead of R's silent NULL; annotate_pyscenic_regulons keeps local ORA with explicit gene_sets/background. |
+| `as_expression_matrix.R` | [stats/bulk_limma.py](../sctidy/stats/bulk_limma.py) | mapped (with limits) | bulk_limma.as_expression_matrix reproduces the R input checks and log2(x+1) and returns a genes x samples float DataFrame; gene_column is 0-based (1-based in R); float/logical gene IDs are rejected instead of relying on as.character; against the R oracle (original script sourced) the relative error is ≤4e-16. |
+| `build_trajectory_input_from_seurat.R` | [trajectory/inputs.py](../sctidy/trajectory/inputs.py) | mapped (with limits) | sc_trajectory_input.prepare_trajectory_input(rng='r') ports the R set.seed/sample.int stream, factor level order, the per-sample seed seed+i and the single-sample fallback; compared against the original R script in 5 cases (global, fraction + numeric labels, balanced per sample, single-sample fallback, unused factor levels), the selected cells and kept genes match exactly; the default rng='numpy' is not equivalent; strings are sorted by code point (same as the R C locale). |
+| `calculate_seurat_gene_score_correlation.R` | [stats/gene_score_correlation.py](../sctidy/stats/gene_score_correlation.py) | mapped (with limits) | gene_score_correlation.calculate_gene_score_correlation compared against the original R script (UCell 2.18.0) for spearman/pearson: cell scores, cell-level and sample-level correlation/r²/p, and sample_scores row order and means match; sample means use the R mean() algorithm to keep exact ties. |
 | `compare_cluster_marker_similarity.R` | — | gap | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `compare_monocle2_groups.R` | [monocle2_differential.py](../sctidy/monocle2_differential.py), [monocle2_beam.py](../sctidy/monocle2_beam.py), [monocle2_volcano_plotting.py](../sctidy/monocle2_volcano_plotting.py) | mapped (with limits) | compare_monocle2_groups/compare_monocle2_states (new)/identify_monocle2_branch_genes/prepare_monocle2_branch_volcano/add_monocle2_custom_group compared against R (original script sourced unmodified, monocle 2.34.0/VGAM 1.1.14, with only an in-session igraph nei→.nei adaptation): 3 groups cases, 2 states cases and 2 branch cases with diff_test_helper epsilon=1e-12 meet p/q abs 2e-7+rel 1e-7 (observed ≤3.6e-12) and mean/FC rel 1e-12; strings/order/NA/logicals and FAIL→p=q=1 match; with the source default epsilon=0.1 the gap is only recorded (q ≤0.046, not value-equivalent); volcano layer data (3 cases), custom group (2 cases) and 31 error branches match; not reproduced: the cds_subset S4 object (replaced by subset_cell_ids), gene_short_name, verbose/multicore and ggrepel pixels. |
-| `convert_gene_ids_to_symbol.R` | [gene_annotation_db.py](../sctidy/gene_annotation_db.py) | mapped (with limits) | gene_annotation_db.convert_gene_ids_to_symbol is a single entry point: a DataFrame (bulk) returns {bulk_data, mapping}; for AnnData/sctidy_object it renames the feature axis and returns the same type (raw kept separately, explicit uns reference policy); boundaries are in GENE_ID_RENAMING.md; the DataFrame path, with the same-version OrgDb 3.24.6 snapshot, is compared against R convert_gene_ids_to_symbol in 7 cases (auto/SYMBOL/ENTREZID/ENSEMBL, hsa/mmu, including ambiguous/unmapped/unrecognized, version suffixes, and matching duplicate_symbol and collision errors); renaming a Seurat object is not covered by the oracle. |
-| `export_seurat_for_cellphonedb.R` | [sc_cellphonedb.py](../sctidy/sc_cellphonedb.py) | not applicable | Not applicable (not a gap): the R script is a Seurat→h5ad R→Python bridge exporter; scTidy runs CellPhoneDB directly in process from AnnData (sc_cellphonedb.run_cellphonedb_statistical), so no export step is needed. |
+| `compare_monocle2_groups.R` | [trajectory/monocle2_differential.py](../sctidy/trajectory/monocle2_differential.py), [trajectory/monocle2_beam.py](../sctidy/trajectory/monocle2_beam.py), [trajectory/monocle2_volcano_plotting.py](../sctidy/trajectory/monocle2_volcano_plotting.py) | mapped (with limits) | compare_monocle2_groups/compare_monocle2_states (new)/identify_monocle2_branch_genes/prepare_monocle2_branch_volcano/add_monocle2_custom_group compared against R (original script sourced unmodified, monocle 2.34.0/VGAM 1.1.14, with only an in-session igraph nei→.nei adaptation): 3 groups cases, 2 states cases and 2 branch cases with diff_test_helper epsilon=1e-12 meet p/q abs 2e-7+rel 1e-7 (observed ≤3.6e-12) and mean/FC rel 1e-12; strings/order/NA/logicals and FAIL→p=q=1 match; with the source default epsilon=0.1 the gap is only recorded (q ≤0.046, not value-equivalent); volcano layer data (3 cases), custom group (2 cases) and 31 error branches match; not reproduced: the cds_subset S4 object (replaced by subset_cell_ids), gene_short_name, verbose/multicore and ggrepel pixels. |
+| `convert_gene_ids_to_symbol.R` | [core/gene_annotation_db.py](../sctidy/core/gene_annotation_db.py) | mapped (with limits) | gene_annotation_db.convert_gene_ids_to_symbol is a single entry point: a DataFrame (bulk) returns {bulk_data, mapping}; for AnnData/sctidy_object it renames the feature axis and returns the same type (raw kept separately, explicit uns reference policy); boundaries are in GENE_ID_RENAMING.md; the DataFrame path, with the same-version OrgDb 3.24.6 snapshot, is compared against R convert_gene_ids_to_symbol in 7 cases (auto/SYMBOL/ENTREZID/ENSEMBL, hsa/mmu, including ambiguous/unmapped/unrecognized, version suffixes, and matching duplicate_symbol and collision errors); renaming a Seurat object is not covered by the oracle. |
+| `export_seurat_for_cellphonedb.R` | [communication/cellphonedb.py](../sctidy/communication/cellphonedb.py) | not applicable | Not applicable (not a gap): the R script is a Seurat→h5ad R→Python bridge exporter; scTidy runs CellPhoneDB directly in process from AnnData (sc_cellphonedb.run_cellphonedb_statistical), so no export step is needed. |
 | `export_seurat_umap_coordinates.R` | — | gap | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
 | `filter_seurat_cells_by_gene_expression.R` | — | gap | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `find_10x_sample_paths.R` | [object_io.py](../sctidy/object_io.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `find_all_cluster_markers.R` | [sc_markers.py](../sctidy/sc_markers.py) | mapped (with limits) | sc_markers.find_all_cluster_markers runs the whole script in one call and returns its 11 list elements (R legacy aliases topNum_markers/top_markers4plot/dot_/hm_ and plot sizes omitted; dot_plot is prepare_dotplot data, heatmap is the DoHeatmap genes x cells input, not rendered figures); compared against the unchanged R function on a Seurat 6.0.1 object in 3 cases (score markers + sample consistency + robust markers; downsampling, QC/Ensembl names kept, one sample; facet_column with an existing scale.data) in tests/test_find_all_cluster_markers_r_oracle.py: all marker tables, scoreMarkers tables, consistency and statuses match in rows and order (rtol 1e-12), DotPlot data and the clipped DoHeatmap matrix match (rtol 1e-10). Its parts: sc_markers.find_all_markers reproduces Seurat 6.0.1 FindAllMarkers (test="wilcox" uses presto 1.1.0; test="t"/"LR" reproduce DiffTTest/LRDETest, compared against a live Seurat 6.0.1 oracle in 5 cases: genes/clusters/order match, p relative error ≤2.6e-12): R round(,3) pct, all-group avg_log2_fc, min.pct/min.diff.pct/logfc prefiltering, set.seed+sample downsampling, presto Wilcoxon, Bonferroni (over all features) and return.thresh; in 4 fixture cases the row set and order match; the script's post-filtering and marker_score are reproduced by sc_markers.filter_all_markers (excluding ENSG and MT-/RPL/RPS/HSP/MALAT1, strict inequality thresholds, marker_score=avg_log2_fc*(pct.1-pct.2)*pct.1, sorted by score in descending order within each cluster, top_n maps to slice_max; the R post-filtering block was compared only on synthetic tables, with matching row set and order; no Seurat object or real data was used); find_all_markers(route="scanpy") is the scanpy route (Scanpy Wilcoxon, not a Seurat reproduction); scran::scoreMarkers in compute_score_markers is reproduced by sc_markers.score_markers (scran 1.34 default parameters: Cohen d/AUC/logFC.detected pairwise effects, symmetric flipping, mean/min/median/max/rank and self/other statistics; in 2 cases, 7 rank sets match exactly, relative error <1e-13; no block/pairings/lfc); FindConservedMarkers is reproduced by sc_markers.find_conserved_markers (reimplementation of the metap 1.14 minimump formula; 6 oracle cases match, relative error ≤1.5e-12). |
-| `integrate_pyscenic_evidence.R` | [sc_regulon_evidence.py](../sctidy/sc_regulon_evidence.py) | mapped (with limits) | sc_regulon_evidence.integrate_pyscenic_evidence compared against the original R script (after source analyze_pyscenic_modules.R and analyze_pyscenic_pseudotime.R, unmodified): the same synthetic data runs through R and through the native modules→select_pyscenic_candidates→analyze_pyscenic_pseudotime_r→integrate chain in 6 sets (default; no pseudotime; hc_min_gap=0.004 + three require=FALSE + unique_highest/min_rss candidates + a group with no valid pseudotime; legacy celltype column + negative gap threshold; cell mode without a sample column; State as the sample column, with single-sample groups removed by min_consistency/min_comparable_samples=2); in addition, perturbed R tables (cell mode; NA eligible/module/gap/candidate/dynamic, Inf rho) are fed to both sides, and 15 R error branches raise errors as well: integrated_df row order/keys/logicals including NA positions/integers/strings/appended column names and order, tier subset row order and settings match exactly, floating-point rtol 1e-10. The native input is a single select_pyscenic_candidates table (the hc_eligible column is named hc_tree_eligible; hc_candidate=hc_difference_candidate corresponds to candidate_exploratory); hc_selection_rank is added following the R definition; column-name clashes, non-string keys, non-boolean flags and similar cases raise errors instead of being coerced. |
-| `load_10x_samples.R` | [object_io.py](../sctidy/object_io.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `load_rdata.R` | [r_object_bridge.py](../sctidy/r_object_bridge.py), [object_io.py](../sctidy/object_io.py) | mapped (with limits) | A restricted bridge for importing R objects; it does not load an arbitrary R workspace. |
+| `find_10x_sample_paths.R` | [io/object_io.py](../sctidy/io/object_io.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `find_all_cluster_markers.R` | [annotation/markers.py](../sctidy/annotation/markers.py) | mapped (with limits) | sc_markers.find_all_cluster_markers runs the whole script in one call and returns its 11 list elements (R legacy aliases topNum_markers/top_markers4plot/dot_/hm_ and plot sizes omitted; dot_plot is prepare_dotplot data, heatmap is the DoHeatmap genes x cells input, not rendered figures); compared against the unchanged R function on a Seurat 6.0.1 object in 3 cases (score markers + sample consistency + robust markers; downsampling, QC/Ensembl names kept, one sample; facet_column with an existing scale.data) in tests/test_find_all_cluster_markers_r_oracle.py: all marker tables, scoreMarkers tables, consistency and statuses match in rows and order (rtol 1e-12), DotPlot data and the clipped DoHeatmap matrix match (rtol 1e-10). Its parts: sc_markers.find_all_markers reproduces Seurat 6.0.1 FindAllMarkers (test="wilcox" uses presto 1.1.0; test="t"/"LR" reproduce DiffTTest/LRDETest, compared against a live Seurat 6.0.1 oracle in 5 cases: genes/clusters/order match, p relative error ≤2.6e-12): R round(,3) pct, all-group avg_log2_fc, min.pct/min.diff.pct/logfc prefiltering, set.seed+sample downsampling, presto Wilcoxon, Bonferroni (over all features) and return.thresh; in 4 fixture cases the row set and order match; the script's post-filtering and marker_score are reproduced by sc_markers.filter_all_markers (excluding ENSG and MT-/RPL/RPS/HSP/MALAT1, strict inequality thresholds, marker_score=avg_log2_fc*(pct.1-pct.2)*pct.1, sorted by score in descending order within each cluster, top_n maps to slice_max; the R post-filtering block was compared only on synthetic tables, with matching row set and order; no Seurat object or real data was used); find_all_markers(route="scanpy") is the scanpy route (Scanpy Wilcoxon, not a Seurat reproduction); scran::scoreMarkers in compute_score_markers is reproduced by sc_markers.score_markers (scran 1.34 default parameters: Cohen d/AUC/logFC.detected pairwise effects, symmetric flipping, mean/min/median/max/rank and self/other statistics; in 2 cases, 7 rank sets match exactly, relative error <1e-13; no block/pairings/lfc); FindConservedMarkers is reproduced by sc_markers.find_conserved_markers (reimplementation of the metap 1.14 minimump formula; 6 oracle cases match, relative error ≤1.5e-12). |
+| `integrate_pyscenic_evidence.R` | [regulon/evidence.py](../sctidy/regulon/evidence.py) | mapped (with limits) | sc_regulon_evidence.integrate_pyscenic_evidence compared against the original R script (after source analyze_pyscenic_modules.R and analyze_pyscenic_pseudotime.R, unmodified): the same synthetic data runs through R and through the native modules→select_pyscenic_candidates→analyze_pyscenic_pseudotime_r→integrate chain in 6 sets (default; no pseudotime; hc_min_gap=0.004 + three require=FALSE + unique_highest/min_rss candidates + a group with no valid pseudotime; legacy celltype column + negative gap threshold; cell mode without a sample column; State as the sample column, with single-sample groups removed by min_consistency/min_comparable_samples=2); in addition, perturbed R tables (cell mode; NA eligible/module/gap/candidate/dynamic, Inf rho) are fed to both sides, and 15 R error branches raise errors as well: integrated_df row order/keys/logicals including NA positions/integers/strings/appended column names and order, tier subset row order and settings match exactly, floating-point rtol 1e-10. The native input is a single select_pyscenic_candidates table (the hc_eligible column is named hc_tree_eligible; hc_candidate=hc_difference_candidate corresponds to candidate_exploratory); hc_selection_rank is added following the R definition; column-name clashes, non-string keys, non-boolean flags and similar cases raise errors instead of being coerced. |
+| `load_10x_samples.R` | [io/object_io.py](../sctidy/io/object_io.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `load_rdata.R` | [io/r_object_bridge.py](../sctidy/io/r_object_bridge.py), [io/object_io.py](../sctidy/io/object_io.py) | mapped (with limits) | A restricted bridge for importing R objects; it does not load an arbitrary R workspace. |
 | `load_scripts_to_env.R` | — | not applicable | Not applicable: batch-loading scripts into an environment with R sys.source is R session infrastructure; Python uses package imports (import modules after pip install -e .); not ported, to avoid running code from arbitrary directories. |
-| `load_visium_spatial.R` | [object_io.py](../sctidy/object_io.py), [spatial_io.py](../sctidy/spatial_io.py) | mapped (with limits) | object_io.load_samples(platform='visium') maps to R load_visium_spatial: each directory is read separately with read_visium (each keeps its own coordinates and images); the sample ID comes from the mapping name or the directory basename and must be unique, non-empty and free of colons; tissue_only maps to filter.matrix; add_qc_metrics calls sc_qc.add_qc_metrics to add pct_mt/pct_hb/pct_rb; sample_column stores the sample ID; it returns a {sample_id: AnnData} named list, with no merging and no normalization; matrix_file/load_images/image_resolution are explicit parameters instead of R's filename/assay. tests/test_spatial_io.py covers naming, QC, tissue_only and error branches; not compared value by value against real Space Ranger output, and not claimed to be equivalent to a Seurat object. |
-| `map_seurat_subcluster_annotations.R` | [sc_annotation_transfer.py](../sctidy/sc_annotation_transfer.py) | mapped (with limits) | sc_annotation_transfer.transfer_cell_labels(output_column, fallback_column, source_only="ignore") maps to the R mapping: overlap, ignoring cells found only in the subset, fallback when there is no overlap, and the error for NA subset labels match R; empty-string subset labels (missing_labels="error") raise an error as in R, and whitespace strings are kept (compared with the R oracle). |
-| `plot_cell_type_percentage.R` | [sc_composition_plotting.py](../sctidy/sc_composition_plotting.py) | mapped (with limits) | sc_composition_plotting.prepare_cell_type_percentage/plot_cell_type_percentage compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 10 cases (tests/test_cell_type_percentage_r_oracle.py: default; group/cell_type order + bar_width + legend position + title; partial named palette; unnamed palette + no values shown; no border lines; whitespace-string labels; single group; factor/character facet; facet with a single group): p$data and ggplot_build bars (x/xmin/xmax/ymin/ymax/fill/colour), border segments, value labels, PANEL layout, fill legend (breaks/title/colors/reversal), y ticks/labels/range, per-panel x labels, title and legend position match, floating-point rtol 1e-10; 14 error branches raise errors as well. The default palette is scales::hue_pal; a named palette overrides only part of it and warns about unmatched names; unobserved order names are ignored (as in R). R defect: long-double cumsum can make the top of a 100% stack 100.00000000000001, and limits=c(0,100) then deletes that segment; Python squishes it to 100 and keeps it; pixels are not compared. |
-| `plot_cellchat_communication_dotplot.R` | [sc_cellchat_plotting.py](../sctidy/sc_cellchat_plotting.py) | mapped (with limits) | sc_cellchat_plotting.plot_cellchat_communication_dotplot maps to the long-table dot plot of the original R script (sourced unmodified): it checks column names, drops rows with missing prob/pval with a warning, sorts by source/target to build an ordered "source → target" factor, floors -log10(p) at .Machine$double.xmin and caps it at max_neg_log10_p, uses the median of the plotted probabilities when color_midpoint is NULL, and aligns with scale_size_area(max_size=6), scale_fill_gradient2 and theme_bw; tests/test_cellchat_dotplot.py checks row order, values, the color-scale midpoint and error branches; not compared layer by layer against the R plot object, and no claim of pixel equivalence (shape=21 is approximated by shape="o" + black edge). |
-| `plot_clustree_overlay.R` | [sc_clustree_plotting.py](../sctidy/sc_clustree_plotting.py) | mapped (with limits) | sc_clustree_plotting.prepare_clustree_overlay/plot_clustree_overlay compared against the original R script (sourced unmodified, clustree 0.5.1/Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 6 cases (tests/test_clustree_overlay_r_oracle.py: default; all display parameters + dims; numeric columns + exponent suffix; mixed integer/character columns padded by format(); prop_filter exactly tied; no kept edges): ggplot_build layer x/y/xend/yend/colour/fill/size/alpha/shape/stroke/linewidth/label, geoms and arrows, scale limits, labels, coord/ratio, panel ranges and reset theme elements match, floating-point rtol 1e-10; clusters are sorted as in R sort(unique(as.matrix())) (numerically if all values are numeric, otherwise by code point); node names r<res>C<cluster> reproduce R as.character number formatting; edges follow expand.grid order and use strict > prop_filter; 18 error branches raise errors as well. An R defect (clustree relabels the from-resolution levels of edges by position, so when a lower resolution has no kept edges the edge colors are shifted) is not reproduced; Python colors edges by their true source resolution. ggrepel label positions and pixels are not compared; components start at 0 (R dims start at 1). |
-| `plot_dotplot.R` | [sc_dotplot.py](../sctidy/sc_dotplot.py) | mapped (with limits) | sc_dotplot.prepare_dotplot/plot_dotplot compared against the original R script + Seurat 5.4.0 DotPlot (ggplot2 4.0.1, LC_ALL=C) in 8 cases (tests/test_seurat_umap_dotplot_r_oracle.py: flat + additional + missing genes + constant genes + sort; scale_min=-1 (R col.min) + group_order filtering + no sorting; named panels + '' panel; facet_column flat/panels/group_order; single group without scaling): avg.exp/pct.exp/avg.exp.scaled/feature.groups, point x/y/size/color (hex exact), panel layout and per-panel axis labels, size/colour limits and legend titles match, floating-point rtol 1e-10; 4 error branches raise errors as well. R mean/scale arithmetic (long double) is reproduced; dot.min/scale.min/scale.max are not exposed by the R wrapper; assay switching is not supported (explicit source). |
-| `plot_expression_violin.R` | [expression_violin.py](../sctidy/expression_violin.py) | mapped (with limits) | expression_violin.plot_expression_violin (and prepare_*/test_seurat_violin_comparisons/plot_*) compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 13 cases (tests/test_expression_violin_r_oracle.py: 5 Seurat cases including Chinese/blank groups, single-cell groups, tied and constant genes, metadata features, named/unnamed palettes, multi-feature patchwork; 3 faceted Seurat cases; 3 bulk cases including log, alias, missing/constant/too-few-sample genes, matrix input; 2 faceted bulk cases): in ggplot_build, violins (density/scaled/violinwidth and the ggplot2 4.0 quantile rows, native port of StatYdensity nrd0+FFT), box five-number summaries/notch/outliers, median points, comparison brackets and p-value text, PANEL layout and facet strip labels, per-panel x labels and y ranges, fill mapping, title/axis titles/caption, legend position and the stats table match column by column (p/BH rtol 1e-10, labels exact: bulk format.pval, Seurat/faceted signif(.,3)), floating-point rtol 1e-10 (FFT densities also have an absolute floor of 1e-12×the group maximum); 18 error branches raise errors as well; the jitter layer is not compared (R RNG). The bulk log_transform default TRUE matches R (since 2026-11-22; input should be on a linear scale such as TPM, and already-logged data needs an explicit False; cells ignore this parameter, as in R); the default comparison cases do not pass this parameter. Kept differences: Seurat multi-feature returns a combination of per-feature plots (not a single faceted ggplot); Python needs an explicit source (R FetchData uses the default assay). Not covered: missing-package errors, the y-range fallback when all Seurat features are constant, the error for no valid observations; pixels are not compared. |
-| `plot_monocle2_gene_trends.R` | [monocle2_plotting.py](../sctidy/monocle2_plotting.py) | mapped (with limits) | monocle2_plotting.plot_monocle2_gene_trends compared against the original R script (sourced unmodified, monocle 2.34.0/ggplot2 4.0.1/ggnewscale 0.5.2/mgcv 1.9-4, LC_ALL=C, newCellDataSet synthetic data) in 9 cases (tests/test_gsea_gene_trends_r_oracle.py: overall/by_state × loess/gam, named/unnamed custom palettes, free_y_scale=FALSE, no outline, duplicated gene_ids, single-State warning, missing-gene warning, non-finite pseudotime/expression, facet_column): in ggplot_build, points (row order within panel, x/y/size/alpha, colors hex exact: default hue_pal(c=100,l=60) alpha .9), the white outline layer (linewidth+.8), curve colors (hue_pal(c=150,l=45)/user colors/overall_curve_color), PANEL layout (genes sorted in C order, facet levels), color-scale names/limits/values, free y, panel ranges, axis titles, legend position and bold facet strips match; loess (scikit-misc cloess, same algorithm) rtol 1e-10 (observed maximum relative difference ~7e-13); gam (native _gam_cs REML vs mgcv) grid x rtol 1e-10, fitted values ≤1e-5×the group curve range (the preset acceptance limit in ALGORITHMIC_REPLACEMENT_GAM.md; observed 2.5e-8); 10 error branches raise errors as well. Returns the plotnine ggplot itself (since 2026-11-22; previously a dict plot/df/missing_gene_ids); in by_state, the second ggnewscale legend "<color_column> (curves)" is not drawn (curve colors match; a test asserts this deviation); Python raises an error when there are fewer than 8 (loess) or k (gam) distinct pseudotime values, instead of silently omitting the curve; gam_weight_column is a Python extension; no R defect found; pixels are not compared. |
-| `plot_preranked_gsea_gene.R` | [gsea_plotting.py](../sctidy/gsea_plotting.py) | mapped (with limits) | gsea_plotting.prepare_preranked_gsea_curve + plot_preranked_gsea_gene compared against the original R script (sourced unmodified, enrichplot 1.26.6/clusterProfiler 4.14.6/DOSE 4.0.1/org.Hs/Mm.eg.db 3.20.0/ggplot2 4.0.1/patchwork 1.3.2, LC_ALL=C) in 12 cases (tests/test_gsea_gene_trends_r_oracle.py: real clusterProfiler::GSEA gseaResult (ENTREZID) + format edge cases from edited results; members/non-members, rank 1/N, one SYMBOL mapping to two ranked ENTREZIDs (HBD), symbols outside OrgDb, unranked symbols, exponent 0.5, mmu): each of the three gseaplot2 panels checked with ggplot_build (running ES line x/y (last point resolved to 0, with an absolute floor of 1e-12×max(abs(ES))), color #2a78d6, NES/FDR/p label text and style, hits linerange, enrichplot findInterval rank color band (Brewer Blues/Reds), ranked metric segments, red dashed marker and text, title/axis titles, panel ranges (including the c(.05,.25) y expansion)), the gene_marker table (gene_symbol/entrez_id/rank/statistic/in_pathway) and three R warnings match exactly, floating-point rtol 1e-10; 5 error branches raise errors as well. SYMBOL→ENTREZID uses a caller-supplied symbol_map (the oracle passes R mapIds results) or a built-in offline snapshot (newer than 3.20.0; test symbols agree; other OrgDb versions may differ), with no R runtime dependency. Returns a three-panel plotnine Stack (since 2026-11-22); boundaries: patchwork heights c(1.5,.5,1), clip='off', margins and fractional hjust/vjust (alignment uses left/center/right/top) are not reproduced; no R defect found; pixels are not compared. |
-| `plot_pyscenic_auc_ggplot.R` | [sc_regulon_auc_plotting.py](../sctidy/sc_regulon_auc_plotting.py) | mapped (with limits) | sc_regulon_auc_plotting.prepare_pyscenic_auc/plot_pyscenic_auc_ggplot compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 26 cases (tests/test_pyscenic_plots_r_oracle.py: df, geom_raster layer data, facets, per-panel labels, fill limits/breaks/labels/colors, warning/error text): _r_hclust for all dist×hclust methods, R rowMeans/sd in long double (SD=0 for constant rows), hcl.pals palettes and col2rgb color parsing, Lab gradient values=c(0,.5,1); wrong parameter names in R error messages (seurat_obj/scale_row/pyscenic_res, L119/148/194/202) are not copied; Python extensions: auc_raw column, facet_value column name, NA allowed when there is no clustering; pixels are not compared. |
-| `plot_pyscenic_modules_ggplot.R` | [sc_regulon_module_plotting.py](../sctidy/sc_regulon_module_plotting.py) | mapped (with limits) | sc_regulon_module_plotting.prepare_pyscenic_modules_heatmap + plot_pyscenic_modules_ggplot compared against the original R script (sourced unmodified, ggplot2 4.0.1, LC_ALL=C) in 16 cases (tests/test_pyscenic_plots_r_oracle.py: drawn df=prepare(...).loc[selected], tile layer data, row/column levels, column clustering with _r_hclust for all methods (undrawn groups placed last), HCL/vector palettes and Lab gradient, warning/error text); native column names mean_auc/mean_auc_z/... correspond to R hc_*; the two-step API is kept; pixels and rotated-label alignment are not compared. |
-| `plot_pyscenic_sample_diagnostics.R` | [sc_regulon_plotting.py](../sctidy/sc_regulon_plotting.py) | mapped (with limits) | sc_regulon_plotting.plot_pyscenic_sample_diagnostics (input: summarize_pyscenic_auc(level='sample', min_cells_per_sample_group=1)) compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 4 cases (tests/test_pyscenic_plots_r_oracle.py: p$data row order/means, hline/point layer data, facet layout, sample axis and legend sorted in C locale order, hue_pal colors and pch 16/17/15/3/7/8 shapes, title/subtitle); group combinations with no valid cells are not drawn; R still writes the "dashed line" subtitle when show_mean_line=FALSE (L304; an R defect, not copied); the pch 7 glyph and text placement are rendering boundaries. |
-| `plot_spatial.R` | [sc_spatial_plotting.py](../sctidy/sc_spatial_plotting.py) | mapped (with limits) | sc_spatial_plotting.prepare_spatial/plot_spatial compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 28 cases (tests/test_seurat_spatial_r_oracle.py: 13 cases on the metadata-coordinate branch without images (missing/blank categories, factors, named/unnamed palettes, gene/score, order, expression_range + custom gradient, multi-feature ncol, facet/split with NA); 15 cases on the native Seurat image branch (synthetic VisiumV2 lowres/hires, pt.size.factor, constant features, split, multiple features)): for each patchwork subplot, ggplot_build x/y/colour/fill/alpha/PANEL, scale limits and mapped colors, titles/legend titles, facet layout and labels, coord ratio, y reversal, panel ranges, legend position, blank theme elements, and on the native branch the spot npc size, crop, image size and viewport match; strings/order/NA/colors are exact, floating-point rtol 1e-10; R set.seed/sample subsampling, SpatialColors, viridis, hue and wrap_dims are compared directly; 14 error branches raise errors as well. The native branch is entered through the new parameter visium= (a single AnnData Visium library); options that R silently ignores or draws incorrectly (point_size/point_alpha/expression_range/expression_colors/order, facet_column causing crop=FALSE, the title landing on an undrawn patchwork filler when split_by is used, ''/NA character categories drawn as levels) raise errors instead of being reproduced. Not covered: scattermore rendering (Python takes the geom_point branch), non-Visium images, multiple images, pixels. |
-| `plot_umap.R` | [sc_embedding_plotting.py](../sctidy/sc_embedding_plotting.py) | mapped (with limits) | sc_embedding_plotting.prepare_umap/plot_umap compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 13 cases (tests/test_seurat_umap_dotplot_r_oracle.py: default categorical; Chinese categorical labels + named palette; filter_unassigned + partial named palette; split + unnamed palette; split_levels + axis_labels=FALSE; facet_column; facet_column panels with non-overlapping Dim_2 ranges; reduction='spatial'; continuous gene/metadata values + split/facet; expression_range + expression_colors + order=FALSE; multi-feature patchwork with facet): in ggplot_build, the plotted cells and their order, x/y, colors (hex exact), size/alpha, median-label and count-label layers, PANEL layout, legend levels/limits, and axis/legend titles match, floating-point rtol 1e-10; 6 error branches raise errors as well. Intentional deviation from R (2026-11-22; test_documented_umap_deviations asserts the R value, the Python value and the reason for each item): with multiple features + facet_column, R recursively drops facet_column and orders panels by first appearance, while Python keeps facet_column and orders panels by the facet column levels (non-categorical columns follow the same first-appearance rule as a single feature). The count label draws one multi-line text block in each facet panel (one line per category, in category level order), at x = whole-plot max(Dim_1)-count_position, y = whole-plot max(Dim_2), consistent with the current R script. stringr::str_sort(numeric=TRUE) is reproduced exactly and compared with R for printable ASCII and CJK Unified Ideographs (basic block + Extension A, using the radical-stroke order table _icu_han_order.py generated from R); other characters (full-width, accented Latin, Greek, etc.) fall back to code-point order with a single warning, and their order may differ from R; cells with non-finite coordinates or values are not drawn, with a warning that gives the number removed; final ggrepel positions, theme font sizes and pixels are not compared; with multiple features, Python takes one source per call (R FetchData tells genes and metadata apart automatically); assay/layer selection and the colors alias are not implemented. |
-| `read_pyscenic_regulon_activity.R` | [sc_regulon_io.py](../sctidy/sc_regulon_io.py), [sc_aucell_thresholds.py](../sctidy/sc_aucell_thresholds.py), [sc_regulon_group_plotting.py](../sctidy/sc_regulon_group_plotting.py) | not applicable | Not applicable: loom input has been dropped entirely; the former sc_regulon_io.read_pyscenic_regulon_activity (reading pySCENIC aucell.loom with h5py) was removed and has no replacement reader. Use sc_regulon_inference.run_pyscenic_aucell to compute AUC natively, or pass a cells x regulons AUC DataFrame directly (for example an external pySCENIC CSV read with pandas). The same R file still has parts with counterparts: AUCell_exploreThresholds with method="binary" is reproduced by sc_aucell_thresholds.explore_aucell_thresholds (AUCell 1.28 + mixtools 2.0: ks.test, hist, density, normalmixEM k=2/3 and the R RNG stream; after set.seed, 3 fixture sets match in the selected method/threshold/candidate table, and the final RNG position matches; the threshold is NA for all-zero regulons), and sc_regulon_io.binarize_pyscenic_activity binarizes with strict >; plot_pyscenic_auc_by_group maps to sc_regulon_group_plotting.prepare_pyscenic_auc_by_group/plot_pyscenic_auc_by_group. |
-| `remove_ambient_rna_soupx.R` | [sc_ambient_rna.py](../sctidy/sc_ambient_rna.py), [sc_ambient_workflow.py](../sctidy/sc_ambient_workflow.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `rerun_seurat_umap.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py), [dimensionality.py](../sctidy/dimensionality.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `run_bulk_deseq2.R` | [bulk_deseq2.py](../sctidy/bulk_deseq2.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `run_bulk_limma.R` | [bulk_limma.py](../sctidy/bulk_limma.py) | mapped (with limits) | The TPM path run_bulk_limma_expression (via run_bulk_limma_design) and the counts path run_bulk_limma (single raw-counts entry point; two groups give a single contrast) compared against the original R script (3 multi-contrast sets including weighted averages; TPM statistics, B, FoldChange, DEGs and counts filterByExpr→TMM→voom statistics rtol 1e-10); the voom span default has been fixed (R span=0.5, adaptive.span=FALSE); the counts table keeps all genes (filtered genes are NA); B/FoldChange/DEGs have been added (log2_fc_cutoff/p_value_cutoff/p_value_column; for filtered genes these three columns are NA and are not marked nonsig; the R oracle compares both multi-contrast and two-group use of the counts entry point); the volcano plot reproduces R (p floor double.xmin; for a simple ±1 contrast the title is "A vs B" and the legend "A-high", otherwise the contrast text/Positive/Negative contrast; legend counts, subtitle and the gene sets labeled by label_log2_fc_up/down match R; label positions are not compared because adjustText≠ggrepel); group names must be Python identifiers. |
-| `run_cellchat.R` | [sc_cellchat.py](../sctidy/sc_cellchat.py) | mapped (with limits) | sc_cellchat is a native implementation ported from CellChat 2.2.0 (623f48f) and validated with CellChat 2.2.0.9001 (75253cd) in an R 4.6.2 environment: database subsetting and over-expressed gene/interaction selection are compared against frozen R CellChat exports (tests/test_sc_cellchat_db_selection.py); triMean/truncatedMean group means, communication probabilities, filterCommunication, pathway summaries and aggregateNet are compared against a live R oracle (tests/test_sc_cellchat_r_oracle.py, rtol 1e-12, count exact); permutation p-values match R exactly when the R permutation matrix is injected; the production path uses NumPy RNG and does not reproduce the R RNG bit for bit; differences from R are within pre-declared binomial bounds, and significance calls agree; the spatial branch is not ported; no claim of full CellChat equivalence. |
-| `run_gsva.R` | [gsva_analysis.py](../sctidy/gsva_analysis.py) | mapped (with limits) | gsva_analysis.run_gsva (GSEApy 1.3.2 Rust) together with bulk_limma.as_expression_matrix is compared against R run_gsva.R (GSVA 3.0.0 gsvaParam) for Gaussian (log_transform TRUE/FALSE) and Poisson: absolute error ≤1e-12, and the same sets after size filtering; constant rows (including all-zero rows) are dropped with a warning, as in R; compare_gsva_groups reproduces compare_gsva_scores (~0+group, makeContrasts, eBayes, topTable sort.by=B including tie order; pooled variance across groups, single-sample groups, weighted contrasts), with logFC/AveExpr/t/P/adj.P/B rtol 1e-10 against R and matching row order/Direction/Significant; duplicate_genes="first" reproduces R by keeping the first row with a warning (default "error"); reversing the input row order makes GSEApy tied ranks equal to R colRanks(ties.method="last"), for exact ties produced by Gaussian kernel saturation (≤1e-12). Boundaries: near-ties from the Poisson kernel (last-digit differences) cannot match bit for bit; Python excludes sets that cover all background genes (GSEApy); group names must be ASCII identifiers. |
+| `load_visium_spatial.R` | [io/object_io.py](../sctidy/io/object_io.py), [io/spatial_io.py](../sctidy/io/spatial_io.py) | mapped (with limits) | object_io.load_samples(platform='visium') maps to R load_visium_spatial: each directory is read separately with read_visium (each keeps its own coordinates and images); the sample ID comes from the mapping name or the directory basename and must be unique, non-empty and free of colons; tissue_only maps to filter.matrix; add_qc_metrics calls sc_qc.add_qc_metrics to add pct_mt/pct_hb/pct_rb; sample_column stores the sample ID; it returns a {sample_id: AnnData} named list, with no merging and no normalization; matrix_file/load_images/image_resolution are explicit parameters instead of R's filename/assay. tests/test_spatial_io.py covers naming, QC, tissue_only and error branches; not compared value by value against real Space Ranger output, and not claimed to be equivalent to a Seurat object. |
+| `map_seurat_subcluster_annotations.R` | [annotation/label_transfer.py](../sctidy/annotation/label_transfer.py) | mapped (with limits) | sc_annotation_transfer.transfer_cell_labels(output_column, fallback_column, source_only="ignore") maps to the R mapping: overlap, ignoring cells found only in the subset, fallback when there is no overlap, and the error for NA subset labels match R; empty-string subset labels (missing_labels="error") raise an error as in R, and whitespace strings are kept (compared with the R oracle). |
+| `plot_cell_type_percentage.R` | [stats/composition_plotting.py](../sctidy/stats/composition_plotting.py) | mapped (with limits) | sc_composition_plotting.prepare_cell_type_percentage/plot_cell_type_percentage compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 10 cases (tests/test_cell_type_percentage_r_oracle.py: default; group/cell_type order + bar_width + legend position + title; partial named palette; unnamed palette + no values shown; no border lines; whitespace-string labels; single group; factor/character facet; facet with a single group): p$data and ggplot_build bars (x/xmin/xmax/ymin/ymax/fill/colour), border segments, value labels, PANEL layout, fill legend (breaks/title/colors/reversal), y ticks/labels/range, per-panel x labels, title and legend position match, floating-point rtol 1e-10; 14 error branches raise errors as well. The default palette is scales::hue_pal; a named palette overrides only part of it and warns about unmatched names; unobserved order names are ignored (as in R). R defect: long-double cumsum can make the top of a 100% stack 100.00000000000001, and limits=c(0,100) then deletes that segment; Python squishes it to 100 and keeps it; pixels are not compared. |
+| `plot_cellchat_communication_dotplot.R` | [communication/cellchat_plotting.py](../sctidy/communication/cellchat_plotting.py) | mapped (with limits) | sc_cellchat_plotting.plot_cellchat_communication_dotplot maps to the long-table dot plot of the original R script (sourced unmodified): it checks column names, drops rows with missing prob/pval with a warning, sorts by source/target to build an ordered "source → target" factor, floors -log10(p) at .Machine$double.xmin and caps it at max_neg_log10_p, uses the median of the plotted probabilities when color_midpoint is NULL, and aligns with scale_size_area(max_size=6), scale_fill_gradient2 and theme_bw; tests/test_cellchat_dotplot.py checks row order, values, the color-scale midpoint and error branches; not compared layer by layer against the R plot object, and no claim of pixel equivalence (shape=21 is approximated by shape="o" + black edge). |
+| `plot_clustree_overlay.R` | [clustering/clustree_plotting.py](../sctidy/clustering/clustree_plotting.py) | mapped (with limits) | sc_clustree_plotting.prepare_clustree_overlay/plot_clustree_overlay compared against the original R script (sourced unmodified, clustree 0.5.1/Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 6 cases (tests/test_clustree_overlay_r_oracle.py: default; all display parameters + dims; numeric columns + exponent suffix; mixed integer/character columns padded by format(); prop_filter exactly tied; no kept edges): ggplot_build layer x/y/xend/yend/colour/fill/size/alpha/shape/stroke/linewidth/label, geoms and arrows, scale limits, labels, coord/ratio, panel ranges and reset theme elements match, floating-point rtol 1e-10; clusters are sorted as in R sort(unique(as.matrix())) (numerically if all values are numeric, otherwise by code point); node names r<res>C<cluster> reproduce R as.character number formatting; edges follow expand.grid order and use strict > prop_filter; 18 error branches raise errors as well. An R defect (clustree relabels the from-resolution levels of edges by position, so when a lower resolution has no kept edges the edge colors are shifted) is not reproduced; Python colors edges by their true source resolution. ggrepel label positions and pixels are not compared; components start at 0 (R dims start at 1). |
+| `plot_dotplot.R` | [plotting/dotplot.py](../sctidy/plotting/dotplot.py) | mapped (with limits) | sc_dotplot.prepare_dotplot/plot_dotplot compared against the original R script + Seurat 5.4.0 DotPlot (ggplot2 4.0.1, LC_ALL=C) in 8 cases (tests/test_seurat_umap_dotplot_r_oracle.py: flat + additional + missing genes + constant genes + sort; scale_min=-1 (R col.min) + group_order filtering + no sorting; named panels + '' panel; facet_column flat/panels/group_order; single group without scaling): avg.exp/pct.exp/avg.exp.scaled/feature.groups, point x/y/size/color (hex exact), panel layout and per-panel axis labels, size/colour limits and legend titles match, floating-point rtol 1e-10; 4 error branches raise errors as well. R mean/scale arithmetic (long double) is reproduced; dot.min/scale.min/scale.max are not exposed by the R wrapper; assay switching is not supported (explicit source). |
+| `plot_expression_violin.R` | [plotting/expression_violin.py](../sctidy/plotting/expression_violin.py) | mapped (with limits) | expression_violin.plot_expression_violin (and prepare_*/test_seurat_violin_comparisons/plot_*) compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 13 cases (tests/test_expression_violin_r_oracle.py: 5 Seurat cases including Chinese/blank groups, single-cell groups, tied and constant genes, metadata features, named/unnamed palettes, multi-feature patchwork; 3 faceted Seurat cases; 3 bulk cases including log, alias, missing/constant/too-few-sample genes, matrix input; 2 faceted bulk cases): in ggplot_build, violins (density/scaled/violinwidth and the ggplot2 4.0 quantile rows, native port of StatYdensity nrd0+FFT), box five-number summaries/notch/outliers, median points, comparison brackets and p-value text, PANEL layout and facet strip labels, per-panel x labels and y ranges, fill mapping, title/axis titles/caption, legend position and the stats table match column by column (p/BH rtol 1e-10, labels exact: bulk format.pval, Seurat/faceted signif(.,3)), floating-point rtol 1e-10 (FFT densities also have an absolute floor of 1e-12×the group maximum); 18 error branches raise errors as well; the jitter layer is not compared (R RNG). The bulk log_transform default TRUE matches R (since 2026-11-22; input should be on a linear scale such as TPM, and already-logged data needs an explicit False; cells ignore this parameter, as in R); the default comparison cases do not pass this parameter. Kept differences: Seurat multi-feature returns a combination of per-feature plots (not a single faceted ggplot); Python needs an explicit source (R FetchData uses the default assay). Not covered: missing-package errors, the y-range fallback when all Seurat features are constant, the error for no valid observations; pixels are not compared. |
+| `plot_monocle2_gene_trends.R` | [trajectory/monocle2_plotting.py](../sctidy/trajectory/monocle2_plotting.py) | mapped (with limits) | monocle2_plotting.plot_monocle2_gene_trends compared against the original R script (sourced unmodified, monocle 2.34.0/ggplot2 4.0.1/ggnewscale 0.5.2/mgcv 1.9-4, LC_ALL=C, newCellDataSet synthetic data) in 9 cases (tests/test_gsea_gene_trends_r_oracle.py: overall/by_state × loess/gam, named/unnamed custom palettes, free_y_scale=FALSE, no outline, duplicated gene_ids, single-State warning, missing-gene warning, non-finite pseudotime/expression, facet_column): in ggplot_build, points (row order within panel, x/y/size/alpha, colors hex exact: default hue_pal(c=100,l=60) alpha .9), the white outline layer (linewidth+.8), curve colors (hue_pal(c=150,l=45)/user colors/overall_curve_color), PANEL layout (genes sorted in C order, facet levels), color-scale names/limits/values, free y, panel ranges, axis titles, legend position and bold facet strips match; loess (scikit-misc cloess, same algorithm) rtol 1e-10 (observed maximum relative difference ~7e-13); gam (native _gam_cs REML vs mgcv) grid x rtol 1e-10, fitted values ≤1e-5×the group curve range (the preset acceptance limit in ALGORITHMIC_REPLACEMENT_GAM.md; observed 2.5e-8); 10 error branches raise errors as well. Returns the plotnine ggplot itself (since 2026-11-22; previously a dict plot/df/missing_gene_ids); in by_state, the second ggnewscale legend "<color_column> (curves)" is not drawn (curve colors match; a test asserts this deviation); Python raises an error when there are fewer than 8 (loess) or k (gam) distinct pseudotime values, instead of silently omitting the curve; gam_weight_column is a Python extension; no R defect found; pixels are not compared. |
+| `plot_preranked_gsea_gene.R` | [stats/gsea_plotting.py](../sctidy/stats/gsea_plotting.py) | mapped (with limits) | gsea_plotting.prepare_preranked_gsea_curve + plot_preranked_gsea_gene compared against the original R script (sourced unmodified, enrichplot 1.26.6/clusterProfiler 4.14.6/DOSE 4.0.1/org.Hs/Mm.eg.db 3.20.0/ggplot2 4.0.1/patchwork 1.3.2, LC_ALL=C) in 12 cases (tests/test_gsea_gene_trends_r_oracle.py: real clusterProfiler::GSEA gseaResult (ENTREZID) + format edge cases from edited results; members/non-members, rank 1/N, one SYMBOL mapping to two ranked ENTREZIDs (HBD), symbols outside OrgDb, unranked symbols, exponent 0.5, mmu): each of the three gseaplot2 panels checked with ggplot_build (running ES line x/y (last point resolved to 0, with an absolute floor of 1e-12×max(abs(ES))), color #2a78d6, NES/FDR/p label text and style, hits linerange, enrichplot findInterval rank color band (Brewer Blues/Reds), ranked metric segments, red dashed marker and text, title/axis titles, panel ranges (including the c(.05,.25) y expansion)), the gene_marker table (gene_symbol/entrez_id/rank/statistic/in_pathway) and three R warnings match exactly, floating-point rtol 1e-10; 5 error branches raise errors as well. SYMBOL→ENTREZID uses a caller-supplied symbol_map (the oracle passes R mapIds results) or a built-in offline snapshot (newer than 3.20.0; test symbols agree; other OrgDb versions may differ), with no R runtime dependency. Returns a three-panel plotnine Stack (since 2026-11-22); boundaries: patchwork heights c(1.5,.5,1), clip='off', margins and fractional hjust/vjust (alignment uses left/center/right/top) are not reproduced; no R defect found; pixels are not compared. |
+| `plot_pyscenic_auc_ggplot.R` | [regulon/auc_plotting.py](../sctidy/regulon/auc_plotting.py) | mapped (with limits) | sc_regulon_auc_plotting.prepare_pyscenic_auc/plot_pyscenic_auc_ggplot compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 26 cases (tests/test_pyscenic_plots_r_oracle.py: df, geom_raster layer data, facets, per-panel labels, fill limits/breaks/labels/colors, warning/error text): _r_hclust for all dist×hclust methods, R rowMeans/sd in long double (SD=0 for constant rows), hcl.pals palettes and col2rgb color parsing, Lab gradient values=c(0,.5,1); wrong parameter names in R error messages (seurat_obj/scale_row/pyscenic_res, L119/148/194/202) are not copied; Python extensions: auc_raw column, facet_value column name, NA allowed when there is no clustering; pixels are not compared. |
+| `plot_pyscenic_modules_ggplot.R` | [regulon/module_plotting.py](../sctidy/regulon/module_plotting.py) | mapped (with limits) | sc_regulon_module_plotting.prepare_pyscenic_modules_heatmap + plot_pyscenic_modules_ggplot compared against the original R script (sourced unmodified, ggplot2 4.0.1, LC_ALL=C) in 16 cases (tests/test_pyscenic_plots_r_oracle.py: drawn df=prepare(...).loc[selected], tile layer data, row/column levels, column clustering with _r_hclust for all methods (undrawn groups placed last), HCL/vector palettes and Lab gradient, warning/error text); native column names mean_auc/mean_auc_z/... correspond to R hc_*; the two-step API is kept; pixels and rotated-label alignment are not compared. |
+| `plot_pyscenic_sample_diagnostics.R` | [regulon/plotting.py](../sctidy/regulon/plotting.py) | mapped (with limits) | sc_regulon_plotting.plot_pyscenic_sample_diagnostics (input: summarize_pyscenic_auc(level='sample', min_cells_per_sample_group=1)) compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 4 cases (tests/test_pyscenic_plots_r_oracle.py: p$data row order/means, hline/point layer data, facet layout, sample axis and legend sorted in C locale order, hue_pal colors and pch 16/17/15/3/7/8 shapes, title/subtitle); group combinations with no valid cells are not drawn; R still writes the "dashed line" subtitle when show_mean_line=FALSE (L304; an R defect, not copied); the pch 7 glyph and text placement are rendering boundaries. |
+| `plot_spatial.R` | [spatial/spatial_plots.py](../sctidy/spatial/spatial_plots.py) | mapped (with limits) | sc_spatial_plotting.prepare_spatial/plot_spatial compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 28 cases (tests/test_seurat_spatial_r_oracle.py: 13 cases on the metadata-coordinate branch without images (missing/blank categories, factors, named/unnamed palettes, gene/score, order, expression_range + custom gradient, multi-feature ncol, facet/split with NA); 15 cases on the native Seurat image branch (synthetic VisiumV2 lowres/hires, pt.size.factor, constant features, split, multiple features)): for each patchwork subplot, ggplot_build x/y/colour/fill/alpha/PANEL, scale limits and mapped colors, titles/legend titles, facet layout and labels, coord ratio, y reversal, panel ranges, legend position, blank theme elements, and on the native branch the spot npc size, crop, image size and viewport match; strings/order/NA/colors are exact, floating-point rtol 1e-10; R set.seed/sample subsampling, SpatialColors, viridis, hue and wrap_dims are compared directly; 14 error branches raise errors as well. The native branch is entered through the new parameter visium= (a single AnnData Visium library); options that R silently ignores or draws incorrectly (point_size/point_alpha/expression_range/expression_colors/order, facet_column causing crop=FALSE, the title landing on an undrawn patchwork filler when split_by is used, ''/NA character categories drawn as levels) raise errors instead of being reproduced. Not covered: scattermore rendering (Python takes the geom_point branch), non-Visium images, multiple images, pixels. |
+| `plot_umap.R` | [plotting/embedding_plotting.py](../sctidy/plotting/embedding_plotting.py) | mapped (with limits) | sc_embedding_plotting.prepare_umap/plot_umap compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 13 cases (tests/test_seurat_umap_dotplot_r_oracle.py: default categorical; Chinese categorical labels + named palette; filter_unassigned + partial named palette; split + unnamed palette; split_levels + axis_labels=FALSE; facet_column; facet_column panels with non-overlapping Dim_2 ranges; reduction='spatial'; continuous gene/metadata values + split/facet; expression_range + expression_colors + order=FALSE; multi-feature patchwork with facet): in ggplot_build, the plotted cells and their order, x/y, colors (hex exact), size/alpha, median-label and count-label layers, PANEL layout, legend levels/limits, and axis/legend titles match, floating-point rtol 1e-10; 6 error branches raise errors as well. Intentional deviation from R (2026-11-22; test_documented_umap_deviations asserts the R value, the Python value and the reason for each item): with multiple features + facet_column, R recursively drops facet_column and orders panels by first appearance, while Python keeps facet_column and orders panels by the facet column levels (non-categorical columns follow the same first-appearance rule as a single feature). The count label draws one multi-line text block in each facet panel (one line per category, in category level order), at x = whole-plot max(Dim_1)-count_position, y = whole-plot max(Dim_2), consistent with the current R script. stringr::str_sort(numeric=TRUE) is reproduced exactly and compared with R for printable ASCII and CJK Unified Ideographs (basic block + Extension A, using the radical-stroke order table _utils/icu_han_order.py generated from R); other characters (full-width, accented Latin, Greek, etc.) fall back to code-point order with a single warning, and their order may differ from R; cells with non-finite coordinates or values are not drawn, with a warning that gives the number removed; final ggrepel positions, theme font sizes and pixels are not compared; with multiple features, Python takes one source per call (R FetchData tells genes and metadata apart automatically); assay/layer selection and the colors alias are not implemented. |
+| `read_pyscenic_regulon_activity.R` | [regulon/regulon_io.py](../sctidy/regulon/regulon_io.py), [annotation/aucell_thresholds.py](../sctidy/annotation/aucell_thresholds.py), [regulon/group_plotting.py](../sctidy/regulon/group_plotting.py) | not applicable | Not applicable: loom input has been dropped entirely; the former sc_regulon_io.read_pyscenic_regulon_activity (reading pySCENIC aucell.loom with h5py) was removed and has no replacement reader. Use sc_regulon_inference.run_pyscenic_aucell to compute AUC natively, or pass a cells x regulons AUC DataFrame directly (for example an external pySCENIC CSV read with pandas). The same R file still has parts with counterparts: AUCell_exploreThresholds with method="binary" is reproduced by sc_aucell_thresholds.explore_aucell_thresholds (AUCell 1.28 + mixtools 2.0: ks.test, hist, density, normalmixEM k=2/3 and the R RNG stream; after set.seed, 3 fixture sets match in the selected method/threshold/candidate table, and the final RNG position matches; the threshold is NA for all-zero regulons), and sc_regulon_io.binarize_pyscenic_activity binarizes with strict >; plot_pyscenic_auc_by_group maps to sc_regulon_group_plotting.prepare_pyscenic_auc_by_group/plot_pyscenic_auc_by_group. |
+| `remove_ambient_rna_soupx.R` | [qc/ambient_rna.py](../sctidy/qc/ambient_rna.py), [workflows/ambient_workflow.py](../sctidy/workflows/ambient_workflow.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `rerun_seurat_umap.R` | [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py), [pp/snn_graph.py](../sctidy/pp/snn_graph.py), [pp/dimensionality.py](../sctidy/pp/dimensionality.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `run_bulk_deseq2.R` | [stats/bulk_deseq2.py](../sctidy/stats/bulk_deseq2.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `run_bulk_limma.R` | [stats/bulk_limma.py](../sctidy/stats/bulk_limma.py) | mapped (with limits) | The TPM path run_bulk_limma_expression (via run_bulk_limma_design) and the counts path run_bulk_limma (single raw-counts entry point; two groups give a single contrast) compared against the original R script (3 multi-contrast sets including weighted averages; TPM statistics, B, FoldChange, DEGs and counts filterByExpr→TMM→voom statistics rtol 1e-10); the voom span default has been fixed (R span=0.5, adaptive.span=FALSE); the counts table keeps all genes (filtered genes are NA); B/FoldChange/DEGs have been added (log2_fc_cutoff/p_value_cutoff/p_value_column; for filtered genes these three columns are NA and are not marked nonsig; the R oracle compares both multi-contrast and two-group use of the counts entry point); the volcano plot reproduces R (p floor double.xmin; for a simple ±1 contrast the title is "A vs B" and the legend "A-high", otherwise the contrast text/Positive/Negative contrast; legend counts, subtitle and the gene sets labeled by label_log2_fc_up/down match R; label positions are not compared because adjustText≠ggrepel); group names must be Python identifiers. |
+| `run_cellchat.R` | [communication/cellchat.py](../sctidy/communication/cellchat.py) | mapped (with limits) | sc_cellchat is a native implementation ported from CellChat 2.2.0 (623f48f) and validated with CellChat 2.2.0.9001 (75253cd) in an R 4.6.2 environment: database subsetting and over-expressed gene/interaction selection are compared against frozen R CellChat exports (tests/test_sc_cellchat_db_selection.py); triMean/truncatedMean group means, communication probabilities, filterCommunication, pathway summaries and aggregateNet are compared against a live R oracle (tests/test_sc_cellchat_r_oracle.py, rtol 1e-12, count exact); permutation p-values match R exactly when the R permutation matrix is injected; the production path uses NumPy RNG and does not reproduce the R RNG bit for bit; differences from R are within pre-declared binomial bounds, and significance calls agree; the spatial branch is not ported; no claim of full CellChat equivalence. |
+| `run_gsva.R` | [stats/gsva_analysis.py](../sctidy/stats/gsva_analysis.py) | mapped (with limits) | gsva_analysis.run_gsva (GSEApy 1.3.2 Rust) together with bulk_limma.as_expression_matrix is compared against R run_gsva.R (GSVA 3.0.0 gsvaParam) for Gaussian (log_transform TRUE/FALSE) and Poisson: absolute error ≤1e-12, and the same sets after size filtering; constant rows (including all-zero rows) are dropped with a warning, as in R; compare_gsva_groups reproduces compare_gsva_scores (~0+group, makeContrasts, eBayes, topTable sort.by=B including tie order; pooled variance across groups, single-sample groups, weighted contrasts), with logFC/AveExpr/t/P/adj.P/B rtol 1e-10 against R and matching row order/Direction/Significant; duplicate_genes="first" reproduces R by keeping the first row with a warning (default "error"); reversing the input row order makes GSEApy tied ranks equal to R colRanks(ties.method="last"), for exact ties produced by Gaussian kernel saturation (≤1e-12). Boundaries: near-ties from the Poisson kernel (last-digit differences) cannot match bit for bit; Python excludes sets that cover all background genes (GSEApy); group names must be ASCII identifiers. |
 | `run_mfuzz_clustering.R` | — | gap | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `run_monocle_trajectory.R` | [monocle2_trajectory.py](../sctidy/monocle2_trajectory.py), [monocle3_trajectory.py](../sctidy/monocle3_trajectory.py), [monocle_trajectory_plotting.py](../sctidy/monocle_trajectory_plotting.py) | mapped (with limits) | monocle2_trajectory.fit_monocle2_trajectory/order_monocle2_cells, monocle_trajectory_plotting.plot_monocle2_trajectory/plot_monocle3_trajectory/plot_monocle_trajectory, monocle3_trajectory.map_umap_to_monocle3, pseudotime_composition_plotting.plot_monocle2_pseudotime_composition_breakpoints and sc_pseudotime_composition.compare_pseudotime_composition_bin_sensitivity compared against the original R script (sourced unmodified, monocle 2.34.0/monocle3 1.4.26/ggplot2 4.0.1, LC_ALL=C) (tests/test_monocle_trajectory_r_oracle.py, 11 cases): monocle2 HVG/DE order/q (diff_test_helper epsilon 0.1→1e-12)/ordering genes/summary; after ordering with R Z/Y/MST input, Pseudotime (rtol 1e-10)/State/root cells/branch points match; DDRTree matches end to end at the R iteration count (max_iter=3) (except per-axis signs of Z/Y), and the different default stopping rule is a recorded boundary; monocle2/monocle3 plots match in ggplot_build layer data, facets, ranges, color scales and axis labels; the three breakpoint-plot tables and layers, the sensitivity R named results, and the UMAP mapping error order and subsets match. Recorded R deviations (not reproduced): the stacked celltype panel uses only the first color in each panel (L573–600); the pseudotime missing check in plot_monocle3_trajectory is unreachable (L1753–1754; monocle3::pseudotime raises an error first). Boundaries: seurat_object label source, ggrepel/check_overlap text positions, patchwork heights, monocle3 end to end (UMAP/Leiden RNG). |
-| `run_overrepresentation_analysis.R` | [overrepresentation.py](../sctidy/overrepresentation.py) | mapped (with limits) | overrepresentation.run_overrepresentation_analysis reproduces clusterProfiler 4.22 enrichGO/enrichKEGG (enrichit 0.2.7 ora_gson + get_enriched: the Count>0 family, row-wise q filtering, oddsRatio/SetSize/DESize/UniverseSize); compared on 10 synthetic fixtures (R 4.6.2, OrgDb 3.24.6, GO.db 3.24.0, GOSemSim 2.40; p/p.adjust/qvalue rtol 1e-10, strings and order match); KEGG uses a frozen download and category uses a frozen 4.14.6 table; no claim of agreement with live databases. |
-| `run_preranked_gsea.R` | [preranked_gsea.py](../sctidy/preranked_gsea.py), [fgsea_gsea.py](../sctidy/fgsea_gsea.py) | mapped (with limits) | preranked_gsea is the GSEApy permutation method (not equivalent to fgsea); fgsea_gsea.fgsea_multilevel reproduces fgsea 1.40 fgseaMultilevel (prepareStats integer scaling, R/C++ RNG, convex-hull cumulative ES, EsRuler multilevel sampling with exact score_t comparison and hash-based ties); on 4 R 4.6.2 fixture sets, full calls and the C++ kernel agree on ES/NES/leading edge, with p/log2err relative error <1e-10; run_fgsea_gsea reproduces clusterProfiler 4.22 GSEA() (enrichit 0.2.7 gsea_gson multilevel method: std::mt19937 + libstdc++ distributions, movesScale 2, libstdc++ std::sort level ordering; qvalue 2.46 reproduced by _qvalue); on R 4.6.2 fixtures, 6 C++ kernel sets and 7 full GSEA() table sets agree in string columns and warnings, with numeric relative error <1e-10. Fetching KEGG/GO gene sets and bitr mapping are not part of this function. |
-| `run_qc_report.R` | [sc_qc.py](../sctidy/sc_qc.py), [sc_qc_flags.py](../sctidy/sc_qc_flags.py), [sc_qc_filter.py](../sctidy/sc_qc_filter.py), [sc_qc_plotting.py](../sctidy/sc_qc_plotting.py) | mapped (with limits) | sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report (new) reproduce R preview/filter/report; the MAD engine is filter_qc (scuttle isOutlier: median ± nmads×(1.4826×median(abs(x−median))), strictly outside the bounds, log10(x+1) uses C log10, multiplication order as in R, missing values removed, all-missing batches removed instead of raising an error); against the R oracle (tests/test_seurat_qc_report_r_oracle.py, original script sourced, scuttle 1.16.0/Seurat 5.4.0/ggplot2 4.0.1), 4 filter sets, 3 preview sets (printed %.3g text + full-precision thresholds) and 4 report sets match exactly in qc_table/outlier_cells/kept cells/metric and batch summaries (factor level order, character C order)/params, floating-point rtol 1e-10; values exactly on a threshold are kept and values 1 ulp beyond it are removed; scatter/violin/density plot data and the facet layout (PANEL/ROW/COL) match (pivot row order is metric-major, not R's cell-major; the drawing is the same); pixels/KDE/jitter are not compared; 18 R error branches raise errors as well. R defect: removed_fraction in summary_table is always 1/total (inside the tibble, length(outlier_cells) refers to the column just created); Python outputs outlier/total; not implemented: verbose printing, output_directory/prefix/save_* file output, Inf in non-log columns (rejected), duplicate log_columns (rejected); the R script does not compute mt/ribo percentages (add_qc_metrics does this, see split_seurat_by_ident). |
-| `run_rctd.R` | [spatial_deconvolution.py](../sctidy/spatial_deconvolution.py) | mapped (with limits) | spatial_deconvolution native RCTD: full/doublet/multi modes compared against frozen spacexr 2.2.1 output (weights atol 0.0006–0.0008, likelihood atol 3e-12, doublet/multi classification matches); these are synthetic fixtures; no claim of full spacexr/RCTD equivalence. `run_rctd_list` maps to R `run_rctd_list`: each slice is fitted separately, with a shared reference and the intersection of genes common to all slices (when `genes` is given, the intersection follows its order); per-slice results match exactly a single `run_rctd` call with the same gene set and the same seed (tests/test_spatial_rctd_list.py compares each weight/fit, including slice naming, shared genes and error branches). |
-| `run_seurat_clustering.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_clustering.py](../sctidy/sc_clustering.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py) | mapped (with limits) | sc_workflow.run_samples_clustering(route='seurat') combines build_neighbors(route='seurat')/find_clusters(route='seurat')/run_seurat_umap with fixed parameters to map the whole R function (no end-to-end R comparison); dimensionality.build_neighbors/find_clusters with method='seurat' (implemented in sc_snn_clustering) reproduce FindNeighbors SNN (exact kNN, matching nn.method='rann'; the default annoy is approximate) and FindClusters algorithm 1-3 (exact ModularityOptimizer port + GroupSingletons; labels match Seurat 5.4.0 fixtures); run_samples_clustering(route='scanpy') is the scanpy/Leiden workflow (private sc_clustering._run_clustering); sc_snn_clustering.run_seurat_umap uses Seurat RunUMAP parameters and defaults (computed with umap-learn; coordinates are not bit-identical to uwot; neighborhood preservation is comparable to Seurat's variation across seeds). |
-| `run_seurat_integration.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_integration.py](../sctidy/sc_integration.py), [sc_cell_cycle.py](../sctidy/sc_cell_cycle.py) | mapped (with limits) | sc_workflow.run_samples_integration combines (doublet removal is the separate remove_doublets_scdblfinder) existing steps with fixed parameters to map the whole R function (no end-to-end R comparison); for the related native integration modules, Seurat numeric equivalence cannot be inferred from their names; CellCycleScoring/AddModuleScore are reproduced by sc_cell_cycle (R RNG port, values match Seurat 5.4.0 fixtures), and ScaleData by scanpy_workflow.scale_data(route='seurat', vars_to_regress=...); this script uses only HarmonyIntegration; the same-named sc_seurat_integration.run_seurat_integration is an exact-mode port of Seurat 6.0.1 IntegrateLayers CCA/RPCA and does not correspond to this script. |
-| `run_seurat_label_transfer.R` | [sc_anchor_transfer.py](../sctidy/sc_anchor_transfer.py), [sc_label_prediction.py](../sctidy/sc_label_prediction.py) | mapped (with limits) | sc_anchor_transfer provides exact-mode LogNormalize pcaproject/rpca/cca anchors and metadata writing; under the R oracle (RANN, exact SVD), anchors and predictions match; jpca, and cca with the default weight, raise errors as in Seurat 5.4.0, and cca needs weight_reduction=cca; the R defaults irlba/Annoy are used only for diagnostics; SCT/lsiproject are not implemented; sc_label_prediction is a separate PCA/kNN baseline. |
-| `run_seurat_subcluster_workflow.R` | [sc_subcluster.py](../sctidy/sc_subcluster.py) | mapped (with limits) | sc_subcluster.rerun_subclustering(hvg_route='seurat') compared against Seurat 5.4.0 FindVariableFeatures(vst) (statistics relative error ≤5e-14, same top-200 set, near-ties may swap order); the default hvg_route='scanpy' is the dispersion method, not vst; find_subclusters(route='seurat') equals find_clusters(route='seurat') on the induced SNN subgraph (FindSubCluster semantics); the other steps are mapped by documentation only. |
-| `run_singler_annotation.R` | [sc_singler.py](../sctidy/sc_singler.py) | mapped (with limits) | sc_singler.run_singler reproduces SingleR 2.16.0 SingleR(test, ref, labels, de.method='classic', de.n, quantile, fine.tune, tune.thresh, prune, clusters) on dense log-expression; under the R oracle (tests/test_singler_r_oracle.py, 13 cases of fixed-seed synthetic data: default, de_n, no_fine_tune, character/factor clusters, ties, multi-round fine-tune, quantile 0/1, missing labels and gene order, de_n=0, single label, dgCMatrix sparse input), the marker count per label pair and the labels/pruned_labels/cluster names match exactly, dense scores and delta_next match bit for bit, and sparse input has absolute error ≤1e-13. Not ported: de.method 'wilcox'/'t', aggr.ref and restrict (features) raise an explicit NotImplementedError; no Seurat object or file is written; the plotting/saving steps of the R script are not combined into the function. |
-| `run_spatial_sctransform.R` | [sc_sctransform.py](../sctidy/sc_sctransform.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `select_monocle2_composition_bins.R` | [sc_pseudotime_composition.py](../sctidy/sc_pseudotime_composition.py) | mapped (with limits) | sc_pseudotime_composition.select_pseudotime_composition_bins compared against R (sys.source run_monocle_trajectory.R) in 3 cases (merged grid, unmerged, default grid; tied pseudotime, excluding NA/empty types/NaN): the selected state, k/m, number of segments, score (relative 1e-10), candidate table, and bin/composition/cell_groups/sample_support match; proportion relative error ≤1e-15. |
-| `select_pyscenic_elastic_net.R` | [sc_regulon_elastic_net.py](../sctidy/sc_regulon_elastic_net.py) | mapped (with limits) | sc_regulon_elastic_net.select_pyscenic_elastic_net(backend='glmnet') reproduces R cv.glmnet one-vs-rest (_glmnet_binomial path driver + clean-room _glmnet_irls IRLS-WLS solver; current reference glmnet 5.2 / R 4.6.2, used only as a black-box oracle; fixture values are byte-identical to the earlier glmnet 4.1.10 version; the ported R set.seed stream makes sample fold IDs match exactly; lambda relative error ≤1.6e-15; selection/direction/frequency match); the default backend='sklearn' is a saga approximation and is not equivalent. |
-| `set_seurat_group_order.R` | [verbs.py](../sctidy/verbs.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
-| `split_seurat_by_ident.R` | [sc_sample_split.py](../sctidy/sc_sample_split.py) | mapped (with limits) | sc_sample_split.split_by_ident reproduces the run_qc=FALSE/TRUE combinations (split→rename_cells_to_barcode→add_qc_metrics→[filter_qc per-sample MAD filtering]→sample→trim metadata); rename_cells_to_barcode/remove_cell_prefix map to the R helper functions; against the R oracle, sample order, cell names, columns and QC percentages match (rtol 1e-14), and under three run_qc=TRUE parameter sets the cells kept per sample match exactly; the preview printing/plotting/saving in the R report are not combined into the function; the pct denominator uses the actual counts total (Seurat uses the stored nCount); in R, the explicit prefix mode goes out of bounds with multiple cells, and Python implements the documented intent. |
-| `subtract_cells_from_sample_list.R` | [sc_sample_split.py](../sctidy/sc_sample_split.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `run_monocle_trajectory.R` | [trajectory/monocle2_trajectory.py](../sctidy/trajectory/monocle2_trajectory.py), [trajectory/monocle3_trajectory.py](../sctidy/trajectory/monocle3_trajectory.py), [trajectory/monocle_trajectory_plotting.py](../sctidy/trajectory/monocle_trajectory_plotting.py) | mapped (with limits) | monocle2_trajectory.fit_monocle2_trajectory/order_monocle2_cells, monocle_trajectory_plotting.plot_monocle2_trajectory/plot_monocle3_trajectory/plot_monocle_trajectory, monocle3_trajectory.map_umap_to_monocle3, pseudotime_composition_plotting.plot_monocle2_pseudotime_composition_breakpoints and sc_pseudotime_composition.compare_pseudotime_composition_bin_sensitivity compared against the original R script (sourced unmodified, monocle 2.34.0/monocle3 1.4.26/ggplot2 4.0.1, LC_ALL=C) (tests/test_monocle_trajectory_r_oracle.py, 11 cases): monocle2 HVG/DE order/q (diff_test_helper epsilon 0.1→1e-12)/ordering genes/summary; after ordering with R Z/Y/MST input, Pseudotime (rtol 1e-10)/State/root cells/branch points match; DDRTree matches end to end at the R iteration count (max_iter=3) (except per-axis signs of Z/Y), and the different default stopping rule is a recorded boundary; monocle2/monocle3 plots match in ggplot_build layer data, facets, ranges, color scales and axis labels; the three breakpoint-plot tables and layers, the sensitivity R named results, and the UMAP mapping error order and subsets match. Recorded R deviations (not reproduced): the stacked celltype panel uses only the first color in each panel (L573–600); the pseudotime missing check in plot_monocle3_trajectory is unreachable (L1753–1754; monocle3::pseudotime raises an error first). Boundaries: seurat_object label source, ggrepel/check_overlap text positions, patchwork heights, monocle3 end to end (UMAP/Leiden RNG). |
+| `run_overrepresentation_analysis.R` | [stats/overrepresentation.py](../sctidy/stats/overrepresentation.py) | mapped (with limits) | overrepresentation.run_overrepresentation_analysis reproduces clusterProfiler 4.22 enrichGO/enrichKEGG (enrichit 0.2.7 ora_gson + get_enriched: the Count>0 family, row-wise q filtering, oddsRatio/SetSize/DESize/UniverseSize); compared on 10 synthetic fixtures (R 4.6.2, OrgDb 3.24.6, GO.db 3.24.0, GOSemSim 2.40; p/p.adjust/qvalue rtol 1e-10, strings and order match); KEGG uses a frozen download and category uses a frozen 4.14.6 table; no claim of agreement with live databases. |
+| `run_preranked_gsea.R` | [stats/preranked_gsea.py](../sctidy/stats/preranked_gsea.py), [stats/fgsea_gsea.py](../sctidy/stats/fgsea_gsea.py) | mapped (with limits) | preranked_gsea is the GSEApy permutation method (not equivalent to fgsea); fgsea_gsea.fgsea_multilevel reproduces fgsea 1.40 fgseaMultilevel (prepareStats integer scaling, R/C++ RNG, convex-hull cumulative ES, EsRuler multilevel sampling with exact score_t comparison and hash-based ties); on 4 R 4.6.2 fixture sets, full calls and the C++ kernel agree on ES/NES/leading edge, with p/log2err relative error <1e-10; run_fgsea_gsea reproduces clusterProfiler 4.22 GSEA() (enrichit 0.2.7 gsea_gson multilevel method: std::mt19937 + libstdc++ distributions, movesScale 2, libstdc++ std::sort level ordering; qvalue 2.46 reproduced by _qvalue); on R 4.6.2 fixtures, 6 C++ kernel sets and 7 full GSEA() table sets agree in string columns and warnings, with numeric relative error <1e-10. Fetching KEGG/GO gene sets and bitr mapping are not part of this function. |
+| `run_qc_report.R` | [qc/metrics.py](../sctidy/qc/metrics.py), [qc/flags.py](../sctidy/qc/flags.py), [qc/filtering.py](../sctidy/qc/filtering.py), [qc/plotting.py](../sctidy/qc/plotting.py) | mapped (with limits) | sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report (new) reproduce R preview/filter/report; the MAD engine is filter_qc (scuttle isOutlier: median ± nmads×(1.4826×median(abs(x−median))), strictly outside the bounds, log10(x+1) uses C log10, multiplication order as in R, missing values removed, all-missing batches removed instead of raising an error); against the R oracle (tests/test_seurat_qc_report_r_oracle.py, original script sourced, scuttle 1.16.0/Seurat 5.4.0/ggplot2 4.0.1), 4 filter sets, 3 preview sets (printed %.3g text + full-precision thresholds) and 4 report sets match exactly in qc_table/outlier_cells/kept cells/metric and batch summaries (factor level order, character C order)/params, floating-point rtol 1e-10; values exactly on a threshold are kept and values 1 ulp beyond it are removed; scatter/violin/density plot data and the facet layout (PANEL/ROW/COL) match (pivot row order is metric-major, not R's cell-major; the drawing is the same); pixels/KDE/jitter are not compared; 18 R error branches raise errors as well. R defect: removed_fraction in summary_table is always 1/total (inside the tibble, length(outlier_cells) refers to the column just created); Python outputs outlier/total; not implemented: verbose printing, output_directory/prefix/save_* file output, Inf in non-log columns (rejected), duplicate log_columns (rejected); the R script does not compute mt/ribo percentages (add_qc_metrics does this, see split_seurat_by_ident). |
+| `run_rctd.R` | [spatial/deconvolution.py](../sctidy/spatial/deconvolution.py) | mapped (with limits) | spatial_deconvolution native RCTD: full/doublet/multi modes compared against frozen spacexr 2.2.1 output (weights atol 0.0006–0.0008, likelihood atol 3e-12, doublet/multi classification matches); these are synthetic fixtures; no claim of full spacexr/RCTD equivalence. `run_rctd_list` maps to R `run_rctd_list`: each slice is fitted separately, with a shared reference and the intersection of genes common to all slices (when `genes` is given, the intersection follows its order); per-slice results match exactly a single `run_rctd` call with the same gene set and the same seed (tests/test_spatial_rctd_list.py compares each weight/fit, including slice naming, shared genes and error branches). |
+| `run_seurat_clustering.R` | [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py), [clustering/scanpy_clustering.py](../sctidy/clustering/scanpy_clustering.py), [pp/snn_graph.py](../sctidy/pp/snn_graph.py) | mapped (with limits) | sc_workflow.run_samples_clustering(route='seurat') combines build_neighbors(route='seurat')/find_clusters(route='seurat')/run_seurat_umap with fixed parameters to map the whole R function (no end-to-end R comparison); dimensionality.build_neighbors/find_clusters with method='seurat' (implemented in sc_snn_clustering) reproduce FindNeighbors SNN (exact kNN, matching nn.method='rann'; the default annoy is approximate) and FindClusters algorithm 1-3 (exact ModularityOptimizer port + GroupSingletons; labels match Seurat 5.4.0 fixtures); run_samples_clustering(route='scanpy') is the scanpy/Leiden workflow (private sc_clustering._run_clustering); sc_snn_clustering.run_seurat_umap uses Seurat RunUMAP parameters and defaults (computed with umap-learn; coordinates are not bit-identical to uwot; neighborhood preservation is comparable to Seurat's variation across seeds). |
+| `run_seurat_integration.R` | [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py), [integration/harmony.py](../sctidy/integration/harmony.py), [pp/cell_cycle.py](../sctidy/pp/cell_cycle.py) | mapped (with limits) | sc_workflow.run_samples_integration combines (doublet removal is the separate remove_doublets_scdblfinder) existing steps with fixed parameters to map the whole R function (no end-to-end R comparison); for the related native integration modules, Seurat numeric equivalence cannot be inferred from their names; CellCycleScoring/AddModuleScore are reproduced by sc_cell_cycle (R RNG port, values match Seurat 5.4.0 fixtures), and ScaleData by scanpy_workflow.scale_data(route='seurat', vars_to_regress=...); this script uses only HarmonyIntegration; the same-named sc_seurat_integration.run_seurat_integration is an exact-mode port of Seurat 6.0.1 IntegrateLayers CCA/RPCA and does not correspond to this script. |
+| `run_seurat_label_transfer.R` | [annotation/anchor_transfer.py](../sctidy/annotation/anchor_transfer.py), [annotation/label_prediction.py](../sctidy/annotation/label_prediction.py) | mapped (with limits) | sc_anchor_transfer provides exact-mode LogNormalize pcaproject/rpca/cca anchors and metadata writing; under the R oracle (RANN, exact SVD), anchors and predictions match; jpca, and cca with the default weight, raise errors as in Seurat 5.4.0, and cca needs weight_reduction=cca; the R defaults irlba/Annoy are used only for diagnostics; SCT/lsiproject are not implemented; sc_label_prediction is a separate PCA/kNN baseline. |
+| `run_seurat_subcluster_workflow.R` | [clustering/subcluster.py](../sctidy/clustering/subcluster.py) | mapped (with limits) | sc_subcluster.rerun_subclustering(hvg_route='seurat') compared against Seurat 5.4.0 FindVariableFeatures(vst) (statistics relative error ≤5e-14, same top-200 set, near-ties may swap order); the default hvg_route='scanpy' is the dispersion method, not vst; find_subclusters(route='seurat') equals find_clusters(route='seurat') on the induced SNN subgraph (FindSubCluster semantics); the other steps are mapped by documentation only. |
+| `run_singler_annotation.R` | [annotation/singler.py](../sctidy/annotation/singler.py) | mapped (with limits) | sc_singler.run_singler reproduces SingleR 2.16.0 SingleR(test, ref, labels, de.method='classic', de.n, quantile, fine.tune, tune.thresh, prune, clusters) on dense log-expression; under the R oracle (tests/test_singler_r_oracle.py, 13 cases of fixed-seed synthetic data: default, de_n, no_fine_tune, character/factor clusters, ties, multi-round fine-tune, quantile 0/1, missing labels and gene order, de_n=0, single label, dgCMatrix sparse input), the marker count per label pair and the labels/pruned_labels/cluster names match exactly, dense scores and delta_next match bit for bit, and sparse input has absolute error ≤1e-13. Not ported: de.method 'wilcox'/'t', aggr.ref and restrict (features) raise an explicit NotImplementedError; no Seurat object or file is written; the plotting/saving steps of the R script are not combined into the function. |
+| `run_spatial_sctransform.R` | [pp/sctransform.py](../sctidy/pp/sctransform.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `select_monocle2_composition_bins.R` | [trajectory/pseudotime_composition.py](../sctidy/trajectory/pseudotime_composition.py) | mapped (with limits) | sc_pseudotime_composition.select_pseudotime_composition_bins compared against R (sys.source run_monocle_trajectory.R) in 3 cases (merged grid, unmerged, default grid; tied pseudotime, excluding NA/empty types/NaN): the selected state, k/m, number of segments, score (relative 1e-10), candidate table, and bin/composition/cell_groups/sample_support match; proportion relative error ≤1e-15. |
+| `select_pyscenic_elastic_net.R` | [regulon/elastic_net.py](../sctidy/regulon/elastic_net.py) | mapped (with limits) | sc_regulon_elastic_net.select_pyscenic_elastic_net(backend='glmnet') reproduces R cv.glmnet one-vs-rest (_glmnet_binomial path driver + clean-room _glmnet_irls IRLS-WLS solver; current reference glmnet 5.2 / R 4.6.2, used only as a black-box oracle; fixture values are byte-identical to the earlier glmnet 4.1.10 version; the ported R set.seed stream makes sample fold IDs match exactly; lambda relative error ≤1.6e-15; selection/direction/frequency match); the default backend='sklearn' is a saga approximation and is not equivalent. |
+| `set_seurat_group_order.R` | [core/verbs.py](../sctidy/core/verbs.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
+| `split_seurat_by_ident.R` | [qc/sample_split.py](../sctidy/qc/sample_split.py) | mapped (with limits) | sc_sample_split.split_by_ident reproduces the run_qc=FALSE/TRUE combinations (split→rename_cells_to_barcode→add_qc_metrics→[filter_qc per-sample MAD filtering]→sample→trim metadata); rename_cells_to_barcode/remove_cell_prefix map to the R helper functions; against the R oracle, sample order, cell names, columns and QC percentages match (rtol 1e-14), and under three run_qc=TRUE parameter sets the cells kept per sample match exactly; the preview printing/plotting/saving in the R report are not combined into the function; the pct denominator uses the actual counts total (Seurat uses the stored nCount); in R, the explicit prefix mode goes out of bounds with multiple cells, and Python implements the documented intent. |
+| `subtract_cells_from_sample_list.R` | [qc/sample_split.py](../sctidy/qc/sample_split.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
 | `write_pyscenic_loom.R` | — | not applicable | Not applicable: scTidy storage is unified on h5ad and loom has been dropped entirely; the former sc_regulon_loom.write_pyscenic_loom was removed and has no replacement writer. pySCENIC GRN/AUCell use DataFrames directly in process (sc_regulon_inference.run_pyscenic_grn/run_pyscenic_aucell). |
 
 ## Five most recent R files
@@ -94,17 +94,17 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 
 | R file | mtime (UTC) | Mapped module / gap |
 | --- | --- | --- |
-| `plot_cell_type_percentage.R` | 2026-12-03T08:41:41.334454+00:00 | `sc_composition_plotting.py` |
-| `plot_spatial.R` | 2026-12-03T08:41:41.334454+00:00 | `sc_spatial_plotting.py` |
-| `plot_umap.R` | 2026-12-03T08:41:41.330454+00:00 | `sc_embedding_plotting.py` |
-| `run_monocle_trajectory.R` | 2026-12-03T08:11:30.326554+00:00 | `monocle2_trajectory.py`, `monocle3_trajectory.py`, `monocle_trajectory_plotting.py` |
-| `split_seurat_by_ident.R` | 2026-12-03T08:11:30.326554+00:00 | `sc_sample_split.py` |
+| `plot_cell_type_percentage.R` | 2026-12-03T08:41:41.334454+00:00 | `stats/composition_plotting.py` |
+| `plot_spatial.R` | 2026-12-03T08:41:41.334454+00:00 | `spatial/spatial_plots.py` |
+| `plot_umap.R` | 2026-12-03T08:41:41.330454+00:00 | `plotting/embedding_plotting.py` |
+| `run_monocle_trajectory.R` | 2026-12-03T08:11:30.326554+00:00 | `trajectory/monocle2_trajectory.py`, `trajectory/monocle3_trajectory.py`, `trajectory/monocle_trajectory_plotting.py` |
+| `split_seurat_by_ident.R` | 2026-12-03T08:11:30.326554+00:00 | `qc/sample_split.py` |
 
 ## All Python modules, top-level functions and signatures
 
-### `_api_utils.py`
+### `core/_api_utils.py`
 
-Source: [_api_utils.py](../sctidy/_api_utils.py); private module (internal implementation).
+Source: [core/_api_utils.py](../sctidy/core/_api_utils.py); private module (internal implementation).
 
 ```python
 reduction_names(adata)
@@ -142,9 +142,9 @@ Class (not a top-level function): `RenamedColumnError`
 }
 ```
 
-### `_boundary.py`
+### `core/_boundary.py`
 
-Source: [_boundary.py](../sctidy/_boundary.py); private module (internal implementation).
+Source: [core/_boundary.py](../sctidy/core/_boundary.py); private module (internal implementation).
 
 ```python
 unwrap_sctidy(value, wrappers=None)
@@ -153,18 +153,18 @@ to_sctidy(value, wrappers=None)
 sctidy_io(function=None, *, unwrap=True, wrap='always')
 ```
 
-### `_cellchat_native.py`
+### `communication/_cellchat_native.py`
 
-Source: [_cellchat_native.py](../sctidy/_cellchat_native.py); private module (internal implementation).
+Source: [communication/_cellchat_native.py](../sctidy/communication/_cellchat_native.py); private module (internal implementation).
 
 ```python
 import_cellchat_db(*, species=DEFAULT_SPECIES, metadata, tables=None, directory=None)
 select_cellchat_resource(data, *, database, source, groupby, species=DEFAULT_SPECIES, min_pct=0, log_fc_cutoff=0, p_value_cutoff=0.05, only_pos=True, variable_both=True, do_fast=False, design='one-versus-rest', memory_budget_mb=512)
 ```
 
-### `_cellphonedb_native.py`
+### `communication/_cellphonedb_native.py`
 
-Source: [_cellphonedb_native.py](../sctidy/_cellphonedb_native.py); private module (internal implementation).
+Source: [communication/_cellphonedb_native.py](../sctidy/communication/_cellphonedb_native.py); private module (internal implementation).
 
 ```python
 extract_dataframes_from_db(cpdb_file_path)
@@ -197,15 +197,15 @@ build_results(interactions, interactions_original, counts_relations, real_mean_a
 call(*, cpdb_file_path, meta, counts, counts_data, iterations=1000, threshold=0.1, threads=1, debug_seed=-1, result_precision=3, pvalue=0.05, separator='|')
 ```
 
-### `_checks.py`
+### `_utils/checks.py`
 
-Source: [_checks.py](../sctidy/_checks.py); private module (internal implementation).
+Source: [_utils/checks.py](../sctidy/_utils/checks.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_ctxcore_native.py`
+### `regulon/_ctxcore_native.py`
 
-Source: [_ctxcore_native.py](../sctidy/_ctxcore_native.py); private module (internal implementation).
+Source: [regulon/_ctxcore_native.py](../sctidy/regulon/_ctxcore_native.py); private module (internal implementation).
 
 ```python
 derive_rank_cutoff(auc_threshold: float, total_genes: int, rank_threshold: Optional[int]=None) -> int
@@ -253,9 +253,9 @@ Class (not a top-level function): `FeatherRankingDatabase`
 }
 ```
 
-### `_deseq2_dispersion.py`
+### `stats/_deseq2_dispersion.py`
 
-Source: [_deseq2_dispersion.py](../sctidy/_deseq2_dispersion.py); private module (internal implementation).
+Source: [stats/_deseq2_dispersion.py](../sctidy/stats/_deseq2_dispersion.py); private module (internal implementation).
 
 ```python
 r_mad(values)
@@ -264,17 +264,17 @@ kl_prior_variance(obs_residuals, df, backend=None, details=False)
 prior_variance(disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None)
 ```
 
-### `_deseq2_size_factors.py`
+### `stats/_deseq2_size_factors.py`
 
-Source: [_deseq2_size_factors.py](../sctidy/_deseq2_size_factors.py); private module (internal implementation).
+Source: [stats/_deseq2_size_factors.py](../sctidy/stats/_deseq2_size_factors.py); private module (internal implementation).
 
 ```python
 deseq2_poscounts_size_factors(counts)
 ```
 
-### `_destiny_diffmap.py`
+### `pp/_destiny_diffmap.py`
 
-Source: [_destiny_diffmap.py](../sctidy/_destiny_diffmap.py); private module (internal implementation).
+Source: [pp/_destiny_diffmap.py](../sctidy/pp/_destiny_diffmap.py); private module (internal implementation).
 
 ```python
 find_dm_k(n, min_k=100, small=1000, big=10000)
@@ -283,9 +283,9 @@ knn_graph(x, metric, k)
 diffusion_map(x=None, *, metric='cosine', distance=None, n_eigs=20, random_state=101)
 ```
 
-### `_exact_kernels.py`
+### `_utils/exact_kernels.py`
 
-Source: [_exact_kernels.py](../sctidy/_exact_kernels.py); private module (internal implementation).
+Source: [_utils/exact_kernels.py](../sctidy/_utils/exact_kernels.py); private module (internal implementation).
 
 ```python
 split_columns(indptr, indices, data, side, n1, n2)
@@ -296,9 +296,9 @@ gather_pairs(indptr, indices, weights, first, last, offsets)
 block_topk(gram, xx, yy, start, k, out_dist, out_idx)
 ```
 
-### `_fastmnn_core.py`
+### `integration/_fastmnn_core.py`
 
-Source: [_fastmnn_core.py](../sctidy/_fastmnn_core.py); private module (internal implementation).
+Source: [integration/_fastmnn_core.py](../sctidy/integration/_fastmnn_core.py); private module (internal implementation).
 
 ```python
 query_knn(data, query, k, *, distances=False, nn_method='exhaustive')
@@ -318,9 +318,9 @@ batch_weights(levels, ncells, weights)
 multi_batch_pca(x, codes, nbatches, d, weights, *, get_variance=False, leftovers=None)
 ```
 
-### `_fgsea_core.py`
+### `stats/_fgsea_core.py`
 
-Source: [_fgsea_core.py](../sctidy/_fgsea_core.py); private module (internal implementation).
+Source: [stats/_fgsea_core.py](../sctidy/stats/_fgsea_core.py); private module (internal implementation).
 
 ```python
 mt_new(seed)
@@ -335,9 +335,9 @@ enrichit_signed_es(ranks, sample)
 enrichit_gsea_multilevel_cpp(ranks, gene_sets, sample_size, seed, eps, n_perm_simple=1000, score_type=SCORE_STD)
 ```
 
-### `_gam_cs.py`
+### `_r/gam_cs.py`
 
-Source: [_gam_cs.py](../sctidy/_gam_cs.py); private module (internal implementation).
+Source: [_r/gam_cs.py](../sctidy/_r/gam_cs.py); private module (internal implementation).
 
 ```python
 fit_cs(x, y, *, k=10, weights=None)
@@ -377,9 +377,9 @@ Class (not a top-level function): `GaussianCSREML`
 }
 ```
 
-### `_glmgampoi_122.py`
+### `_kernels/glmgampoi_122.py`
 
-Source: [_glmgampoi_122.py](../sctidy/_glmgampoi_122.py); private module (internal implementation).
+Source: [_kernels/glmgampoi_122.py](../sctidy/_kernels/glmgampoi_122.py); private module (internal implementation).
 
 ```python
 r_df_log(x, m, n)
@@ -407,9 +407,9 @@ test_de_contrast(fit, Y, coef_index, max_lfc=10)
 p_adjust_bh(p)
 ```
 
-### `_glmgampoi_overdisp.py`
+### `_kernels/glmgampoi_overdisp.py`
 
-Source: [_glmgampoi_overdisp.py](../sctidy/_glmgampoi_overdisp.py); private module (internal implementation).
+Source: [_kernels/glmgampoi_overdisp.py](../sctidy/_kernels/glmgampoi_overdisp.py); private module (internal implementation).
 
 ```python
 make_table_if_small(x, stop_if_larger)
@@ -421,9 +421,9 @@ glm_gp_offset_first_fit(Y, off, backend=None)
 glm_gp_offset_refit(Y, off, thetas, beta_start, backend=None)
 ```
 
-### `_glmnet_binomial.py`
+### `_r/glmnet_binomial.py`
 
-Source: [_glmnet_binomial.py](../sctidy/_glmnet_binomial.py); private module (internal implementation).
+Source: [_r/glmnet_binomial.py](../sctidy/_r/glmnet_binomial.py); private module (internal implementation).
 
 ```python
 fit_glmnet_binomial(x, y, w=None, alpha=1.0, nlam=100, lambda_user=None, flmin=None, thresh=1e-10, intr=True, isd=True, max_passes=100000, cl_lower=None, cl_upper=None, penalty_factor=None)
@@ -441,9 +441,9 @@ Class (not a top-level function): `GlmnetConvergenceWarning`
 }
 ```
 
-### `_glmnet_irls.py`
+### `_r/glmnet_irls.py`
 
-Source: [_glmnet_irls.py](../sctidy/_glmnet_irls.py); private module (internal implementation).
+Source: [_r/glmnet_irls.py](../sctidy/_r/glmnet_irls.py); private module (internal implementation).
 
 ```python
 binomial_null_deviance(y, w, intercept, pmin)
@@ -451,9 +451,9 @@ binomial_deviance(y, w, prob, pmin)
 irls_wls_binomial(x, y, w, alpha, lam, penalty, cl_lower, cl_upper, intr, thresh, max_irls, max_cd, exmx, pmin, beta_init, intercept_init)
 ```
 
-### `_grn_native.py`
+### `regulon/_grn_native.py`
 
-Source: [_grn_native.py](../sctidy/_grn_native.py); private module (internal implementation).
+Source: [regulon/_grn_native.py](../sctidy/regulon/_grn_native.py); private module (internal implementation).
 
 ```python
 to_tf_matrix(expression_matrix, gene_names, tf_names)
@@ -477,9 +477,9 @@ Class (not a top-level function): `EarlyStopMonitor`
 }
 ```
 
-### `_h5ad_io.py`
+### `core/_h5ad_io.py`
 
-Source: [_h5ad_io.py](../sctidy/_h5ad_io.py); private module (internal implementation).
+Source: [core/_h5ad_io.py](../sctidy/core/_h5ad_io.py); private module (internal implementation).
 
 ```python
 registered()
@@ -504,32 +504,32 @@ Class (not a top-level function): `H5adPlan`
 }
 ```
 
-### `_harmony_r.py`
+### `integration/_harmony_r.py`
 
-Source: [_harmony_r.py](../sctidy/_harmony_r.py); private module (internal implementation).
+Source: [integration/_harmony_r.py](../sctidy/integration/_harmony_r.py); private module (internal implementation).
 
 ```python
 run_harmony_r(Z, batches, *, random_seed=None, unif=None, theta=None, sigma=0.1, lambda_=None, nclust=None, max_iter=10, early_stop=True, alpha=0.2, tau=0.0, block_size=0.05, max_iter_cluster=4, epsilon_cluster=0.001, epsilon_harmony=0.01, batch_prop_cutoff=1e-05)
 ```
 
-### `_icu_han_order.py`
+### `_utils/icu_han_order.py`
 
-Source: [_icu_han_order.py](../sctidy/_icu_han_order.py); private module (internal implementation).
+Source: [_utils/icu_han_order.py](../sctidy/_utils/icu_han_order.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_kernel_pls.py`
+### `_r/kernel_pls.py`
 
-Source: [_kernel_pls.py](../sctidy/_kernel_pls.py); private module (internal implementation).
+Source: [_r/kernel_pls.py](../sctidy/_r/kernel_pls.py); private module (internal implementation).
 
 ```python
 kernel_pls(x, y, ncomp)
 pls_r2_rmsep(y, fitted)
 ```
 
-### `_knncolle_kmknn.py`
+### `_r/knncolle_kmknn.py`
 
-Source: [_knncolle_kmknn.py](../sctidy/_knncolle_kmknn.py); private module (internal implementation).
+Source: [_r/knncolle_kmknn.py](../sctidy/_r/knncolle_kmknn.py); private module (internal implementation).
 
 ```python
 nth_element(a, first, nth, last)
@@ -554,24 +554,24 @@ Class (not a top-level function): `KmknnIndex`
 }
 ```
 
-### `_methods_registry.py`
+### `core/_methods_registry.py`
 
-Source: [_methods_registry.py](../sctidy/_methods_registry.py); private module (internal implementation).
+Source: [core/_methods_registry.py](../sctidy/core/_methods_registry.py); private module (internal implementation).
 
 ```python
 is_plumbing(name)
 compose(entries)
 ```
 
-### `_mgi_homology.py`
+### `core/_mgi_homology.py`
 
-Source: [_mgi_homology.py](../sctidy/_mgi_homology.py); private module (internal implementation).
+Source: [core/_mgi_homology.py](../sctidy/core/_mgi_homology.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_monocle2_ext_common.py`
+### `trajectory/_monocle2_ext_common.py`
 
-Source: [_monocle2_ext_common.py](../sctidy/_monocle2_ext_common.py); private module (internal implementation).
+Source: [trajectory/_monocle2_ext_common.py](../sctidy/trajectory/_monocle2_ext_common.py); private module (internal implementation).
 
 ```python
 check_int(value, name, low, high=None)
@@ -582,26 +582,26 @@ parallel_map(function, items, n_jobs)
 check_trajectory(trajectory, *, need=('cells', 'nodes', 'edges', 'trajectory_graph'))
 ```
 
-### `_monocle3_core.py`
+### `trajectory/_monocle3_core.py`
 
-Source: [_monocle3_core.py](../sctidy/_monocle3_core.py); private module (internal implementation).
+Source: [trajectory/_monocle3_core.py](../sctidy/trajectory/_monocle3_core.py); private module (internal implementation).
 
 ```python
 search_nn_matrix(data, query, k, nn_control=None)
 pnorm_over_mat(num, var)
 ```
 
-### `_monocle3_mnn.py`
+### `trajectory/_monocle3_mnn.py`
 
-Source: [_monocle3_mnn.py](../sctidy/_monocle3_mnn.py); private module (internal implementation).
+Source: [trajectory/_monocle3_mnn.py](../sctidy/trajectory/_monocle3_mnn.py); private module (internal implementation).
 
 ```python
 reduced_mnn(x, batch, *, k=20, ndist=3.0, batch_order=None)
 ```
 
-### `_mt19937_64.py`
+### `_r/mt19937_64.py`
 
-Source: [_mt19937_64.py](../sctidy/_mt19937_64.py); private module (internal implementation).
+Source: [_r/mt19937_64.py](../sctidy/_r/mt19937_64.py); private module (internal implementation).
 
 ```python
 standard_uniform(eng)
@@ -618,9 +618,9 @@ Class (not a top-level function): `MT19937_64`
 }
 ```
 
-### `_native.py`
+### `core/_native.py`
 
-Source: [_native.py](../sctidy/_native.py); private module (internal implementation).
+Source: [core/_native.py](../sctidy/core/_native.py); private module (internal implementation).
 
 ```python
 is_exposed(adata)
@@ -642,44 +642,44 @@ native_sentence(entry)
 untracked_sentences(entry)
 ```
 
-### `_numba_sum.py`
+### `_utils/numba_sum.py`
 
-Source: [_numba_sum.py](../sctidy/_numba_sum.py); private module (internal implementation).
+Source: [_utils/numba_sum.py](../sctidy/_utils/numba_sum.py); private module (internal implementation).
 
 ```python
 sequential_sum(a)
 ```
 
-### `_ora_data.py`
+### `stats/_ora_data.py`
 
-Source: [_ora_data.py](../sctidy/_ora_data.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `_ora_go.py`
-
-Source: [_ora_go.py](../sctidy/_ora_go.py); private module (internal implementation).
+Source: [stats/_ora_data.py](../sctidy/stats/_ora_data.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_ora_stats.py`
+### `stats/_ora_go.py`
 
-Source: [_ora_stats.py](../sctidy/_ora_stats.py); private module (internal implementation).
+Source: [stats/_ora_go.py](../sctidy/stats/_ora_go.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_pandas_methods.py`
+### `stats/_ora_stats.py`
 
-Source: [_pandas_methods.py](../sctidy/_pandas_methods.py); private module (internal implementation).
+Source: [stats/_ora_stats.py](../sctidy/stats/_ora_stats.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `core/_pandas_methods.py`
+
+Source: [core/_pandas_methods.py](../sctidy/core/_pandas_methods.py); private module (internal implementation).
 
 ```python
 method_name(verb)
 register()
 ```
 
-### `_plotnine_compat.py`
+### `plotting/_plotnine_compat.py`
 
-Source: [_plotnine_compat.py](../sctidy/_plotnine_compat.py); private module (internal implementation).
+Source: [plotting/_plotnine_compat.py](../sctidy/plotting/_plotnine_compat.py); private module (internal implementation).
 
 ```python
 stacked_plots(plots)
@@ -688,9 +688,9 @@ free_facet_grid(*args, **kwargs)
 theme_sctidy(base_size=11, *, frame=True, grid=False)
 ```
 
-### `_pyscenic_native.py`
+### `regulon/_pyscenic_native.py`
 
-Source: [_pyscenic_native.py](../sctidy/_pyscenic_native.py); private module (internal implementation).
+Source: [regulon/_pyscenic_native.py](../sctidy/regulon/_pyscenic_native.py); private module (internal implementation).
 
 ```python
 empty_enrichment()
@@ -709,9 +709,9 @@ prune2df(dbs, modules, motif_annotations, *, rank_threshold, auc_threshold, nes_
 df2regulons(df)
 ```
 
-### `_qvalue.py`
+### `_r/qvalue.py`
 
-Source: [_qvalue.py](../sctidy/_qvalue.py); private module (internal implementation).
+Source: [_r/qvalue.py](../sctidy/_r/qvalue.py); private module (internal implementation).
 
 ```python
 r_seq(from_, to, by)
@@ -731,9 +731,9 @@ Class (not a top-level function): `QvalueError`
 }
 ```
 
-### `_r_hclust.py`
+### `_r/hclust.py`
 
-Source: [_r_hclust.py](../sctidy/_r_hclust.py); private module (internal implementation).
+Source: [_r/hclust.py](../sctidy/_r/hclust.py); private module (internal implementation).
 
 ```python
 r_linkage_name(method)
@@ -742,31 +742,31 @@ r_hclust(distance, method='complete')
 r_cutree(merge, k)
 ```
 
-### `_r_kmeans.py`
+### `_r/kmeans.py`
 
-Source: [_r_kmeans.py](../sctidy/_r_kmeans.py); private module (internal implementation).
+Source: [_r/kmeans.py](../sctidy/_r/kmeans.py); private module (internal implementation).
 
 ```python
 r_kmeans(x, k, *, nstart=1, iter_max=10, seed)
 ```
 
-### `_r_nlminb.py`
+### `_r/nlminb.py`
 
-Source: [_r_nlminb.py](../sctidy/_r_nlminb.py); private module (internal implementation).
+Source: [_r/nlminb.py](../sctidy/_r/nlminb.py); private module (internal implementation).
 
 ```python
 nlminb(start, objective, gradient, hessian=None, lower=-math.inf, upper=math.inf, control=None, scale=1.0)
 ```
 
-### `_r_random.py`
+### `_r/random.py`
 
-Source: [_r_random.py](../sctidy/_r_random.py); private module (internal implementation).
+Source: [_r/random.py](../sctidy/_r/random.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_r_stats.py`
+### `_r/stats.py`
 
-Source: [_r_stats.py](../sctidy/_r_stats.py); private module (internal implementation).
+Source: [_r/stats.py](../sctidy/_r/stats.py); private module (internal implementation).
 
 ```python
 r_sum(values)
@@ -777,9 +777,9 @@ p_adjust_bh(p, n=None)
 r_wilcox_test_p(x, y, *, exact=None, correct=True)
 ```
 
-### `_rds_reader.py`
+### `io/_rds_reader.py`
 
-Source: [_rds_reader.py](../sctidy/_rds_reader.py); private module (internal implementation).
+Source: [io/_rds_reader.py](../sctidy/io/_rds_reader.py); private module (internal implementation).
 
 ```python
 read_rds(path)
@@ -815,18 +815,18 @@ Class (not a top-level function): `RdsError`
 }
 ```
 
-### `_regulon_memory.py`
+### `regulon/_memory.py`
 
-Source: [_regulon_memory.py](../sctidy/_regulon_memory.py); private module (internal implementation).
+Source: [regulon/_memory.py](../sctidy/regulon/_memory.py); private module (internal implementation).
 
 ```python
 dense_bytes(shape, itemsize)
 expression_preflight(expression, stage, memory_budget_mb, *, edges=0, regulons=0, mask_dropouts=True)
 ```
 
-### `_rplot_scales.py`
+### `plotting/_rplot_scales.py`
 
-Source: [_rplot_scales.py](../sctidy/_rplot_scales.py); private module (internal implementation).
+Source: [plotting/_rplot_scales.py](../sctidy/plotting/_rplot_scales.py); private module (internal implementation).
 
 ```python
 r_rescale(x, to=(0, 1), _from=None)
@@ -855,15 +855,15 @@ Class (not a top-level function): `r_colour_ramp`
 }
 ```
 
-### `_scdblfinder.py`
+### `qc/_scdblfinder.py`
 
-Source: [_scdblfinder.py](../sctidy/_scdblfinder.py); private module (internal implementation).
+Source: [qc/_scdblfinder.py](../sctidy/qc/_scdblfinder.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_scdblfinder_cluster.py`
+### `qc/_scdblfinder_cluster.py`
 
-Source: [_scdblfinder_cluster.py](../sctidy/_scdblfinder_cluster.py); private module (internal implementation).
+Source: [qc/_scdblfinder_cluster.py](../sctidy/qc/_scdblfinder_cluster.py); private module (internal implementation).
 
 ```python
 trim_pools(x, clusters)
@@ -877,61 +877,61 @@ difficulty(values, nreal, origins, *, postfit=False, active=None)
 expected_fn(artificial_ids, clusters)
 ```
 
-### `_scran_markers.py`
+### `annotation/_scran_markers.py`
 
-Source: [_scran_markers.py](../sctidy/_scran_markers.py); private module (internal implementation).
+Source: [annotation/_scran_markers.py](../sctidy/annotation/_scran_markers.py); private module (internal implementation).
 
 ```python
 group_stats_and_auc(indptr, indices, data, codes, ncells, left, right)
 ```
 
-### `_scslide_core.py`
+### `stats/_scslide_core.py`
 
-Source: [_scslide_core.py](../sctidy/_scslide_core.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `_sct_glmgampoi_design.py`
-
-Source: [_sct_glmgampoi_design.py](../sctidy/_sct_glmgampoi_design.py); private module (internal implementation).
+Source: [stats/_scslide_core.py](../sctidy/stats/_scslide_core.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_sct_glmgampoi_model.py`
+### `_kernels/sct_glmgampoi_design.py`
 
-Source: [_sct_glmgampoi_model.py](../sctidy/_sct_glmgampoi_model.py); private module (internal implementation).
+Source: [_kernels/sct_glmgampoi_design.py](../sctidy/_kernels/sct_glmgampoi_design.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_kernels/sct_glmgampoi_model.py`
+
+Source: [_kernels/sct_glmgampoi_model.py](../sctidy/_kernels/sct_glmgampoi_model.py); private module (internal implementation).
 
 ```python
 fit_glmgampoi(counts, design, *, offset=0.0, size_factors=False, overdispersion=True, overdispersion_shrinkage=True, do_cox_reid_adjustment=True, gene_ids=None, cell_ids=None, mean_max_iter=200, dispersion_max_iter=200)
 ```
 
-### `_sct_glmgampoi_pipeline.py`
+### `_kernels/sct_glmgampoi_pipeline.py`
 
-Source: [_sct_glmgampoi_pipeline.py](../sctidy/_sct_glmgampoi_pipeline.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `_sct_glmgampoi_shrinkage.py`
-
-Source: [_sct_glmgampoi_shrinkage.py](../sctidy/_sct_glmgampoi_shrinkage.py); private module (internal implementation).
+Source: [_kernels/sct_glmgampoi_pipeline.py](../sctidy/_kernels/sct_glmgampoi_pipeline.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_sct_kernels.py`
+### `_kernels/sct_glmgampoi_shrinkage.py`
 
-Source: [_sct_kernels.py](../sctidy/_sct_kernels.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `_sct_sampling.py`
-
-Source: [_sct_sampling.py](../sctidy/_sct_sampling.py); private module (internal implementation).
+Source: [_kernels/sct_glmgampoi_shrinkage.py](../sctidy/_kernels/sct_glmgampoi_shrinkage.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_seurat_louvain.py`
+### `_kernels/sct_kernels.py`
 
-Source: [_seurat_louvain.py](../sctidy/_seurat_louvain.py); private module (internal implementation).
+Source: [_kernels/sct_kernels.py](../sctidy/_kernels/sct_kernels.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_kernels/sct_sampling.py`
+
+Source: [_kernels/sct_sampling.py](../sctidy/_kernels/sct_sampling.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_kernels/seurat_louvain.py`
+
+Source: [_kernels/seurat_louvain.py](../sctidy/_kernels/seurat_louvain.py); private module (internal implementation).
 
 ```python
 java_random_state(seed)
@@ -944,15 +944,15 @@ run_leiden_igraph(graph, weights, *, resolution=0.8, n_iter=10, random_seed=0)
 group_singletons(ids, snn, *, group_singletons=True)
 ```
 
-### `_sex_genes_data.py`
+### `core/_sex_genes_data.py`
 
-Source: [_sex_genes_data.py](../sctidy/_sex_genes_data.py); private module (internal implementation).
+Source: [core/_sex_genes_data.py](../sctidy/core/_sex_genes_data.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_singler_core.py`
+### `annotation/_singler_core.py`
 
-Source: [_singler_core.py](../sctidy/_singler_core.py); private module (internal implementation).
+Source: [annotation/_singler_core.py](../sctidy/annotation/_singler_core.py); private module (internal implementation).
 
 ```python
 default_number(num_labels)
@@ -983,9 +983,9 @@ Class (not a top-level function): `FineTuner`
 }
 ```
 
-### `_smooth_spline.py`
+### `_r/smooth_spline.py`
 
-Source: [_smooth_spline.py](../sctidy/_smooth_spline.py); private module (internal implementation).
+Source: [_r/smooth_spline.py](../sctidy/_r/smooth_spline.py); private module (internal implementation).
 
 ```python
 smooth_spline_df(x, y, df)
@@ -1014,9 +1014,9 @@ Class (not a top-level function): `SmoothSplineUnsupported`
 }
 ```
 
-### `_species.py`
+### `core/_species.py`
 
-Source: [_species.py](../sctidy/_species.py); private module (internal implementation).
+Source: [core/_species.py](../sctidy/core/_species.py); private module (internal implementation).
 
 ```python
 check_species(species, *, param='species')
@@ -1028,9 +1028,9 @@ feature_names(data)
 resolve_species(species, features=None, *, caller)
 ```
 
-### `_threads.py`
+### `core/_threads.py`
 
-Source: [_threads.py](../sctidy/_threads.py); private module (internal implementation).
+Source: [core/_threads.py](../sctidy/core/_threads.py); private module (internal implementation).
 
 ```python
 single_thread()
@@ -1038,15 +1038,15 @@ single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]
 require_single_thread(value, name)
 ```
 
-### `_tidy_frame.py`
+### `core/_tidy_frame.py`
 
-Source: [_tidy_frame.py](../sctidy/_tidy_frame.py); private module (internal implementation).
+Source: [core/_tidy_frame.py](../sctidy/core/_tidy_frame.py); private module (internal implementation).
 
 No public top-level function definitions.
 
-### `_vendor_env.py`
+### `_utils/vendor_env.py`
 
-Source: [_vendor_env.py](../sctidy/_vendor_env.py); private module (internal implementation).
+Source: [_utils/vendor_env.py](../sctidy/_utils/vendor_env.py); private module (internal implementation).
 
 ```python
 vendor_env(*, martian=False, threads=None)
@@ -1056,9 +1056,9 @@ redact_martian_logs(run_dir, sample_id)
 total_redacted(records)
 ```
 
-### `_workflow.py`
+### `core/_workflow.py`
 
-Source: [_workflow.py](../sctidy/_workflow.py); private module (internal implementation).
+Source: [core/_workflow.py](../sctidy/core/_workflow.py); private module (internal implementation).
 
 ```python
 check_workflow(workflow)
@@ -1072,17 +1072,17 @@ seurat_algorithm(params)
 infer_workflow(adata)
 ```
 
-### `bulk_deseq2.py`
+### `stats/bulk_deseq2.py`
 
-Source: [bulk_deseq2.py](../sctidy/bulk_deseq2.py); package module.
+Source: [stats/bulk_deseq2.py](../sctidy/stats/bulk_deseq2.py); package module.
 
 ```python
 run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
 ```
 
-### `bulk_limma.py`
+### `stats/bulk_limma.py`
 
-Source: [bulk_limma.py](../sctidy/bulk_limma.py); package module.
+Source: [stats/bulk_limma.py](../sctidy/stats/bulk_limma.py); package module.
 
 ```python
 as_expression_matrix(expression_data, gene_column=0, log_transform=False)
@@ -1091,9 +1091,9 @@ run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons=Non
 run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
 ```
 
-### `cellrank_analysis.py`
+### `trajectory/cellrank_analysis.py`
 
-Source: [cellrank_analysis.py](../sctidy/cellrank_analysis.py); package module.
+Source: [trajectory/cellrank_analysis.py](../sctidy/trajectory/cellrank_analysis.py); package module.
 
 ```python
 run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)
@@ -1101,9 +1101,9 @@ run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition'
 plot_cellrank_result(data)
 ```
 
-### `column_names.py`
+### `core/column_names.py`
 
-Source: [column_names.py](../sctidy/column_names.py); package module.
+Source: [core/column_names.py](../sctidy/core/column_names.py); package module.
 
 ```python
 standardize_column_names(data, *, default_assay=None)
@@ -1120,25 +1120,25 @@ Class (not a top-level function): `ColumnsRenamedWarning`
 }
 ```
 
-### `ddrtree.py`
+### `trajectory/ddrtree.py`
 
-Source: [ddrtree.py](../sctidy/ddrtree.py); package module.
+Source: [trajectory/ddrtree.py](../sctidy/trajectory/ddrtree.py); package module.
 
 ```python
 ddrtree(x, *, dimensions=2, n_centers=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, initial_centers=None, max_memory_bytes=1024 ** 3)
 ```
 
-### `differential_expression.py`
+### `stats/differential_expression.py`
 
-Source: [differential_expression.py](../sctidy/differential_expression.py); package module.
+Source: [stats/differential_expression.py](../sctidy/stats/differential_expression.py); package module.
 
 ```python
 run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='independent', sample_column='sample_id', groupby='group', categorical_covariates=None, numeric_covariates=None, min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
 ```
 
-### `dimensionality.py`
+### `pp/dimensionality.py`
 
-Source: [dimensionality.py](../sctidy/dimensionality.py); package module.
+Source: [pp/dimensionality.py](../sctidy/pp/dimensionality.py); package module.
 
 ```python
 run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
@@ -1148,18 +1148,18 @@ find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resoluti
 run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
 ```
 
-### `emt_scoring.py`
+### `pp/emt_scoring.py`
 
-Source: [emt_scoring.py](../sctidy/emt_scoring.py); package module.
+Source: [pp/emt_scoring.py](../sctidy/pp/emt_scoring.py); package module.
 
 ```python
 score_emt_signed_z(expression, signature, *, expression_scale, memory_budget_mb=512)
 score_emt_ks(expression, signature, *, observation_unit, expression_scale, ks_method, memory_budget_mb=512)
 ```
 
-### `expression_violin.py`
+### `plotting/expression_violin.py`
 
-Source: [expression_violin.py](../sctidy/expression_violin.py); package module.
+Source: [plotting/expression_violin.py](../sctidy/plotting/expression_violin.py); package module.
 
 ```python
 prepare_bulk_violin(expression_data, sample_metadata, features, comparisons, *, gene_column=0, sample_column='sample_id', groupby='groups_', log_transform=True, feature_aliases=None, point_size=1.0, plot_n_columns=5, p_value_label_offset=0.12, random_seed=42, color_values=None, row_names=None, sample_names=None, group_order=None, facet_column=None, facet_n_columns=None)
@@ -1170,17 +1170,17 @@ plot_sc_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_val
 plot_expression_violin(data, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None)
 ```
 
-### `fastq_resources.py`
+### `fastq/resources.py`
 
-Source: [fastq_resources.py](../sctidy/fastq_resources.py); package module.
+Source: [fastq/resources.py](../sctidy/fastq/resources.py); package module.
 
 ```python
 resolve_fastq_resources(*, memory_gb=None, total_memory_gb=None, n_jobs=None, bam_sort_memory_gb=None, reference_index_bytes=0)
 ```
 
-### `fastq_workflow.py`
+### `fastq/omics_workflow.py`
 
-Source: [fastq_workflow.py](../sctidy/fastq_workflow.py); package module.
+Source: [fastq/omics_workflow.py](../sctidy/fastq/omics_workflow.py); package module.
 
 ```python
 run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)
@@ -1193,34 +1193,34 @@ run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cell
 fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)
 ```
 
-### `feature_statistics.py`
+### `pp/feature_statistics.py`
 
-Source: [feature_statistics.py](../sctidy/feature_statistics.py); package module.
+Source: [pp/feature_statistics.py](../sctidy/pp/feature_statistics.py); package module.
 
 ```python
 feature_cv(data, *, source, feature_ids=None, max_values=1000000)
 ```
 
-### `fgsea_gsea.py`
+### `stats/fgsea_gsea.py`
 
-Source: [fgsea_gsea.py](../sctidy/fgsea_gsea.py); package module.
+Source: [stats/fgsea_gsea.py](../sctidy/stats/fgsea_gsea.py); package module.
 
 ```python
 fgsea_multilevel(stats, gene_sets, *, sample_size=101, min_gene_set_size=1, max_gene_set_size=None, eps=1e-50, score_type='std', gsea_param=1.0, n_perm_simple=1000, random_seed=1)
 run_fgsea_gsea(ranking, *, gene_sets, term_names=None, exponent=1.0, min_gene_set_size=10, max_gene_set_size=500, eps=1e-10, p_value_cutoff=0.05, p_adjust_method='BH', random_seed=1, enrichit_seed=False, sample_size=101, n_perm_simple=1000, score_type='std', report_na=False)
 ```
 
-### `function_params.py`
+### `core/function_params.py`
 
-Source: [function_params.py](../sctidy/function_params.py); package module.
+Source: [core/function_params.py](../sctidy/core/function_params.py); package module.
 
 ```python
 params(function, parameter=None)
 ```
 
-### `gene_annotation_db.py`
+### `core/gene_annotation_db.py`
 
-Source: [gene_annotation_db.py](../sctidy/gene_annotation_db.py); package module.
+Source: [core/gene_annotation_db.py](../sctidy/core/gene_annotation_db.py); package module.
 
 ```python
 build_gene_annotation_db(source_path, db_path, *, species, source_version, overwrite=False, uniprot_path=None, uniprot_reviewed_path=None, uniprot_version=None)
@@ -1230,9 +1230,9 @@ convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, f
 build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)
 ```
 
-### `gene_positions.py`
+### `core/gene_positions.py`
 
-Source: [gene_positions.py](../sctidy/gene_positions.py); package module.
+Source: [core/gene_positions.py](../sctidy/core/gene_positions.py); package module.
 
 ```python
 add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
@@ -1240,35 +1240,35 @@ genes_on_chromosomes(data, chromosomes, *, column='chromosome')
 sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')
 ```
 
-### `gene_score_correlation.py`
+### `stats/gene_score_correlation.py`
 
-Source: [gene_score_correlation.py](../sctidy/gene_score_correlation.py); package module.
+Source: [stats/gene_score_correlation.py](../sctidy/stats/gene_score_correlation.py); package module.
 
 ```python
 correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), groupby=None, sample_column=None, correlation_method='spearman', facet_column=None)
 calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'), source='X', groupby=None, sample_column=None, correlation_method='spearman', max_rank=1500, facet_column=None)
 ```
 
-### `gene_score_correlation_plotting.py`
+### `stats/gene_score_correlation_plotting.py`
 
-Source: [gene_score_correlation_plotting.py](../sctidy/gene_score_correlation_plotting.py); package module.
+Source: [stats/gene_score_correlation_plotting.py](../sctidy/stats/gene_score_correlation_plotting.py); package module.
 
 ```python
 plot_gene_score_correlation(result, *, sample_level=False, plot_n_columns=None)
 ```
 
-### `gsea_plotting.py`
+### `stats/gsea_plotting.py`
 
-Source: [gsea_plotting.py](../sctidy/gsea_plotting.py); package module.
+Source: [stats/gsea_plotting.py](../sctidy/stats/gsea_plotting.py); package module.
 
 ```python
 prepare_preranked_gsea_curve(ranking, *, gene_sets, gene_set_id, weight=1.0, gsea_result=None, result_format='gseapy')
 plot_preranked_gsea_gene(curve, *, gene_set_id, gene_id=None, gene_label=None, gene_symbol=None, species=DEFAULT_SPECIES, show_pvalue=False, symbol_map=None)
 ```
 
-### `gsva_analysis.py`
+### `stats/gsva_analysis.py`
 
-Source: [gsva_analysis.py](../sctidy/gsva_analysis.py); package module.
+Source: [stats/gsva_analysis.py](../sctidy/stats/gsva_analysis.py); package module.
 
 ```python
 run_gsva(expression, *, gene_sets, kcdf='Gaussian', weight=1.0, mx_diff=True, abs_rnk=False, min_gene_set_size=15, max_gene_set_size=1000, random_seed=42, n_jobs=1, duplicate_genes='error')
@@ -1276,9 +1276,9 @@ compare_gsva_groups(gsva_scores, sample_metadata, comparisons, *, adjusted_p_val
 compare_score_conditions(scores, *, sample_metadata, condition, biological_unit, reference, contrast, design, descriptive=False, memory_budget_mb=512)
 ```
 
-### `history.py`
+### `core/history.py`
 
-Source: [history.py](../sctidy/history.py); package module.
+Source: [core/history.py](../sctidy/core/history.py); package module.
 
 ```python
 set_history_recording(enabled)
@@ -1288,17 +1288,17 @@ clear_session_history()
 methods_text(data=None, *, session=False)
 ```
 
-### `marker_similarity.py`
+### `annotation/marker_similarity.py`
 
-Source: [marker_similarity.py](../sctidy/marker_similarity.py); package module.
+Source: [annotation/marker_similarity.py](../sctidy/annotation/marker_similarity.py); package module.
 
 ```python
 compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3)
 ```
 
-### `monocle2_beam.py`
+### `trajectory/monocle2_beam.py`
 
-Source: [monocle2_beam.py](../sctidy/monocle2_beam.py); package module.
+Source: [trajectory/monocle2_beam.py](../sctidy/trajectory/monocle2_beam.py); package module.
 
 ```python
 build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None, gene_ids=None, cell_ids=None, branch_point=None, branch_states=None, branch_labels=None, progenitor_method='duplicate', stretch=True, count_mode='integer')
@@ -1306,9 +1306,9 @@ run_monocle2_branch_test(branch_dataset, *, dispersion_function, df=3, grid_poin
 identify_monocle2_branch_genes(trajectory, counts=None, *, state_values, dispersion_function, size_factors=None, gene_ids=None, cell_ids=None, branch_point=1, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.01, pseudocount=0.1, group_names=None, count_mode='integer', genes=None, state_column='State', gene_detection_minimum_expression=0.2)
 ```
 
-### `monocle2_branch_metrics.py`
+### `trajectory/monocle2_branch_metrics.py`
 
-Source: [monocle2_branch_metrics.py](../sctidy/monocle2_branch_metrics.py); package module.
+Source: [trajectory/monocle2_branch_metrics.py](../sctidy/trajectory/monocle2_branch_metrics.py); package module.
 
 ```python
 calculate_monocle2_abcs(source, *, n_grid_points=5000, grid=None, mode='observed', branches=None, dispersion_function=None)
@@ -1316,18 +1316,18 @@ calculate_monocle2_ilrs(source, *, n_grid_points=100, grid=None, limit=3.0, mode
 detect_monocle2_bifurcation_points(ilrs, *, threshold=0.1, detect_all=True, return_cross_point=True, ancestor_anchor=None)
 ```
 
-### `monocle2_clustering.py`
+### `trajectory/monocle2_clustering.py`
 
-Source: [monocle2_clustering.py](../sctidy/monocle2_clustering.py); package module.
+Source: [trajectory/monocle2_clustering.py](../sctidy/trajectory/monocle2_clustering.py); package module.
 
 ```python
 prepare_monocle2_knn_graph(embedding, metadata=None, *, cell_ids=None, k=50, weight=False, neighbors=None, max_memory_bytes=1024 ** 3)
 cluster_monocle2_cells(embedding=None, metadata=None, *, method='leiden', cell_ids=None, k=50, weight=False, louvain_iter=1, resolution=0.1, random_seed=0, explicit_cluster=False, principal_result=None, counts=None, ordering_genes=None, n_clusters=None, max_memory_bytes=1024 ** 3, ddrtree_options=None, graph_result=None)
 ```
 
-### `monocle2_differential.py`
+### `trajectory/monocle2_differential.py`
 
-Source: [monocle2_differential.py](../sctidy/monocle2_differential.py); package module.
+Source: [trajectory/monocle2_differential.py](../sctidy/trajectory/monocle2_differential.py); package module.
 
 ```python
 run_monocle2_differential_gene_test(counts, metadata, *, cell_type_column='celltype', size_factors, dispersion_function, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
@@ -1337,49 +1337,49 @@ add_monocle2_custom_group(data, state_to_group, *, output_column='custom_group',
 select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, relative_expression=True, count_mode='integer')
 ```
 
-### `monocle2_ext_anndata.py`
+### `trajectory/monocle2_ext_anndata.py`
 
-Source: [monocle2_ext_anndata.py](../sctidy/monocle2_ext_anndata.py); package module.
+Source: [trajectory/monocle2_ext_anndata.py](../sctidy/trajectory/monocle2_ext_anndata.py); package module.
 
 ```python
 add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2', stability=None, inplace=False)
 ```
 
-### `monocle2_ext_beam.py`
+### `trajectory/monocle2_ext_beam.py`
 
-Source: [monocle2_ext_beam.py](../sctidy/monocle2_ext_beam.py); package module.
+Source: [trajectory/monocle2_ext_beam.py](../sctidy/trajectory/monocle2_ext_beam.py); package module.
 
 ```python
 run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_function, branch_points=None, size_factors=None, gene_ids=None, cell_ids=None, progenitor_method='duplicate', stretch=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09, n_jobs=1)
 ```
 
-### `monocle2_ext_qc.py`
+### `trajectory/monocle2_ext_qc.py`
 
-Source: [monocle2_ext_qc.py](../sctidy/monocle2_ext_qc.py); package module.
+Source: [trajectory/monocle2_ext_qc.py](../sctidy/trajectory/monocle2_ext_qc.py); package module.
 
 ```python
 diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None, n_neighbors=15, min_state_cells=10, projection_error_mad_multiplier=3.0, min_neighbor_state_agreement=0.7, max_local_pseudotime_deviation=0.1, min_stability_spearman=0.8, min_stability_same_topology=0.8)
 ```
 
-### `monocle2_ext_sample.py`
+### `trajectory/monocle2_ext_sample.py`
 
-Source: [monocle2_ext_sample.py](../sctidy/monocle2_ext_sample.py); package module.
+Source: [trajectory/monocle2_ext_sample.py](../sctidy/trajectory/monocle2_ext_sample.py); package module.
 
 ```python
 run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_column, condition_column=None, states=None, gene_ids=None, cell_ids=None, n_bins=5, min_cells_per_unit=10, min_units_per_sample=2, spline_df=3, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40)
 ```
 
-### `monocle2_ext_stability.py`
+### `trajectory/monocle2_ext_stability.py`
 
-Source: [monocle2_ext_stability.py](../sctidy/monocle2_ext_stability.py); package module.
+Source: [trajectory/monocle2_ext_stability.py](../sctidy/trajectory/monocle2_ext_stability.py); package module.
 
 ```python
 assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_ids=None, cell_ids=None, n_resamples=20, cell_fraction=0.8, gene_fraction=1.0, vary_ddrtree_seed=True, random_seed=0, trajectory_kwargs=None, max_pseudotime_iqr=0.1, min_state_agreement=0.8, min_inclusions=5, n_jobs=1)
 ```
 
-### `monocle2_heatmap.py`
+### `trajectory/monocle2_heatmap.py`
 
-Source: [monocle2_heatmap.py](../sctidy/monocle2_heatmap.py); package module.
+Source: [trajectory/monocle2_heatmap.py](../sctidy/trajectory/monocle2_heatmap.py); package module.
 
 ```python
 prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes, size_factors=None, dispersion_function=None, gene_ids=None, cell_ids=None, n_grid_points=100, grid=None, df=3, relative_expression=True, count_mode='integer', pseudocount=1.0, scale_min=-3.0, scale_max=3.0, cluster_rows=True, n_clusters=6, hclust_method='ward', symbols=None)
@@ -1387,17 +1387,17 @@ prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None, n_
 plot_monocle2_heatmap(prepared, *, show_gene_names=True)
 ```
 
-### `monocle2_ica_ordering.py`
+### `trajectory/monocle2_ica_ordering.py`
 
-Source: [monocle2_ica_ordering.py](../sctidy/monocle2_ica_ordering.py); package module.
+Source: [trajectory/monocle2_ica_ordering.py](../sctidy/trajectory/monocle2_ica_ordering.py); package module.
 
 ```python
 order_monocle2_ica_cells(embedding, metadata=None, *, n_paths=1, root_cell=None, root_state=None, previous=None, reverse=False, max_permutations=100000, max_nodes=2000, max_memory_bytes=1024 ** 3)
 ```
 
-### `monocle2_models.py`
+### `trajectory/monocle2_models.py`
 
-Source: [monocle2_models.py](../sctidy/monocle2_models.py); package module.
+Source: [trajectory/monocle2_models.py](../sctidy/trajectory/monocle2_models.py); package module.
 
 ```python
 fit_monocle2_models(expression, metadata, formula='~ ns(Pseudotime, df=3)', *, family='nb_fixed', size=None, dispersion_function=None, size_factors=None, relative_expression=True, trials=None, censor_limit=None, gene_ids=None, cell_ids=None, allow_extrapolation=False, max_iter=200, tol=1e-09, max_dense_bytes=256 * 1024 ** 2)
@@ -1405,17 +1405,17 @@ predict_monocle2_models(result, newdata=None, *, response_type='response', max_d
 run_monocle2_model_tests(expression, metadata, full_formula, reduced_formula, *, return_detail=False, fdr_cutoff=None, **kwargs)
 ```
 
-### `monocle2_plotting.py`
+### `trajectory/monocle2_plotting.py`
 
-Source: [monocle2_plotting.py](../sctidy/monocle2_plotting.py); package module.
+Source: [trajectory/monocle2_plotting.py](../sctidy/trajectory/monocle2_plotting.py); package module.
 
 ```python
 plot_monocle2_gene_trends(expression, cell_metadata, feature_metadata, gene_ids, state_values, *, color_column='State', trend_mode='overall', free_y_scale=True, point_size=1.2, point_alpha=0.8, smooth_method='loess', gam_k=10, line_width=1.3, show_curve_outline=True, show_point_legend=True, point_colors=None, line_colors=None, overall_curve_color='red', cell_id_column='cell_id', pseudotime_column='Pseudotime', state_column='State', gene_name_column='gene_short_name', gam_weight_column=None, facet_column=None)
 ```
 
-### `monocle2_preprocessing.py`
+### `trajectory/monocle2_preprocessing.py`
 
-Source: [monocle2_preprocessing.py](../sctidy/monocle2_preprocessing.py); package module.
+Source: [trajectory/monocle2_preprocessing.py](../sctidy/trajectory/monocle2_preprocessing.py); package module.
 
 ```python
 calculate_monocle2_n_centers(n_cells)
@@ -1423,9 +1423,9 @@ select_monocle2_hvgs(feature_stats, *, mean_expression_cutoff=0.1, dispersion_th
 prepare_monocle2(counts, metadata, *, ordering_genes, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, max_memory_bytes=1024 ** 3)
 ```
 
-### `monocle2_reduction.py`
+### `trajectory/monocle2_reduction.py`
 
-Source: [monocle2_reduction.py](../sctidy/monocle2_reduction.py); package module.
+Source: [trajectory/monocle2_reduction.py](../sctidy/trajectory/monocle2_reduction.py); package module.
 
 ```python
 variance_stabilize_monocle2_expression(expression, *, asympt_disp, extra_pois, size_factors=None, expression_matrix=False, round_vals=True, genes=None, gene_ids=None, cell_ids=None, max_memory_bytes=1024 ** 3)
@@ -1433,9 +1433,9 @@ prepare_monocle2_expression(expression, metadata, *, size_factors=None, normaliz
 reduce_monocle2_dimension(prepared, *, method='ICA', n_components=2, random_seed=42, n_dims=50, algorithm='parallel', fun='logcosh', alpha=1.0, row_norm=True, max_iter=200, tol=0.0001, perplexity=30.0, tsne_init='random', learning_rate=200.0, early_exaggeration=12.0, max_memory_bytes=1024 ** 3)
 ```
 
-### `monocle2_smooth.py`
+### `trajectory/monocle2_smooth.py`
 
-Source: [monocle2_smooth.py](../sctidy/monocle2_smooth.py); package module.
+Source: [trajectory/monocle2_smooth.py](../sctidy/trajectory/monocle2_smooth.py); package module.
 
 ```python
 fit_monocle2_fixed_size_nb_glm(design, response, size, *, max_iter=100, tol=1e-09)
@@ -1458,9 +1458,9 @@ Class (not a top-level function): `NaturalSplineBasis`
 }
 ```
 
-### `monocle2_trajectory.py`
+### `trajectory/monocle2_trajectory.py`
 
-Source: [monocle2_trajectory.py](../sctidy/monocle2_trajectory.py); package module.
+Source: [trajectory/monocle2_trajectory.py](../sctidy/trajectory/monocle2_trajectory.py); package module.
 
 ```python
 fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
@@ -1468,44 +1468,44 @@ run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target_cel
 order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3)
 ```
 
-### `monocle2_volcano_plotting.py`
+### `trajectory/monocle2_volcano_plotting.py`
 
-Source: [monocle2_volcano_plotting.py](../sctidy/monocle2_volcano_plotting.py); package module.
+Source: [trajectory/monocle2_volcano_plotting.py](../sctidy/trajectory/monocle2_volcano_plotting.py); package module.
 
 ```python
 prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_name, *, highlighted_genes=None, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.01, facet_column=None)
 plot_monocle2_branch_volcano(table)
 ```
 
-### `monocle3_alignment.py`
+### `trajectory/monocle3_alignment.py`
 
-Source: [monocle3_alignment.py](../sctidy/monocle3_alignment.py); package module.
+Source: [trajectory/monocle3_alignment.py](../sctidy/trajectory/monocle3_alignment.py); package module.
 
 ```python
 align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False)
 ```
 
-### `monocle3_clustering.py`
+### `trajectory/monocle3_clustering.py`
 
-Source: [monocle3_clustering.py](../sctidy/monocle3_clustering.py); package module.
+Source: [trajectory/monocle3_clustering.py](../sctidy/trajectory/monocle3_clustering.py); package module.
 
 ```python
 compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.05)
 cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False)
 ```
 
-### `monocle3_gene_modules.py`
+### `trajectory/monocle3_gene_modules.py`
 
-Source: [monocle3_gene_modules.py](../sctidy/monocle3_gene_modules.py); package module.
+Source: [trajectory/monocle3_gene_modules.py](../sctidy/trajectory/monocle3_gene_modules.py); package module.
 
 ```python
 find_monocle3_gene_modules(data, *, preprocessing_key='monocle3_preprocessing', k=20, umap_n_neighbors=15, umap_metric='cosine', umap_min_dist=0.1, resolution=None, leiden_iter=1, partition_adjusted_p_value_cutoff=0.05, random_seed=2016, inplace=False, result_key='monocle3_gene_modules')
 aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
 ```
 
-### `monocle3_graph_test.py`
+### `trajectory/monocle3_graph_test.py`
 
-Source: [monocle3_graph_test.py](../sctidy/monocle3_graph_test.py); package module.
+Source: [trajectory/monocle3_graph_test.py](../sctidy/trajectory/monocle3_graph_test.py); package module.
 
 ```python
 compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=25)
@@ -1513,9 +1513,9 @@ compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alterna
 run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
 ```
 
-### `monocle3_models.py`
+### `trajectory/monocle3_models.py`
 
-Source: [monocle3_models.py](../sctidy/monocle3_models.py); package module.
+Source: [trajectory/monocle3_models.py](../sctidy/trajectory/monocle3_models.py); package module.
 
 ```python
 fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
@@ -1525,18 +1525,18 @@ compare_monocle3_models(full, reduced)
 predict_monocle3_models(result, newdata=None, *, offset=None, response_type='response')
 ```
 
-### `monocle3_preprocessing.py`
+### `trajectory/monocle3_preprocessing.py`
 
-Source: [monocle3_preprocessing.py](../sctidy/monocle3_preprocessing.py); package module.
+Source: [trajectory/monocle3_preprocessing.py](../sctidy/trajectory/monocle3_preprocessing.py); package module.
 
 ```python
 preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
 reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)
 ```
 
-### `monocle3_trajectory.py`
+### `trajectory/monocle3_trajectory.py`
 
-Source: [monocle3_trajectory.py](../sctidy/monocle3_trajectory.py); package module.
+Source: [trajectory/monocle3_trajectory.py](../sctidy/trajectory/monocle3_trajectory.py); package module.
 
 ```python
 fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01)
@@ -1547,9 +1547,9 @@ run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_
 plot_monocle3_graph(graph, ordering=None)
 ```
 
-### `monocle_trajectory_plotting.py`
+### `trajectory/monocle_trajectory_plotting.py`
 
-Source: [monocle_trajectory_plotting.py](../sctidy/monocle_trajectory_plotting.py); package module.
+Source: [trajectory/monocle_trajectory_plotting.py](../sctidy/trajectory/monocle_trajectory_plotting.py); package module.
 
 ```python
 prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None)
@@ -1558,27 +1558,27 @@ plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=None
 plot_monocle_trajectory(prepared, *, method='monocle2', color_column='celltype', **kwargs)
 ```
 
-### `nichenet_prior.py`
+### `communication/nichenet_prior.py`
 
-Source: [nichenet_prior.py](../sctidy/nichenet_prior.py); package module.
+Source: [communication/nichenet_prior.py](../sctidy/communication/nichenet_prior.py); package module.
 
 ```python
 download_nichenet_prior(*, species='human', cache_dir=None, source_dir=None, overwrite=False)
 load_nichenet_prior(*, species='human', cache_dir=None)
 ```
 
-### `object_display.py`
+### `core/object_display.py`
 
-Source: [object_display.py](../sctidy/object_display.py); package module.
+Source: [core/object_display.py](../sctidy/core/object_display.py); package module.
 
 ```python
 glimpse(obj, *, max_items=5, max_columns=20, width=100)
 peek(obj, n=10, *, max_columns=20, width=100)
 ```
 
-### `object_io.py`
+### `io/object_io.py`
 
-Source: [object_io.py](../sctidy/object_io.py); package module.
+Source: [io/object_io.py](../sctidy/io/object_io.py); package module.
 
 ```python
 read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None)
@@ -1589,9 +1589,9 @@ read_h5ad_dict(directory)
 read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, workflow=None, **platform_options)
 ```
 
-### `overrepresentation.py`
+### `stats/overrepresentation.py`
 
-Source: [overrepresentation.py](../sctidy/overrepresentation.py); package module.
+Source: [stats/overrepresentation.py](../sctidy/stats/overrepresentation.py); package module.
 
 ```python
 add_enrichment_gene_symbols(enrichment_table, *, species='human', gene_id_column='genes', gene_symbol_column='gene_symbols') -> pd.DataFrame
@@ -1599,9 +1599,9 @@ enrich_gene_sets(gene_list, *, gene_sets, background, min_gene_set_size: int=10,
 run_overrepresentation_analysis(marker_table, *, pathway_database='kegg', species=DEFAULT_SPECIES, log2_fc_cutoff=0.5849625007211562, adjusted_p_value_cutoff=0.05, top_n=None, ontology='BP', simplify_go=True, simplify_cutoff=0.7, cluster_column='cluster', gene_column='gene_id', adjusted_p_value_column='adjusted_p_value', log2_fc_column='avg_log2_fc', p_value_cutoff=0.05, q_value_cutoff=0.05, min_gene_set_size=10, max_gene_set_size=500, universe_genes=None) -> pd.DataFrame
 ```
 
-### `pipeline.py`
+### `core/pipeline.py`
 
-Source: [pipeline.py](../sctidy/pipeline.py); package module.
+Source: [core/pipeline.py](../sctidy/core/pipeline.py); package module.
 
 ```python
 compile_pipeline(source: str, filename='<pipeline>') -> types.CodeType
@@ -1609,9 +1609,9 @@ exec_pipeline(source, namespace=None, filename='<pipeline>')
 main()
 ```
 
-### `pipeline_interactive.py`
+### `core/pipeline_interactive.py`
 
-Source: [pipeline_interactive.py](../sctidy/pipeline_interactive.py); package module.
+Source: [core/pipeline_interactive.py](../sctidy/core/pipeline_interactive.py); package module.
 
 ```python
 enable_pipeline(shell=None)
@@ -1619,9 +1619,9 @@ disable_pipeline(shell=None)
 pipeline_enabled(shell=None)
 ```
 
-### `plot_data.py`
+### `core/plot_data.py`
 
-Source: [plot_data.py](../sctidy/plot_data.py); package module.
+Source: [core/plot_data.py](../sctidy/core/plot_data.py); package module.
 
 No public top-level function definitions.
 
@@ -1653,48 +1653,48 @@ Class (not a top-level function): `sctidy_plot_table`
 }
 ```
 
-### `preranked_gsea.py`
+### `stats/preranked_gsea.py`
 
-Source: [preranked_gsea.py](../sctidy/preranked_gsea.py); package module.
+Source: [stats/preranked_gsea.py](../sctidy/stats/preranked_gsea.py); package module.
 
 ```python
 run_preranked_gsea(ranking, *, gene_sets, min_gene_set_size=15, max_gene_set_size=500, n_permutations=1000, weight=1.0, random_seed=42, n_jobs=1)
 ```
 
-### `pseudobulk_design.py`
+### `stats/pseudobulk_design.py`
 
-Source: [pseudobulk_design.py](../sctidy/pseudobulk_design.py); package module.
+Source: [stats/pseudobulk_design.py](../sctidy/stats/pseudobulk_design.py); package module.
 
 ```python
 build_pseudobulk_design(samples, *, condition, biological_unit, design_mode, categorical_references, numeric_terms=None, interactions=None, subject_reference=None, sample_column='sample_id', groupby='group')
 run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit, design_mode, design, contrast, sample_column='sample_id', groupby='group', min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
 ```
 
-### `pseudotime_composition_plotting.py`
+### `trajectory/pseudotime_composition_plotting.py`
 
-Source: [pseudotime_composition_plotting.py](../sctidy/pseudotime_composition_plotting.py); package module.
+Source: [trajectory/pseudotime_composition_plotting.py](../sctidy/trajectory/pseudotime_composition_plotting.py); package module.
 
 ```python
 plot_monocle2_pseudotime_composition_breakpoints(prepared, *, color_column='celltype', pseudotime_column='Pseudotime', max_bins=40, color_order=None, color_values=None, facet_column=None, point_order=None, facet_by_color_column=False, mark_boundary_cells=True, marker_merge_distance=0.03, state_column='State', binning=None, auto_merge=True, bin_candidates=None, min_cells_candidates=None, sample_column=None)
 ```
 
-### `r_object_bridge.py`
+### `io/r_object_bridge.py`
 
-Source: [r_object_bridge.py](../sctidy/r_object_bridge.py); package module.
+Source: [io/r_object_bridge.py](../sctidy/io/r_object_bridge.py); package module.
 
 No public top-level function definitions.
 
-### `records.py`
+### `core/records.py`
 
-Source: [records.py](../sctidy/records.py); package module.
+Source: [core/records.py](../sctidy/core/records.py); package module.
 
 ```python
 tidy_records(data, path=None, *, keys=None)
 ```
 
-### `reference_mapping_validation.py`
+### `annotation/reference_mapping_validation.py`
 
-Source: [reference_mapping_validation.py](../sctidy/reference_mapping_validation.py); package module.
+Source: [annotation/reference_mapping_validation.py](../sctidy/annotation/reference_mapping_validation.py); package module.
 
 ```python
 apply_reference_mapping_rule(predictions, *, rule)
@@ -1702,9 +1702,9 @@ summarize_reference_mapping(predictions)
 evaluate_reference_mapping(data, *, donor_column, label_column, genes, source, expression_scale, n_components, k, random_seed, max_dense_bytes, train_donors, calibration_donors, evaluation_donors, thresholds, max_empirical_error, withheld_label=None, batch_size=256)
 ```
 
-### `sample_analysis.py`
+### `stats/sample_analysis.py`
 
-Source: [sample_analysis.py](../sctidy/sample_analysis.py); package module.
+Source: [stats/sample_analysis.py](../sctidy/stats/sample_analysis.py); package module.
 
 ```python
 summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')
@@ -1712,17 +1712,17 @@ aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, gro
 check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)
 ```
 
-### `sample_differential_abundance.py`
+### `stats/sample_differential_abundance.py`
 
-Source: [sample_differential_abundance.py](../sctidy/sample_differential_abundance.py); package module.
+Source: [stats/sample_differential_abundance.py](../sctidy/stats/sample_differential_abundance.py); package module.
 
 ```python
 run_sample_differential_abundance(adata, *, sample_column, groupby, samples, condition, biological_unit, reference, contrast, pair_column=None, categorical_covariates=None, numeric_covariates=None, groups=None, denominator='all', missing='error', alpha=0.05)
 ```
 
-### `sc_ambient_rna.py`
+### `qc/ambient_rna.py`
 
-Source: [sc_ambient_rna.py](../sctidy/sc_ambient_rna.py); package module.
+Source: [qc/ambient_rna.py](../sctidy/qc/ambient_rna.py); package module.
 
 ```python
 estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, counts_source=False, called_cells=None, soup_range=(0, 100))
@@ -1731,17 +1731,17 @@ auto_estimate_ambient_contamination(cells, *, profile, source, capture_column, c
 correct_ambient_counts(cells, *, profile, contamination, source, capture_column, counts_source=False, cluster_column=None, round_to_int=False, random_seed=0, max_dense_bytes=64 * 2 ** 20)
 ```
 
-### `sc_ambient_workflow.py`
+### `workflows/ambient_workflow.py`
 
-Source: [sc_ambient_workflow.py](../sctidy/sc_ambient_workflow.py); package module.
+Source: [workflows/ambient_workflow.py](../sctidy/workflows/ambient_workflow.py); package module.
 
 ```python
 remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, decontx_arguments=None, overwrite=False)
 ```
 
-### `sc_anchor_transfer.py`
+### `annotation/anchor_transfer.py`
 
-Source: [sc_anchor_transfer.py](../sctidy/sc_anchor_transfer.py); package module.
+Source: [annotation/anchor_transfer.py](../sctidy/annotation/anchor_transfer.py); package module.
 
 ```python
 find_transfer_anchors(reference, query, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456)
@@ -1749,17 +1749,17 @@ run_seurat_label_transfer(reference, reference_label_column, query, *, features=
 transfer_anchor_labels(anchor_set, reference_labels, *, k_weight=50, sd_weight=1.0, weight_reduction='pcaproject', l2_norm=False, max_dense_bytes=268435456)
 ```
 
-### `sc_annotated_heatmap.py`
+### `annotation/annotated_heatmap.py`
 
-Source: [sc_annotated_heatmap.py](../sctidy/sc_annotated_heatmap.py); package module.
+Source: [annotation/annotated_heatmap.py](../sctidy/annotation/annotated_heatmap.py); package module.
 
 ```python
 plot_annotated_heatmap(adata, *, features, sort_by, source, annotation_columns=None, annotation_colors=None, limits=(-2, 0, 2), colors=('#4575b4', 'white', '#d73027'), cluster_rows=False, cluster_columns=False, show_column_names=False, row_font_size=12)
 ```
 
-### `sc_annotation.py`
+### `annotation/manual_labels.py`
 
-Source: [sc_annotation.py](../sctidy/sc_annotation.py); package module.
+Source: [annotation/manual_labels.py](../sctidy/annotation/manual_labels.py); package module.
 
 ```python
 annotate_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)
@@ -1767,43 +1767,43 @@ annotate_cells_manual(data, *, groupby, mapping, column, evidence=None, unmapped
 summarize_celltype_qc(data, *, sample_column, cell_type_column, qc_flag_column='qc_flag', qc_review_column='qc_review', qc_missing_column='qc_missing', doublet_column='scrublet_class', missing='error')
 ```
 
-### `sc_annotation_transfer.py`
+### `annotation/label_transfer.py`
 
-Source: [sc_annotation_transfer.py](../sctidy/sc_annotation_transfer.py); package module.
+Source: [annotation/label_transfer.py](../sctidy/annotation/label_transfer.py); package module.
 
 ```python
 transfer_cell_labels(data, source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None)
 ```
 
-### `sc_aucell_thresholds.py`
+### `annotation/aucell_thresholds.py`
 
-Source: [sc_aucell_thresholds.py](../sctidy/sc_aucell_thresholds.py); package module.
+Source: [annotation/aucell_thresholds.py](../sctidy/annotation/aucell_thresholds.py); package module.
 
 ```python
 explore_aucell_thresholds(auc, *, random_seed=1, threshold_p_value=0.01, smallest_pop_percent=0.25, dens_adjust=2.0)
 ```
 
-### `sc_cell_calling.py`
+### `qc/cell_calling.py`
 
-Source: [sc_cell_calling.py](../sctidy/sc_cell_calling.py); package module.
+Source: [qc/cell_calling.py](../sctidy/qc/cell_calling.py); package module.
 
 ```python
 call_droplet_cells(data, *, raw_droplets, source, library_column, lower=100, retain=np.inf, null_model='multinomial', n_iter=10000, random_seed=42, batch_size=256, test_ambient=False)
 select_droplet_cells(result, *, fdr_cutoff=0.001)
 ```
 
-### `sc_cell_cycle.py`
+### `pp/cell_cycle.py`
 
-Source: [sc_cell_cycle.py](../sctidy/sc_cell_cycle.py); package module.
+Source: [pp/cell_cycle.py](../sctidy/pp/cell_cycle.py); package module.
 
 ```python
 add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False)
 score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False)
 ```
 
-### `sc_cellchat.py`
+### `communication/cellchat.py`
 
-Source: [sc_cellchat.py](../sctidy/sc_cellchat.py); package module.
+Source: [communication/cellchat.py](../sctidy/communication/cellchat.py); package module.
 
 ```python
 validate_resource(resource)
@@ -1813,17 +1813,17 @@ summarize_cellchat_pathways(result)
 summarize_cellchat_network(result)
 ```
 
-### `sc_cellchat_plotting.py`
+### `communication/cellchat_plotting.py`
 
-Source: [sc_cellchat_plotting.py](../sctidy/sc_cellchat_plotting.py); package module.
+Source: [communication/cellchat_plotting.py](../sctidy/communication/cellchat_plotting.py); package module.
 
 ```python
 plot_cellchat_communication_dotplot(communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8)
 ```
 
-### `sc_cellphonedb.py`
+### `communication/cellphonedb.py`
 
-Source: [sc_cellphonedb.py](../sctidy/sc_cellphonedb.py); package module.
+Source: [communication/cellphonedb.py](../sctidy/communication/cellphonedb.py); package module.
 
 ```python
 run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIES, counts_data, database_zip, n_permutations=1000, threshold=0.1, p_value_cutoff=0.05, n_jobs=1, random_seed=42, memory_budget_mb=None)
@@ -1831,9 +1831,9 @@ tidy_cellphonedb_interactions(significant_means, *, separator='|')
 plot_cellphonedb_interactions(interactions, *, top_n=20, ax=None)
 ```
 
-### `sc_cluster_visualization.py`
+### `clustering/cluster_plots.py`
 
-Source: [sc_cluster_visualization.py](../sctidy/sc_cluster_visualization.py); package module.
+Source: [clustering/cluster_plots.py](../sctidy/clustering/cluster_plots.py); package module.
 
 ```python
 summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1))
@@ -1851,24 +1851,24 @@ Class (not a top-level function): `ClusterTransitions`
 }
 ```
 
-### `sc_clustering.py`
+### `clustering/scanpy_clustering.py`
 
-Source: [sc_clustering.py](../sctidy/sc_clustering.py); package module.
+Source: [clustering/scanpy_clustering.py](../sctidy/clustering/scanpy_clustering.py); package module.
 
 No public top-level function definitions.
 
-### `sc_clustree_plotting.py`
+### `clustering/clustree_plotting.py`
 
-Source: [sc_clustree_plotting.py](../sctidy/sc_clustree_plotting.py); package module.
+Source: [clustering/clustree_plotting.py](../sctidy/clustering/clustree_plotting.py); package module.
 
 ```python
 prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduction='umap', components=(0, 1), library_column=None)
 plot_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)
 ```
 
-### `sc_cnv.py`
+### `annotation/cnv.py`
 
-Source: [sc_cnv.py](../sctidy/sc_cnv.py); package module.
+Source: [annotation/cnv.py](../sctidy/annotation/cnv.py); package module.
 
 ```python
 run_infercnv(data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False)
@@ -1877,27 +1877,27 @@ score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=False, 
 score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False)
 ```
 
-### `sc_composition_plotting.py`
+### `stats/composition_plotting.py`
 
-Source: [sc_composition_plotting.py](../sctidy/sc_composition_plotting.py); package module.
+Source: [stats/composition_plotting.py](../sctidy/stats/composition_plotting.py); package module.
 
 ```python
 prepare_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
 plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)
 ```
 
-### `sc_dotplot.py`
+### `plotting/dotplot.py`
 
-Source: [sc_dotplot.py](../sctidy/sc_dotplot.py); package module.
+Source: [plotting/dotplot.py](../sctidy/plotting/dotplot.py); package module.
 
 ```python
 prepare_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
 plot_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))
 ```
 
-### `sc_doublets.py`
+### `qc/doublets.py`
 
-Source: [sc_doublets.py](../sctidy/sc_doublets.py); package module.
+Source: [qc/doublets.py](../sctidy/qc/doublets.py); package module.
 
 ```python
 run_scrublet(data, *, source, library_column, n_prin_comps=30, n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1, threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False)
@@ -1906,67 +1906,67 @@ remove_doublets(data, *, method='auto', unassessed='keep', inplace=False)
 remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)
 ```
 
-### `sc_embedding_plotting.py`
+### `plotting/embedding_plotting.py`
 
-Source: [sc_embedding_plotting.py](../sctidy/sc_embedding_plotting.py); package module.
+Source: [plotting/embedding_plotting.py](../sctidy/plotting/embedding_plotting.py); package module.
 
 ```python
 prepare_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
 plot_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)
 ```
 
-### `sc_expression_comparison.py`
+### `stats/expression_comparison.py`
 
-Source: [sc_expression_comparison.py](../sctidy/sc_expression_comparison.py); package module.
+Source: [stats/expression_comparison.py](../sctidy/stats/expression_comparison.py); package module.
 
 ```python
 summarize_celltype_state_expression(data, *, source, group_1, group_2, cell_type_column, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
 summarize_state_expression(data, *, source, state_values, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
 ```
 
-### `sc_fastmnn.py`
+### `integration/fastmnn.py`
 
-Source: [sc_fastmnn.py](../sctidy/sc_fastmnn.py); package module.
+Source: [integration/fastmnn.py](../sctidy/integration/fastmnn.py); package module.
 
 ```python
 run_fastmnn(data, *, batch_column, source=None, reduction=None, features=None, k=20, prop_k=None, cos_norm=True, n_dist=3, n_comps=50, weights=None, merge_order=None, auto_merge=False, min_batch_skip=0, correct_all=False, get_variance=False, nn_method='kmknn', key_added='X_fastmnn', overwrite=False, inplace=False, max_dense_bytes=4294967296)
 ```
 
-### `sc_features.py`
+### `pp/features.py`
 
-Source: [sc_features.py](../sctidy/sc_features.py); package module.
+Source: [pp/features.py](../sctidy/pp/features.py); package module.
 
 ```python
 annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 ```
 
-### `sc_ingest_transfer.py`
+### `annotation/ingest_transfer.py`
 
-Source: [sc_ingest_transfer.py](../sctidy/sc_ingest_transfer.py); package module.
+Source: [annotation/ingest_transfer.py](../sctidy/annotation/ingest_transfer.py); package module.
 
 ```python
 run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False)
 ```
 
-### `sc_input.py`
+### `io/input_checks.py`
 
-Source: [sc_input.py](../sctidy/sc_input.py); package module.
+Source: [io/input_checks.py](../sctidy/io/input_checks.py); package module.
 
 ```python
 check_sc_input(data, *, source=None, sample_column=None, library_column=None, gene_symbol_column=None, species=None, cell_calling='unknown')
 ```
 
-### `sc_integration.py`
+### `integration/harmony.py`
 
-Source: [sc_integration.py](../sctidy/sc_integration.py); package module.
+Source: [integration/harmony.py](../sctidy/integration/harmony.py); package module.
 
 ```python
 run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False)
 ```
 
-### `sc_label_prediction.py`
+### `annotation/label_prediction.py`
 
-Source: [sc_label_prediction.py](../sctidy/sc_label_prediction.py); package module.
+Source: [annotation/label_prediction.py](../sctidy/annotation/label_prediction.py); package module.
 
 ```python
 predict_cell_labels(reference, query, *, label_column, reference_source, query_source, same_scale, scale_description, features=None, n_components=30, n_neighbors=15, min_support=None, max_dense_bytes=268435456, random_seed=42, min_score_margin=None)
@@ -1975,9 +1975,9 @@ fit_reference_mapping(reference, *, label_column, source, genes, expression_scal
 map_query_labels(query, *, reference_model, source, expression_scale, k=15, min_support=None, max_distance=None, batch_size=256, max_dense_bytes=268435456)
 ```
 
-### `sc_markers.py`
+### `annotation/markers.py`
 
-Source: [sc_markers.py](../sctidy/sc_markers.py); package module.
+Source: [annotation/markers.py](../sctidy/annotation/markers.py); package module.
 
 ```python
 find_all_markers(data, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
@@ -1988,9 +1988,9 @@ summarize_marker_consistency(data, *, source, groupby, sample_column, markers, m
 find_all_cluster_markers(data, *, source, groupby, logfc_threshold=0.1, min_pct=0.1, max_cells_per_ident=2000, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_qc_genes=True, exclude_ensembl=True, qc_gene_pattern='^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$', top_n=50, plot_top_n=10, compute_score_markers=False, score_source=None, top_score_n=None, compute_sample_consistency=False, sample_column=None, min_cells_per_sample_group=3, min_positive_sample_fraction=None, scaled_source=None, facet_column=None)
 ```
 
-### `sc_milo.py`
+### `stats/milo.py`
 
-Source: [sc_milo.py](../sctidy/sc_milo.py); package module.
+Source: [stats/milo.py](../sctidy/stats/milo.py); package module.
 
 ```python
 build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False)
@@ -1999,9 +1999,9 @@ annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods')
 annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')
 ```
 
-### `sc_nichenet.py`
+### `communication/nichenet.py`
 
-Source: [sc_nichenet.py](../sctidy/sc_nichenet.py); package module.
+Source: [communication/nichenet.py](../sctidy/communication/nichenet.py); package module.
 
 ```python
 predict_ligand_activities(gene_set, *, background_expressed_genes, ligand_target_matrix, potential_ligands)
@@ -2016,9 +2016,9 @@ generate_prioritization_tables(sender_receiver_info, *, sender_receiver_de, liga
 plot_nichenet_ligand_target_heatmap(result_or_tables, *, color='purple', legend_title='Regulatory potential', x_label='Predicted target genes', y_label='Prioritized ligands')
 ```
 
-### `sc_pseudotime_composition.py`
+### `trajectory/pseudotime_composition.py`
 
-Source: [sc_pseudotime_composition.py](../sctidy/sc_pseudotime_composition.py); package module.
+Source: [trajectory/pseudotime_composition.py](../sctidy/trajectory/pseudotime_composition.py); package module.
 
 ```python
 select_pseudotime_composition_bins(data, *, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_candidates=None, max_bins=40, auto_merge=True, group_order=None)
@@ -2026,9 +2026,9 @@ compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, group
 apply_pseudotime_composition_bins(data, *, binning, pseudotime_column, groupby, sample_column=None, group_order=None)
 ```
 
-### `sc_qc.py`
+### `qc/metrics.py`
 
-Source: [sc_qc.py](../sctidy/sc_qc.py); package module.
+Source: [qc/metrics.py](../sctidy/qc/metrics.py); package module.
 
 ```python
 calculate_qc(data, *, source, overwrite=False, inplace=False)
@@ -2038,9 +2038,9 @@ preview_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column
 add_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)
 ```
 
-### `sc_qc_filter.py`
+### `qc/filtering.py`
 
-Source: [sc_qc_filter.py](../sctidy/sc_qc_filter.py); package module.
+Source: [qc/filtering.py](../sctidy/qc/filtering.py); package module.
 
 ```python
 filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')
@@ -2050,9 +2050,9 @@ run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_col
 run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False)
 ```
 
-### `sc_qc_flags.py`
+### `qc/flags.py`
 
-Source: [sc_qc_flags.py](../sctidy/sc_qc_flags.py); package module.
+Source: [qc/flags.py](../sctidy/qc/flags.py); package module.
 
 ```python
 flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='error', review_metrics=None, overwrite=False, inplace=False)
@@ -2060,9 +2060,9 @@ filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_review', 
 summarize_cell_retention(data, *, sample_column=None)
 ```
 
-### `sc_qc_plotting.py`
+### `qc/plotting.py`
 
-Source: [sc_qc_plotting.py](../sctidy/sc_qc_plotting.py); package module.
+Source: [qc/plotting.py](../sctidy/qc/plotting.py); package module.
 
 ```python
 prepare_qc_plots(metadata, qc_table=None)
@@ -2071,9 +2071,9 @@ plot_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), b
 plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, raw_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
 ```
 
-### `sc_regulon_annotation.py`
+### `regulon/annotation.py`
 
-Source: [sc_regulon_annotation.py](../sctidy/sc_regulon_annotation.py); package module.
+Source: [regulon/annotation.py](../sctidy/regulon/annotation.py); package module.
 
 ```python
 read_pyscenic_regulons(path, *, format='ctx', max_file_bytes=67108864, max_field_bytes=4194304, max_ast_nodes=200000, max_ast_depth=16, max_edges=1000000)
@@ -2081,100 +2081,100 @@ annotate_pyscenic_regulons(targets, *, gene_sets, background, regulon_names=None
 annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=True)
 ```
 
-### `sc_regulon_auc_plotting.py`
+### `regulon/auc_plotting.py`
 
-Source: [sc_regulon_auc_plotting.py](../sctidy/sc_regulon_auc_plotting.py); package module.
+Source: [regulon/auc_plotting.py](../sctidy/regulon/auc_plotting.py); package module.
 
 ```python
 prepare_pyscenic_auc(activity_result, data, *, cell_type_column, top_n=None, regulon_names=None, group_order=None, scale_rows=True, cluster_rows=True, row_cluster_k=None, cluster_number=None, row_distance_method='euclidean', row_hclust_method='complete', max_plot_entries=2000000, facet_column=None)
 plot_pyscenic_auc(prepared, *, legend_limits=(-2, 2), color_palette='coolwarm', show_row_names=False, row_name_size=8, group_label_size=8)
 ```
 
-### `sc_regulon_cistarget.py`
+### `regulon/cistarget.py`
 
-Source: [sc_regulon_cistarget.py](../sctidy/sc_regulon_cistarget.py); package module.
+Source: [regulon/cistarget.py](../sctidy/regulon/cistarget.py); package module.
 
 ```python
 run_pyscenic_cistarget(expression, adjacency, *, ranking_paths, motif_annotations_path, expression_scale, rank_threshold=5000, auc_threshold=0.01, nes_threshold=3.0, min_genes=5, thresholds=(0.75, 0.9), top_n_targets=(50,), top_n_regulators=(5, 10, 50), rho_threshold=0.03, mask_dropouts=True, keep_only_activating=True, motif_similarity_fdr_cutoff=0.001, orthologous_identity_threshold=0.0, weighted_recovery=False, n_jobs=1, memory_budget_mb=None)
 finalize_pyscenic_regulons(motif_enrichment)
 ```
 
-### `sc_regulon_conditions.py`
+### `regulon/conditions.py`
 
-Source: [sc_regulon_conditions.py](../sctidy/sc_regulon_conditions.py); package module.
+Source: [regulon/conditions.py](../sctidy/regulon/conditions.py); package module.
 
 ```python
 analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels, treatment_levels, cell_type_column='celltype', sample_column='sample_id', min_cells_per_sample_group=1, module_table=None, cell_policy='exact')
 ```
 
-### `sc_regulon_elastic_net.py`
+### `regulon/elastic_net.py`
 
-Source: [sc_regulon_elastic_net.py](../sctidy/sc_regulon_elastic_net.py); package module.
+Source: [regulon/elastic_net.py](../sctidy/regulon/elastic_net.py); package module.
 
 ```python
 select_pyscenic_elastic_net(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', alpha=0.5, n_folds=3, n_repeats=5, cs=(0.01, 0.1, 1.0, 10.0), selection_rule='1se', min_selection_frequency=0.5, random_seed=123, class_balance=True, max_iter=5000, tol=1e-05, cell_policy='exact', backend='sklearn')
 ```
 
-### `sc_regulon_evidence.py`
+### `regulon/evidence.py`
 
-Source: [sc_regulon_evidence.py](../sctidy/sc_regulon_evidence.py); package module.
+Source: [regulon/evidence.py](../sctidy/regulon/evidence.py); package module.
 
 ```python
 integrate_pyscenic_evidence(table, pseudotime=None, *, hc_min_gap=0, hc_require_candidate=True, hc_require_module=True, pseudotime_require_dynamic=True)
 ```
 
-### `sc_regulon_group_plotting.py`
+### `regulon/group_plotting.py`
 
-Source: [sc_regulon_group_plotting.py](../sctidy/sc_regulon_group_plotting.py); package module.
+Source: [regulon/group_plotting.py](../sctidy/regulon/group_plotting.py); package module.
 
 ```python
 prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names, *, thresholds=None, group_order=None, facet_column=None)
 plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distribution')
 ```
 
-### `sc_regulon_heatmap.py`
+### `regulon/heatmap.py`
 
-Source: [sc_regulon_heatmap.py](../sctidy/sc_regulon_heatmap.py); package module.
+Source: [regulon/heatmap.py](../sctidy/regulon/heatmap.py); package module.
 
 No public top-level function definitions.
 
-### `sc_regulon_inference.py`
+### `regulon/inference.py`
 
-Source: [sc_regulon_inference.py](../sctidy/sc_regulon_inference.py); package module.
+Source: [regulon/inference.py](../sctidy/regulon/inference.py); package module.
 
 ```python
 run_pyscenic_aucell(expression, regulons, *, expression_scale, auc_threshold=0.05, noweights=False, normalize=False, random_seed=42, n_jobs=1, memory_budget_mb=None)
 run_pyscenic_grn(expression, *, tf_names, expression_scale, method='grnboost2', random_seed=42, n_jobs=1, memory_budget_mb=None)
 ```
 
-### `sc_regulon_io.py`
+### `regulon/regulon_io.py`
 
-Source: [sc_regulon_io.py](../sctidy/sc_regulon_io.py); package module.
+Source: [regulon/regulon_io.py](../sctidy/regulon/regulon_io.py); package module.
 
 ```python
 binarize_pyscenic_activity(auc, thresholds, *, missing_threshold='error')
 ```
 
-### `sc_regulon_module_plotting.py`
+### `regulon/module_plotting.py`
 
-Source: [sc_regulon_module_plotting.py](../sctidy/sc_regulon_module_plotting.py); package module.
+Source: [regulon/module_plotting.py](../sctidy/regulon/module_plotting.py); package module.
 
 ```python
 prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None, group_order=None, cluster_number=None, cluster_columns=False, column_distance_method='euclidean', column_hclust_method='complete', max_plot_entries=2000000)
 plot_pyscenic_modules(table, *, show_row_names=False, legend_limits=(-2, 2), color_palette='coolwarm', row_name_size=8, group_label_size=8)
 ```
 
-### `sc_regulon_plotting.py`
+### `regulon/plotting.py`
 
-Source: [sc_regulon_plotting.py](../sctidy/sc_regulon_plotting.py); package module.
+Source: [regulon/plotting.py](../sctidy/regulon/plotting.py); package module.
 
 ```python
 plot_pyscenic_sample_diagnostics(sample_summary, *, regulon_names=None, cell_groups=None, sample_order=None, sample_metadata=None, condition_columns=None, show_mean_line=True, point_size=3, facet_scales='free_y', facet_column=None)
 ```
 
-### `sc_regulon_pseudotime.py`
+### `regulon/pseudotime.py`
 
-Source: [sc_regulon_pseudotime.py](../sctidy/sc_regulon_pseudotime.py); package module.
+Source: [regulon/pseudotime.py](../sctidy/regulon/pseudotime.py); package module.
 
 ```python
 analyze_pyscenic_pseudotime_by_sample(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='state', min_cells_for_association=20, min_abs_rho=0.3, min_samples=2, min_pt_coverage=0.5, n_coverage_bins=4, min_covered_bins=3, min_shared_pt_coverage=0.5, min_shared_bins=3, cell_policy='exact')
@@ -2182,9 +2182,9 @@ summarize_pyscenic_pseudotime(auc, metadata, *, cell_type_column='celltype', sta
 analyze_pyscenic_pseudotime_by_cell(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', min_cells_for_association=20, min_cells_per_bin=20, min_pt_range=0.0, min_abs_rho=0.3, fdr_cutoff=0.05, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact')
 ```
 
-### `sc_regulon_resources.py`
+### `regulon/resources.py`
 
-Source: [sc_regulon_resources.py](../sctidy/sc_regulon_resources.py); package module.
+Source: [regulon/resources.py](../sctidy/regulon/resources.py); package module.
 
 ```python
 create_resource_db(db_path)
@@ -2192,9 +2192,9 @@ register_resources(db_path, resources)
 query_resources(db_path, *, species=None, assembly=None, resource_kind=None, verify_hash=False, limit=None)
 ```
 
-### `sc_regulon_specificity.py`
+### `regulon/specificity.py`
 
-Source: [sc_regulon_specificity.py](../sctidy/sc_regulon_specificity.py); package module.
+Source: [regulon/specificity.py](../sctidy/regulon/specificity.py); package module.
 
 ```python
 summarize_pyscenic_auc(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', level='group', min_cells_per_sample_group=1, cell_policy='exact')
@@ -2202,9 +2202,9 @@ analyze_pyscenic_modules(auc, metadata, *, cell_type_column='celltype', sample_c
 select_pyscenic_candidates(table, *, min_delta_auc=0, min_rss=None, min_consistency=None, min_comparable_samples=2, min_nearest_group_gap=None, group_specificity='above_rest')
 ```
 
-### `sc_sample_density.py`
+### `stats/sample_density.py`
 
-Source: [sc_sample_density.py](../sctidy/sc_sample_density.py); package module.
+Source: [stats/sample_density.py](../sctidy/stats/sample_density.py); package module.
 
 ```python
 normalize_chi_squared(counts)
@@ -2219,9 +2219,9 @@ generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_metho
 prepare_sample_object(adata, *, source, response, variable_features, modality='multi', reduction='pca', n_dims=30, add_hvg=True, groupby_cor_test=None, sketch_training=True, groupby_sketch=None, n_cells_per_group=1000, training_sketch_method='Uniform', n_cells_landmark=2000, landmark_sketch_method='LeverageScore', n_comps=10, k_nn=5, knn_range=200, l2_norm=True, fix_wnn_weights=(0.5, 0.5), training_cells=None, landmark_cells=None)
 ```
 
-### `sc_sample_split.py`
+### `qc/sample_split.py`
 
-Source: [sc_sample_split.py](../sctidy/sc_sample_split.py); package module.
+Source: [qc/sample_split.py](../sctidy/qc/sample_split.py); package module.
 
 ```python
 split_by_sample(data, *, sample_column, missing='error', keep_metadata_columns=None)
@@ -2231,67 +2231,67 @@ split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPE
 subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)
 ```
 
-### `sc_sctransform.py`
+### `pp/sctransform.py`
 
-Source: [sc_sctransform.py](../sctidy/sc_sctransform.py); package module.
+Source: [pp/sctransform.py](../sctidy/pp/sctransform.py); package module.
 
 ```python
 run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False)
 ```
 
-### `sc_seurat_integration.py`
+### `integration/seurat_integration.py`
 
-Source: [sc_seurat_integration.py](../sctidy/sc_seurat_integration.py); package module.
+Source: [integration/seurat_integration.py](../sctidy/integration/seurat_integration.py); package module.
 
 ```python
 run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
 ```
 
-### `sc_singler.py`
+### `annotation/singler.py`
 
-Source: [sc_singler.py](../sctidy/sc_singler.py); package module.
+Source: [annotation/singler.py](../sctidy/annotation/singler.py); package module.
 
 ```python
 run_singler(data, reference, *, label_column, source, reference_source, groupby=None, de_method='classic', de_n=None, quantile=0.8, fine_tune=True, tune_threshold=0.05, prune=True, aggr_ref=False, features=None, return_type='query', key_added='singler', overwrite=False, inplace=False, max_dense_bytes=268435456)
 ```
 
-### `sc_slingshot.py`
+### `trajectory/slingshot.py`
 
-Source: [sc_slingshot.py](../sctidy/sc_slingshot.py); package module.
+Source: [trajectory/slingshot.py](../sctidy/trajectory/slingshot.py); package module.
 
 ```python
 run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=None, n_epochs=10, approx_points=None, key_added='slingshot', overwrite=False, inplace=False)
 ```
 
-### `sc_snn_clustering.py`
+### `pp/snn_graph.py`
 
-Source: [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py); package module.
+Source: [pp/snn_graph.py](../sctidy/pp/snn_graph.py); package module.
 
 ```python
 run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
 ```
 
-### `sc_spatial_plotting.py`
+### `spatial/spatial_plots.py`
 
-Source: [sc_spatial_plotting.py](../sctidy/sc_spatial_plotting.py); package module.
+Source: [spatial/spatial_plots.py](../sctidy/spatial/spatial_plots.py); package module.
 
 ```python
 prepare_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
 plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)
 ```
 
-### `sc_subcluster.py`
+### `clustering/subcluster.py`
 
-Source: [sc_subcluster.py](../sctidy/sc_subcluster.py); package module.
+Source: [clustering/subcluster.py](../sctidy/clustering/subcluster.py); package module.
 
 ```python
 find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
 rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')
 ```
 
-### `sc_tidy_dict.py`
+### `core/tidy_dict.py`
 
-Source: [sc_tidy_dict.py](../sctidy/sc_tidy_dict.py); package module.
+Source: [core/tidy_dict.py](../sctidy/core/tidy_dict.py); package module.
 
 No public top-level function definitions.
 
@@ -2322,9 +2322,9 @@ Class (not a top-level function): `sctidy_dict`
 }
 ```
 
-### `sc_tidy_object.py`
+### `core/tidy_object.py`
 
-Source: [sc_tidy_object.py](../sctidy/sc_tidy_object.py); package module.
+Source: [core/tidy_object.py](../sctidy/core/tidy_object.py); package module.
 
 No public top-level function definitions.
 
@@ -2495,18 +2495,18 @@ Class (not a top-level function): `sctidy_object`
 }
 ```
 
-### `sc_trajectory.py`
+### `trajectory/paga.py`
 
-Source: [sc_trajectory.py](../sctidy/sc_trajectory.py); package module.
+Source: [trajectory/paga.py](../sctidy/trajectory/paga.py); package module.
 
 ```python
 run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False)
 run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False)
 ```
 
-### `sc_trajectory_input.py`
+### `trajectory/inputs.py`
 
-Source: [sc_trajectory_input.py](../sctidy/sc_trajectory_input.py); package module.
+Source: [trajectory/inputs.py](../sctidy/trajectory/inputs.py); package module.
 
 ```python
 downsample_cells(data, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy')
@@ -2514,9 +2514,9 @@ build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min_mea
 prepare_trajectory_input(data, *, source, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, min_cells_expressed=20, min_mean_counts=0.1, rng='numpy')
 ```
 
-### `sc_workflow.py`
+### `workflows/samples_workflow.py`
 
-Source: [sc_workflow.py](../sctidy/sc_workflow.py); package module.
+Source: [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py); package module.
 
 ```python
 set_workflow(data, workflow, *, inplace=False)
@@ -2526,9 +2526,9 @@ run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30, re
 rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
 ```
 
-### `scanpy_workflow.py`
+### `pp/scanpy_workflow.py`
 
-Source: [scanpy_workflow.py](../sctidy/scanpy_workflow.py); package module.
+Source: [pp/scanpy_workflow.py](../sctidy/pp/scanpy_workflow.py); package module.
 
 ```python
 normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False)
@@ -2537,18 +2537,18 @@ scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, ma
 select_highly_variable(data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)
 ```
 
-### `session_io.py`
+### `io/session_io.py`
 
-Source: [session_io.py](../sctidy/session_io.py); package module.
+Source: [io/session_io.py](../sctidy/io/session_io.py); package module.
 
 ```python
 save_session(objects, path, *, overwrite=False, compress=True)
 load_session(path)
 ```
 
-### `single_cell.py`
+### `core/single_cell.py`
 
-Source: [single_cell.py](../sctidy/single_cell.py); package module.
+Source: [core/single_cell.py](../sctidy/core/single_cell.py); package module.
 
 ```python
 get_metadata(adata, *, columns=None)
@@ -2575,9 +2575,9 @@ Class (not a top-level function): `Expression`
 }
 ```
 
-### `spatial_analysis.py`
+### `spatial/analysis.py`
 
-Source: [spatial_analysis.py](../sctidy/spatial_analysis.py); package module.
+Source: [spatial/analysis.py](../sctidy/spatial/analysis.py); package module.
 
 ```python
 build_spatial_neighbors(data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False)
@@ -2585,26 +2585,26 @@ spatial_autocorrelation(data, *, source, graph_key, library_column, features, n_
 summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotation_column)
 ```
 
-### `spatial_banksy.py`
+### `spatial/banksy.py`
 
-Source: [spatial_banksy.py](../sctidy/spatial_banksy.py); package module.
+Source: [spatial/banksy.py](../sctidy/spatial/banksy.py); package module.
 
 ```python
 build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1)
 ```
 
-### `spatial_deconvolution.py`
+### `spatial/deconvolution.py`
 
-Source: [spatial_deconvolution.py](../sctidy/spatial_deconvolution.py); package module.
+Source: [spatial/deconvolution.py](../sctidy/spatial/deconvolution.py); package module.
 
 ```python
 run_rctd(reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False)
 run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects, spatial_source, coordinate_key, library_column, units, libraries=None, genes=None, random_seed=42, **kwargs)
 ```
 
-### `spatial_fastq.py`
+### `fastq/spatial_fastq.py`
 
-Source: [spatial_fastq.py](../sctidy/spatial_fastq.py); package module.
+Source: [fastq/spatial_fastq.py](../sctidy/fastq/spatial_fastq.py); package module.
 
 ```python
 plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None)
@@ -2620,9 +2620,9 @@ run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs)
 import_stereoseq_result(path, *, sample_id, bin_size, **kwargs)
 ```
 
-### `spatial_io.py`
+### `io/spatial_io.py`
 
-Source: [spatial_io.py](../sctidy/spatial_io.py); package module.
+Source: [io/spatial_io.py](../sctidy/io/spatial_io.py); package module.
 
 ```python
 read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
@@ -2630,26 +2630,26 @@ read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=F
 read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')
 ```
 
-### `spatial_neighborhood_statistics.py`
+### `spatial/neighborhood_statistics.py`
 
-Source: [spatial_neighborhood_statistics.py](../sctidy/spatial_neighborhood_statistics.py); package module.
+Source: [spatial/neighborhood_statistics.py](../sctidy/spatial/neighborhood_statistics.py); package module.
 
 ```python
 spatial_neighborhood_enrichment(data, *, graph_key, library_column, annotation_column, n_permutations, random_seed, exchangeability_strata=None, type_pairs=None, missing='fixed', max_working_bytes=268435456)
 compare_spatial_neighborhoods(library_statistics, *, libraries, patient_column, sample_column, condition_column, reference, contrast, design, library_replicates='error', categorical_covariates=None, numeric_covariates=None, alpha=0.05)
 ```
 
-### `spatial_niche.py`
+### `spatial/niche.py`
 
-Source: [spatial_niche.py](../sctidy/spatial_niche.py); package module.
+Source: [spatial/niche.py](../sctidy/spatial/niche.py); package module.
 
 ```python
 build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False)
 ```
 
-### `spatial_sct.py`
+### `spatial/sct.py`
 
-Source: [spatial_sct.py](../sctidy/spatial_sct.py); package module.
+Source: [spatial/sct.py](../sctidy/spatial/sct.py); package module.
 
 ```python
 sctransform_glmgampoi(adata, *, source, library_column, predictors, covariates, random_seed, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
@@ -2660,17 +2660,17 @@ sctransform_nb(adata, *, source, library_column, covariates, random_seed, min_ce
 sctransform_nb_theta_given(adata, *, source, library_column, predictors, covariates, random_seed, theta_given, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
 ```
 
-### `spatial_variable_features.py`
+### `spatial/variable_features.py`
 
-Source: [spatial_variable_features.py](../sctidy/spatial_variable_features.py); package module.
+Source: [spatial/variable_features.py](../sctidy/spatial/variable_features.py); package module.
 
 ```python
 find_spatially_variable_features(data, *, source, features, coordinate_key, library_column, library, units, r_metric=5.0, n_features=2000, max_pairs=2000000)
 ```
 
-### `starsolo_workflow.py`
+### `fastq/starsolo_workflow.py`
 
-Source: [starsolo_workflow.py](../sctidy/starsolo_workflow.py); package module.
+Source: [fastq/starsolo_workflow.py](../sctidy/fastq/starsolo_workflow.py); package module.
 
 ```python
 plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None)
@@ -2678,58 +2678,58 @@ run_starsolo(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemist
 read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)
 ```
 
-### `tidy_table.py`
+### `_utils/tidy_table.py`
 
-Source: [tidy_table.py](../sctidy/tidy_table.py); package module.
+Source: [_utils/tidy_table.py](../sctidy/_utils/tidy_table.py); package module.
 
 No public top-level function definitions.
 
-### `timecourse_analysis.py`
+### `stats/timecourse_analysis.py`
 
-Source: [timecourse_analysis.py](../sctidy/timecourse_analysis.py); package module.
+Source: [stats/timecourse_analysis.py](../sctidy/stats/timecourse_analysis.py); package module.
 
 ```python
 run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
 calculate_fpc(membership)
 ```
 
-### `timecourse_plotting.py`
+### `stats/timecourse_plotting.py`
 
-Source: [timecourse_plotting.py](../sctidy/timecourse_plotting.py); package module.
+Source: [stats/timecourse_plotting.py](../sctidy/stats/timecourse_plotting.py); package module.
 
 ```python
 plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5)
 plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123)
 ```
 
-### `trajectory_differential_expression.py`
+### `trajectory/differential_expression.py`
 
-Source: [trajectory_differential_expression.py](../sctidy/trajectory_differential_expression.py); package module.
+Source: [trajectory/differential_expression.py](../sctidy/trajectory/differential_expression.py); package module.
 
 ```python
 run_trajectory_de(adata, *, trajectory_column, counts_source, data_source, latent_columns=None, cells=None, features=None, log2_fc_cutoff=0.0, quantile_breaks=(1 / 3, 2 / 3), min_pct=0.1, min_count=10, pseudocount=1.0, complete_results=False)
 ```
 
-### `trajectory_sample_statistics.py`
+### `trajectory/sample_statistics.py`
 
-Source: [trajectory_sample_statistics.py](../sctidy/trajectory_sample_statistics.py); package module.
+Source: [trajectory/sample_statistics.py](../sctidy/trajectory/sample_statistics.py); package module.
 
 ```python
 trajectory_sample_statistics(data, metadata=None, *, source, response_scale, pseudotime_column, donor_column, sample_column, features=None, numeric_covariates=(), categorical_covariates=(), branch_column=None, branches=None, group_column=None, group_value=None, spline_df=3, min_donors=6, min_cells=20, min_cells_per_donor=5, exploratory=False, max_dense_bytes=67108864)
 ```
 
-### `ucell_scoring.py`
+### `pp/ucell_scoring.py`
 
-Source: [ucell_scoring.py](../sctidy/ucell_scoring.py); package module.
+Source: [pp/ucell_scoring.py](../sctidy/pp/ucell_scoring.py); package module.
 
 ```python
 add_ucell_score(data, *, signatures, source='X', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, overwrite=True, inplace=False, store_ranks=False, ranks=None)
 score_ucell_bulk(expression, *, signatures, gene_column=None, sample_metadata=None, sample_column='sample_id', groupby='groups_', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, store_ranks=False, ranks=None, overwrite=True)
 ```
 
-### `velocity_analysis.py`
+### `trajectory/velocity_analysis.py`
 
-Source: [velocity_analysis.py](../sctidy/velocity_analysis.py); package module.
+Source: [trajectory/velocity_analysis.py](../sctidy/trajectory/velocity_analysis.py); package module.
 
 ```python
 run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', velocity_data=None, spliced_source=None, unspliced_source=None, barcode_map=None, cell_policy='exact', gene_policy='exact', add_metrics=True, overwrite=False, inplace=False)
@@ -2739,18 +2739,18 @@ plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.
 run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', add_metrics=True, overwrite=False, output_h5ad=None)
 ```
 
-### `velocity_loom.py`
+### `trajectory/velocity_loom.py`
 
-Source: [velocity_loom.py](../sctidy/velocity_loom.py); package module.
+Source: [trajectory/velocity_loom.py](../sctidy/trajectory/velocity_loom.py); package module.
 
 ```python
 find_loom_paths(data_directory, *, pattern=None)
 add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced'), min_cell_fraction=0.9, overwrite=False)
 ```
 
-### `verbs.py`
+### `core/verbs.py`
 
-Source: [verbs.py](../sctidy/verbs.py); package module.
+Source: [core/verbs.py](../sctidy/core/verbs.py); package module.
 
 ```python
 col_contains(patterns, *, ignore_case=True)
@@ -2825,9 +2825,9 @@ Class (not a top-level function): `GroupedFrame`
 }
 ```
 
-### `visualization.py`
+### `plotting/visualization.py`
 
-Source: [visualization.py](../sctidy/visualization.py); package module.
+Source: [plotting/visualization.py](../sctidy/plotting/visualization.py); package module.
 
 ```python
 summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False)

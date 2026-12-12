@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy import sparse
 
-from sctidy.velocity_analysis import run_velocity
+from sctidy.trajectory.velocity_analysis import run_velocity
 
 
 def data():
@@ -96,7 +96,7 @@ def test_bad_registry(registry):
 
 
 def test_copy_only_and_source_overlap():
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     a = model_fixture()
     for data in (a, sctidy_object(a)):
         with pytest.raises(ValueError, match='inplace'):
@@ -112,7 +112,7 @@ def test_real_model_explicit_oracle_and_isolation(tmp_path):
     import scanpy as sc
     import random
     from copy import deepcopy
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     from threadpoolctl import threadpool_limits
     a = model_fixture()
     a.uns['nested'] = {'items': [1]}
@@ -175,7 +175,7 @@ def test_real_model_explicit_oracle_and_isolation(tmp_path):
     assert 'custom_graph' in rerun.obsp
     wrapped = model_run(sctidy_object(model_fixture()))
     assert isinstance(wrapped, sctidy_object)
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     ns_pipe = {'a': model_fixture(), 'run_velocity': run_velocity}
     exec_pipeline('b = a >>> run_velocity(min_shared_counts=1, n_top_genes=40, n_pcs=10, n_neighbors=15)', ns_pipe)
     np.testing.assert_allclose(ns_pipe['b'].layers['Ms'], out.layers['Ms'])
@@ -231,7 +231,7 @@ def test_preparation_arguments_need_velocity_data():
 def test_velocity_data_and_metrics_in_one_call():
     pytest.importorskip('scvelo')
     import pandas as pd
-    from sctidy.velocity_analysis import prepare_velocity_input
+    from sctidy.trajectory.velocity_analysis import prepare_velocity_input
     a = model_fixture()
     target = ad.AnnData(a.layers['counts'].copy(), obs=pd.DataFrame(index=a.obs_names),
                         var=pd.DataFrame(index=a.var_names))

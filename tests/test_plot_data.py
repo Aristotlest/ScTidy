@@ -10,12 +10,12 @@ import pytest
 import scipy.sparse as sp
 
 from sctidy import sctidy_dict, sctidy_object
-from sctidy import plot_data as pdm
-from sctidy.plot_data import sctidy_plot_dict, sctidy_plot_table
-from sctidy.sc_composition_plotting import prepare_cell_type_percentage
-from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
-from sctidy.sc_embedding_plotting import plot_umap, prepare_umap
-from sctidy.sc_qc_plotting import prepare_qc_plots
+from sctidy.core import plot_data as pdm
+from sctidy.core.plot_data import sctidy_plot_dict, sctidy_plot_table
+from sctidy.stats.composition_plotting import prepare_cell_type_percentage
+from sctidy.plotting.dotplot import plot_dotplot, prepare_dotplot
+from sctidy.plotting.embedding_plotting import plot_umap, prepare_umap
+from sctidy.qc.plotting import prepare_qc_plots
 
 
 @pytest.fixture
@@ -34,11 +34,11 @@ def adata():
 
 
 # Producers that live in another module than their plot function
-_PRODUCER_MODULE = {'run_mfuzz': 'timecourse_analysis', 'correlate_gene_scores': 'gene_score_correlation',
-                    'calculate_gene_score_correlation': 'gene_score_correlation',
-                    'infer_cellchat_communication': 'sc_cellchat',
-                    'summarize_composition': 'sample_analysis',
-                    'summarize_pyscenic_auc': 'sc_regulon_specificity'}
+_PRODUCER_MODULE = {'run_mfuzz': 'stats.timecourse_analysis', 'correlate_gene_scores': 'stats.gene_score_correlation',
+                    'calculate_gene_score_correlation': 'stats.gene_score_correlation',
+                    'infer_cellchat_communication': 'communication.cellchat',
+                    'summarize_composition': 'stats.sample_analysis',
+                    'summarize_pyscenic_auc': 'regulon.specificity'}
 
 
 def _producer(prepared_by, paths):
@@ -133,7 +133,7 @@ def test_object_methods_return_plot_data_with_the_function_values(adata):
 
 def test_internal_calls_receive_native_results(adata):
     # sc_qc_filter and nested feature panels call prepare_* from inside the package
-    from sctidy import sc_embedding_plotting as emb
+    from sctidy.plotting import embedding_plotting as emb
     panels = emb.prepare_umap(adata, features=['A', 'B'], source='layer:lognorm')
     assert all(type(v) is not sctidy_plot_dict for v in panels['feature_panels'].values())
     assert pdm._make_plot_data([1], 'prepare_umap') == [1]
@@ -178,10 +178,10 @@ def test_unknown_prepare_name_rejected():
 
 # ---------------------------------------------- analysis results drawn as they are
 def test_analysis_results_chain_to_their_plot(adata):
-    from sctidy.timecourse_analysis import run_mfuzz
-    from sctidy.timecourse_plotting import plot_mfuzz_clusters
-    from sctidy.sample_analysis import summarize_composition
-    from sctidy.visualization import plot_composition, summarize_expression, plot_expression_summary
+    from sctidy.stats.timecourse_analysis import run_mfuzz
+    from sctidy.stats.timecourse_plotting import plot_mfuzz_clusters
+    from sctidy.stats.sample_analysis import summarize_composition
+    from sctidy.plotting.visualization import plot_composition, summarize_expression, plot_expression_summary
     rng = np.random.default_rng(0)
     expression = pd.DataFrame(rng.normal(size=(24, 4)), index=[f'g{i}' for i in range(24)],
                               columns=[f't{i}' for i in range(4)])
@@ -199,7 +199,7 @@ def test_analysis_results_chain_to_their_plot(adata):
 
 
 def test_cellphonedb_table_chains():
-    from sctidy.sc_cellphonedb import tidy_cellphonedb_interactions
+    from sctidy.communication.cellphonedb import tidy_cellphonedb_interactions
     wide = pd.DataFrame({'id_cp_interaction': ['CPI-0', 'CPI-1'],
                          'interacting_pair': ['TGFB1_TGFBR1', 'IL6_IL6R'],
                          'rank': [0.25, 0.5], 'A|B': [0.8, 2.4], 'B|A': [np.nan, 0.9]})
@@ -210,8 +210,8 @@ def test_cellphonedb_table_chains():
 
 
 def test_conditional_results():
-    from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
-    from sctidy.monocle3_trajectory import learn_monocle3_graph
+    from sctidy.regulon.specificity import summarize_pyscenic_auc
+    from sctidy.trajectory.monocle3_trajectory import learn_monocle3_graph
     auc = pd.DataFrame({'R1': [0., 0.5, 0.8, 0.6]}, index=['c1', 'c2', 'c3', 'c4'])
     meta = pd.DataFrame({'celltype': ['A'] * 4, 'sample_id': ['s1', 's1', 's2', 's2']},
                         index=auc.index)
@@ -246,8 +246,8 @@ def test_object_analysis_and_plot_methods(adata):
 
 
 def test_object_nichenet_and_score_correlation_results_are_plot_data(monkeypatch):
-    import sctidy.sc_nichenet as nn
-    import sctidy.gene_score_correlation as gsc
+    import sctidy.communication.nichenet as nn
+    import sctidy.stats.gene_score_correlation as gsc
     monkeypatch.setattr(nn, 'run_nichenet', lambda *a, **k: {'ligand_target_matrix': None})
     monkeypatch.setattr(gsc, 'calculate_gene_score_correlation', lambda *a, **k: {'correlation': None})
     obj = sctidy_object(ad.AnnData(np.zeros((2, 1))))
@@ -260,7 +260,8 @@ def test_object_nichenet_and_score_correlation_results_are_plot_data(monkeypatch
 
 
 def test_registered_analysis_functions_are_decorated():
-    from sctidy import sc_cellchat, sc_nichenet, gene_score_correlation
+    from sctidy.communication import cellchat as sc_cellchat, nichenet as sc_nichenet
+    from sctidy.stats import gene_score_correlation
     for f in (sc_cellchat.infer_cellchat_communication, sc_nichenet.run_nichenet,
               gene_score_correlation.correlate_gene_scores,
               gene_score_correlation.calculate_gene_score_correlation):
@@ -268,14 +269,14 @@ def test_registered_analysis_functions_are_decorated():
 
 
 _ONE_STEP = {  # object method -> (module, call arguments: prepare part, plot part)
-    'umap': ('sc_embedding_plotting', dict(cell_type_column='cl'), dict(point_size=2, show_counts=False)),
-    'dotplot': ('sc_dotplot', dict(source='layer:lognorm', cell_type_column='cl', features=['A', 'B']),
+    'umap': ('plotting.embedding_plotting', dict(cell_type_column='cl'), dict(point_size=2, show_counts=False)),
+    'dotplot': ('plotting.dotplot', dict(source='layer:lognorm', cell_type_column='cl', features=['A', 'B']),
                 dict(point_size=6, title='t')),
-    'sc_violin': ('expression_violin', dict(source='layer:lognorm', features=['A'], groupby='cl'),
+    'sc_violin': ('plotting.expression_violin', dict(source='layer:lognorm', features=['A'], groupby='cl'),
                   dict(point_size=0.1, random_seed=7)),
-    'spatial': ('sc_spatial_plotting', dict(coordinate_key='spatial', cell_type_column='cl'),
+    'spatial': ('spatial.spatial_plots', dict(coordinate_key='spatial', cell_type_column='cl'),
                 dict(y_direction='down', point_size=2)),
-    'cell_type_percentage': ('sc_composition_plotting', dict(groupby='sample_id', cell_type_column='cl'),
+    'cell_type_percentage': ('stats.composition_plotting', dict(groupby='sample_id', cell_type_column='cl'),
                              dict(show_value=False, bar_width=0.5)),
 }
 
@@ -359,7 +360,7 @@ def test_plot_table_deepcopy_keeps_plot_data_but_copy_gives_a_dataframe():
 
 
 def test_per_sample_expression_summary_is_a_plain_table(adata):
-    from sctidy.visualization import summarize_expression
+    from sctidy.plotting.visualization import summarize_expression
     obj = sctidy_object(adata)
     grouped = summarize_expression(obj, source='layer:lognorm', features=['A'], groupby='cl')
     per_sample = summarize_expression(obj, source='layer:lognorm', features=['A'], groupby='cl',
@@ -369,7 +370,7 @@ def test_per_sample_expression_summary_is_a_plain_table(adata):
 
 def test_annotated_heatmap_accepts_sctidy_object(adata):
     import matplotlib.pyplot as plt
-    from sctidy.sc_annotated_heatmap import plot_annotated_heatmap
+    from sctidy.annotation.annotated_heatmap import plot_annotated_heatmap
     fig = plot_annotated_heatmap(sctidy_object(adata), features=['A', 'B'], sort_by='cl',
                                  source='layer:lognorm')
     plt.close(fig)

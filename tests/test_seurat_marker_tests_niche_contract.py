@@ -8,9 +8,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_markers import _minimump, find_all_markers, find_conserved_markers
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.spatial_niche import build_niche_assay
+from sctidy.annotation.markers import _minimump, find_all_markers, find_conserved_markers
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.spatial.niche import build_niche_assay
 
 
 def _markers_data(seed=3):

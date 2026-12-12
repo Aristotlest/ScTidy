@@ -7,7 +7,7 @@ checked against the hand-computed cost at the returned threshold.
 """
 import numpy as np
 import pytest
-from sctidy._scdblfinder import _threshold
+from sctidy.qc._scdblfinder import _threshold
 
 
 def _hand_cost(scores, n, include, rate, t):

@@ -136,7 +136,7 @@ class TestCountExtension(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'not positive definite'): fit(s,y,1000)
 
     def test_dense_budget_before_allocation(self):
-        with patch('sctidy.spatial_deconvolution._dense',side_effect=AssertionError('allocated')):
+        with patch('sctidy.spatial.deconvolution._dense',side_effect=AssertionError('allocated')):
             with self.assertRaisesRegex(ValueError,'max_dense_bytes'):
                 run(*fixture(),max_dense_bytes=1)
 

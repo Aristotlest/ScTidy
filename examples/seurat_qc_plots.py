@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.sc_qc_plotting import prepare_qc_plots,plot_qc_scatter,plot_qc_metrics
+from sctidy.qc.plotting import prepare_qc_plots, plot_qc_scatter, plot_qc_metrics
 
 x=np.arange(24,dtype=float)
 metadata=pd.DataFrame({

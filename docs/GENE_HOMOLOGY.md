@@ -1,7 +1,7 @@
 # Offline MGI human–mouse gene conversion
 
 ```python
-from sctidy.gene_annotation_db import convert_gene_ids
+from sctidy.core.gene_annotation_db import convert_gene_ids
 
 mouse = convert_gene_ids(['7157', 'ENSG00000141510', 'TP53'],
                          species='human', target_species='mouse')
@@ -35,7 +35,7 @@ Executable delivered-database conversion plus synthetic native-species QC exampl
 
 ```python
 from pathlib import Path
-from sctidy.gene_annotation_db import build_gene_homology_db
+from sctidy.core.gene_annotation_db import build_gene_homology_db
 
 source = Path('/path/to/mgi-reports')
 build_gene_homology_db(

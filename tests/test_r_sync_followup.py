@@ -12,8 +12,8 @@ def qc_data():
 
 
 def test_qc_preview_report_and_filter_both_nonmutating():
-    from sctidy.sc_qc import preview_qc
-    from sctidy.sc_qc_filter import filter_qc
+    from sctidy.qc.metrics import preview_qc
+    from sctidy.qc.filtering import filter_qc
     a = qc_data(); before = a.obs.copy(deep=True)
     report = preview_qc(a, batch_column='batch', min_cells=1)
     assert set(report) == {'config', 'thresholds', 'cells', 'summary'}
@@ -24,7 +24,7 @@ def test_qc_preview_report_and_filter_both_nonmutating():
 
 
 def test_compare_groups_schema_and_boundaries():
-    from sctidy.monocle2_differential import compare_monocle2_groups
+    from sctidy.trajectory.monocle2_differential import compare_monocle2_groups
     counts = pd.DataFrame([[10, 20, 2, 4], [0, 1, 4, 8]], index=['g0','g1'], columns=['c0','c1','c2','c3'])
     meta = pd.DataFrame({'celltype':['A','A','B','B'], 'State':[1,1,2,2]}, index=counts.columns)
     sf = pd.Series(1., index=counts.columns)

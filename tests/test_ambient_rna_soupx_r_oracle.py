@@ -30,7 +30,7 @@ from scipy import io as spio
 from scipy import sparse
 
 import r_oracle_switch
-from sctidy import sc_ambient_rna as m
+from sctidy.qc import ambient_rna as m
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'soupx_oracle'
 sys.path.insert(0, str(FIXTURES))

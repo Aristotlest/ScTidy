@@ -18,9 +18,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import _seurat_louvain as core
-from sctidy.dimensionality import build_neighbors, find_clusters
-from sctidy._api_utils import format_resolution
+from sctidy._kernels import seurat_louvain as core
+from sctidy.pp.dimensionality import build_neighbors
+from sctidy.clustering.graph_clusters import find_clusters
+from sctidy.core._api_utils import format_resolution
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'seurat_snn_louvain' / 'fixture'
 DIMS = {'sep': 15, 'hard': 10}

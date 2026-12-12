@@ -2,11 +2,11 @@
 
 scTidy records which public functions produced an object, with their
 non-default parameters and the package versions in use, and can draft a
-Methods paragraph from that record. Source: [history.py](../sctidy/history.py);
-templates and references: [_methods_registry.py](../sctidy/_methods_registry.py).
+Methods paragraph from that record. Source: [core/history.py](../sctidy/core/history.py);
+templates and references: [core/_methods_registry.py](../sctidy/core/_methods_registry.py).
 
 ```python
-from sctidy.history import (get_history, session_history, clear_session_history,
+from sctidy.core.history import (get_history, session_history, clear_session_history,
                             set_history_recording, methods_text)
 
 obj = sctidy_object(adata).normalize_log1p(source='layer:counts')
@@ -17,7 +17,7 @@ session_history()          # every recorded top-level call of this Python proces
 
 ## What is recorded
 
-- Every public entry point decorated with `sctidy._threads.single_threaded`
+- Every public entry point decorated with `sctidy.core._threads.single_threaded`
   reports its call. Only the **outermost successful** call is recorded:
   functions called internally by another public function are not recorded, a
   `sctidy_object` facade method is recorded once under its facade name

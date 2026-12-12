@@ -8,10 +8,10 @@ import pandas as pd
 import pytest
 
 import sctidy
-from sctidy import verbs
-from sctidy._boundary import sctidy_io, to_sctidy, unwrap_sctidy
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import verbs
+from sctidy.core._boundary import sctidy_io, to_sctidy, unwrap_sctidy
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 
 def _adata(n=4):
@@ -203,7 +203,7 @@ def test_f_verbs_resolve_names_through_the_boundary():
 
 
 def test_f_verbs_chain_and_cover_every_table_verb():
-    from sctidy._pandas_methods import PANDAS_NAMES, TABLE_VERBS
+    from sctidy.core._pandas_methods import PANDAS_NAMES, TABLE_VERBS
     df = pd.DataFrame({'a': [3, 1, 2, 4], 'g': list('xyxy')})
     cut = 1
     out = df.f_filter('a > @cut').arrange('a').f_rename({'a': 'A'}).slice_head(2)
@@ -225,7 +225,7 @@ def test_f_verbs_chain_and_cover_every_table_verb():
 # --------------------------------------------------------------------------- h5ad / zarr writing
 def test_sc_tidy_dict_in_uns_is_written_by_every_anndata_writer(tmp_path):
     import scanpy as sc
-    from sctidy import _h5ad_io
+    from sctidy.core import _h5ad_io
     assert _h5ad_io.register() and _h5ad_io.registered()
     nested = sctidy_dict(a=1, b=sctidy_dict(c=[1, 2]), d={'e': sctidy_dict(f='x')})
     obj = sctidy_object(_adata(), validate=False)
@@ -247,7 +247,7 @@ def test_sc_tidy_dict_in_uns_is_written_by_every_anndata_writer(tmp_path):
 
 
 def test_h5ad_fallback_when_registry_is_unavailable(tmp_path, monkeypatch):
-    from sctidy import _h5ad_io
+    from sctidy.core import _h5ad_io
     monkeypatch.setattr(_h5ad_io, 'register', lambda: False)
     obj = sctidy_object(_adata(), validate=False)
     nested = sctidy_dict(a=sctidy_dict(b=1))
@@ -280,8 +280,8 @@ def _analysis_input():
 
 
 @pytest.mark.parametrize('module,function,options', [
-    ('visualization', 'summarize_expression', dict(source='X', features=['g1'], groupby='cluster')),
-    ('sample_analysis', 'summarize_composition', dict(sample_column='sample_id', groupby='cluster')),
+    ('plotting.visualization', 'summarize_expression', dict(source='X', features=['g1'], groupby='cluster')),
+    ('stats.sample_analysis', 'summarize_composition', dict(sample_column='sample_id', groupby='cluster')),
 ], ids=['summarize_expression', 'summarize_composition'])
 def test_analysis_tables_accept_wrapper_and_return_the_same_table(module, function, options):
     import importlib
@@ -294,7 +294,7 @@ def test_analysis_tables_accept_wrapper_and_return_the_same_table(module, functi
 
 def test_embedding_plots_accept_wrapper():
     import matplotlib.pyplot as plt
-    import sctidy.visualization as vis
+    import sctidy.plotting.visualization as vis
     obj = sctidy_object(_analysis_input())
     for figure in (vis.plot_embedding(obj, reduction='demo', color='cluster'),
                    vis.plot_feature(obj, reduction='demo', source='X', feature='g1')):
@@ -303,7 +303,7 @@ def test_embedding_plots_accept_wrapper():
 
 
 def test_pseudobulk_de_accepts_wrapper():
-    from sctidy.differential_expression import run_pseudobulk_de
+    from sctidy.stats.differential_expression import run_pseudobulk_de
     rng = np.random.default_rng(5)
     mu = np.tile(rng.gamma(4, 20, 60), (8, 1)); mu[4:, :10] *= 4
     pb = ad.AnnData(rng.negative_binomial(15, 15 / (15 + mu)).astype(np.int64), obs=pd.DataFrame(

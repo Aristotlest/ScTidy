@@ -1,6 +1,6 @@
 # RCTD source and resource attribution
 
-`spatial_deconvolution.py`, `_vendor/rctd/__init__.py` and
+`spatial/deconvolution.py`, `_vendor/rctd/__init__.py` and
 `_vendor/rctd/modes.py` are derived from
 Dylan Cable and spacexr contributors' RCTD implementation, spacexr 2.2.1,
 https://github.com/dmcable/spacexr at revision

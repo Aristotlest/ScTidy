@@ -8,7 +8,7 @@ import pytest
 def test_umap_plot_and_facet_columns_are_independent():
     import matplotlib.pyplot as plt
     from test_r_sync_overwrite import data
-    from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
+    from sctidy.plotting.embedding_plotting import prepare_umap, plot_umap
     a = data(); a.obs['split'] = ['A', 'B', 'C']
     prepared = prepare_umap(a, features=['g', 'MT-A'], source='X', split_by='split')
     plot = plot_umap(prepared, plot_n_columns=2, facet_n_columns=1, show_counts=False)
@@ -26,8 +26,8 @@ def test_umap_plot_and_facet_columns_are_independent():
 
 
 def test_layout_public_names_no_old_aliases():
-    from sctidy.sc_qc_plotting import plot_qc_metrics
-    from sctidy.monocle_trajectory_plotting import plot_monocle3_trajectory
+    from sctidy.qc.plotting import plot_qc_metrics
+    from sctidy.trajectory.monocle_trajectory_plotting import plot_monocle3_trajectory
     for function in (plot_qc_metrics, plot_monocle3_trajectory):
         assert 'facet_n_columns' in inspect.signature(function).parameters
         assert 'n_columns' not in inspect.signature(function).parameters
@@ -36,7 +36,7 @@ def test_layout_public_names_no_old_aliases():
 def test_spatial_composition_columns_do_not_override_split_facets():
     import matplotlib.pyplot as plt
     from test_r_sync_overwrite import data
-    from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+    from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
     a = data(); a.obsm['spatial'] = np.array([[0., 0.], [1., 1.], [2., 2.]])
     a.obs['split'] = ['A', 'B', 'C']
     prepared = prepare_spatial(a, coordinate_key='spatial',
@@ -50,7 +50,7 @@ def test_spatial_composition_columns_do_not_override_split_facets():
 
 
 def test_bulk_ucell_overwrite_is_validated_but_does_not_change_tables():
-    from sctidy.ucell_scoring import score_ucell_bulk
+    from sctidy.pp.ucell_scoring import score_ucell_bulk
     expression = pd.DataFrame([[1., 3., 2.], [3., 1., 4.], [2., 2., 1.]],
                               index=['a', 'b', 'c'], columns=['s1', 's2', 's3'])
     meta = pd.DataFrame({'sample_id': ['s3', 's1', 's2'], 'groups_': ['B', 'A', 'A']})
@@ -69,7 +69,7 @@ def test_bulk_ucell_overwrite_is_validated_but_does_not_change_tables():
 
 def test_volcano_header_threshold_and_actual_counts():
     import matplotlib.pyplot as plt
-    from sctidy.bulk_limma import _expression_volcano
+    from sctidy.stats.bulk_limma import _expression_volcano
     frame = pd.DataFrame({'log_fc': [-2., 0., 3.], 'fdr': [.01, .8, .001],
                           'regulation': ['down', 'not_significant', 'up']})
     before = frame.copy(deep=True)
@@ -90,7 +90,7 @@ def test_volcano_header_threshold_and_actual_counts():
 @pytest.mark.parametrize('categorical', [False, True])
 def test_cluster_annotation_unassigned_and_original(categorical):
     from test_r_sync_overwrite import data
-    from sctidy.sc_annotation import annotate_clusters
+    from sctidy.annotation.manual_labels import annotate_clusters
     import anndata as ad
     a = ad.concat([data(), data()], index_unique='-')
     values = ['1', '', None, 'unassigned', '2', '1']
@@ -115,7 +115,7 @@ def test_cluster_annotation_unassigned_and_original(categorical):
 
 def test_anchor_reserved_class_name_rejected_before_computation(monkeypatch):
     from test_r_sync_overwrite import data
-    from sctidy import sc_anchor_transfer as module
+    from sctidy.annotation import anchor_transfer as module
     a = data(); a.obs['label'] = ['max', 'T', 'T']
     def forbidden(*args, **kwargs):
         raise AssertionError('anchor computation must not run')
@@ -127,7 +127,7 @@ def test_anchor_reserved_class_name_rejected_before_computation(monkeypatch):
 
 def test_native_anchor_wrapper_matches_existing_backend():
     from test_sc_anchor_transfer import fixture, find
-    from sctidy.sc_anchor_transfer import transfer_anchor_labels, run_seurat_label_transfer
+    from sctidy.annotation.anchor_transfer import transfer_anchor_labels, run_seurat_label_transfer
     a, b, labels = fixture(); a.obs['label'] = labels
     expected = transfer_anchor_labels(find(a, b), labels, k_weight=10)
     out = run_seurat_label_transfer(a, 'label', b, features=list(a.var_names),

@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse, stats
-from sctidy.feature_statistics import feature_cv
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.pp.feature_statistics import feature_cv
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture(storage=np.asarray):

@@ -5,8 +5,11 @@ import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 from scipy.cluster.hierarchy import linkage, leaves_list
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
-from sctidy.sc_regulon_module_plotting import prepare_pyscenic_modules_heatmap as prepare, plot_pyscenic_modules as plot
+from sctidy.regulon.specificity import analyze_pyscenic_modules
+from sctidy.regulon.module_plotting import (
+    prepare_pyscenic_modules_heatmap as prepare,
+    plot_pyscenic_modules as plot,
+)
 
 
 def source():

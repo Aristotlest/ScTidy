@@ -7,9 +7,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.sc_expression_comparison import (summarize_celltype_state_expression,
-                                      summarize_state_expression)
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.stats.expression_comparison import summarize_celltype_state_expression, summarize_state_expression
+from sctidy.core.tidy_object import sctidy_object
 
 
 def call(data, **kw):

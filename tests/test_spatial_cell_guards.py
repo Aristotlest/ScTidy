@@ -5,10 +5,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy._api_utils import require_cells
-from sctidy.sc_ambient_workflow import remove_ambient_rna
-from sctidy.sc_doublets import remove_doublets_scdblfinder, run_scdblfinder, run_scrublet
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core._api_utils import require_cells
+from sctidy.workflows.ambient_workflow import remove_ambient_rna
+from sctidy.qc.doublets import remove_doublets_scdblfinder, run_scdblfinder, run_scrublet
+from sctidy.core.tidy_object import sctidy_object
 
 
 def _spatial(unit):

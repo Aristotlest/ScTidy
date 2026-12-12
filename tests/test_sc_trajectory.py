@@ -4,8 +4,8 @@ import pytest
 import anndata as ad
 from scipy import sparse
 
-from sctidy.sc_trajectory import run_dpt, run_paga
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.trajectory.paga import run_dpt, run_paga
+from sctidy.core.tidy_object import sctidy_object
 
 
 def graph_data(disconnected=False):

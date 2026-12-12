@@ -19,9 +19,14 @@ from scipy.stats import chi2, nbinom, false_discovery_control
 from scipy.optimize import minimize
 from scipy.optimize._numdiff import approx_derivative
 
-from sctidy.monocle2_smooth import (run_monocle2_design_test,
-    NaturalSplineBasis, fit_monocle2_fixed_size_nb_glm, _loglik_score_info, _design_check)
-from sctidy.monocle2_differential import run_monocle2_differential_gene_test
+from sctidy.trajectory.monocle2_smooth import (
+    run_monocle2_design_test,
+    NaturalSplineBasis,
+    fit_monocle2_fixed_size_nb_glm,
+    _loglik_score_info,
+    _design_check,
+)
+from sctidy.trajectory.monocle2_differential import run_monocle2_differential_gene_test
 
 
 @pytest.fixture
@@ -217,7 +222,7 @@ def test_three_levels_numeric_only_no_pt_and_residual_df(data):
 
 
 def test_negative_lr_roundoff_policy(data,monkeypatch):
-    from sctidy import monocle2_smooth as mod
+    from sctidy.trajectory import monocle2_smooth as mod
     actual=mod.fit_monocle2_fixed_size_nb_glm
     def broken(X,y,size,**kw):
         r=actual(X,y,size,**kw)

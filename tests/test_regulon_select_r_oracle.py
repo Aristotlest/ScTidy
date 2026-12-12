@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules, select_pyscenic_candidates
+from sctidy.regulon.specificity import analyze_pyscenic_modules, select_pyscenic_candidates
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('analyze_pyscenic_modules.R')

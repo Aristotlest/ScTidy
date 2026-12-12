@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.bulk_limma import run_bulk_limma, run_bulk_limma_expression
+from sctidy.stats.bulk_limma import run_bulk_limma, run_bulk_limma_expression
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('run_bulk_limma.R')

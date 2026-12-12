@@ -5,8 +5,8 @@ import pytest
 from anndata import AnnData
 from scipy.stats import mannwhitneyu
 from pandas.testing import assert_frame_equal
-from sctidy.expression_violin import plot_expression_violin as violin, prepare_bulk_violin
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.plotting.expression_violin import plot_expression_violin as violin, prepare_bulk_violin
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():
@@ -234,7 +234,7 @@ def test_cell_r_auto_threshold_and_per_feature_bh():
 
 
 def test_palette_changes_fill_only_and_native_plot_does_not_test(monkeypatch):
-    from sctidy import expression_violin as module
+    from sctidy.plotting import expression_violin as module
     x, m = fixture()
     a = violin(x, ['FREM1'], sample_metadata=m, comparisons=PAIRS)
     b = violin(x, ['FREM1'], sample_metadata=m, comparisons=PAIRS,

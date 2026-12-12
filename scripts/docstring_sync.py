@@ -31,17 +31,17 @@ WIDTH = 99
 
 # Docstrings that already had hand-written numpydoc sections (2026-12-02); existing sections are kept.
 MERGE = frozenset({
-    'ddrtree.ddrtree', 'dimensionality.run_diffusion_map', 'fgsea_gsea.fgsea_multilevel',
-    'fgsea_gsea.run_fgsea_gsea', 'sc_annotated_heatmap.plot_annotated_heatmap',
-    'sc_aucell_thresholds.explore_aucell_thresholds', 'sc_cell_cycle.add_module_score', 'sc_cnv.run_infercnv',
-    'sc_milo.build_milo_nhoods', 'sc_milo.run_milo_da', 'sc_milo.annotate_milo_nhoods',
-    'sc_milo.annotate_milo_nhoods_continuous', 'sc_sample_density.normalize_chi_squared',
-    'sc_sample_density.sketch_data', 'sc_sample_density.sketch_data_by_group', 'sc_sample_density.quick_cor_test',
-    'sc_sample_density.run_pls', 'sc_sample_density.project_cell_embeddings', 'sc_sample_density.find_sm_nn',
-    'sc_sample_density.find_mm_nn', 'sc_sample_density.generate_sample_object',
-    'sc_sample_density.prepare_sample_object', 'sc_slingshot.run_slingshot',
-    'sc_snn_clustering.run_seurat_umap', 'spatial_banksy.build_banksy_matrix',
-    'trajectory_differential_expression.run_trajectory_de', 'ucell_scoring.add_ucell_score',
+    'trajectory.ddrtree.ddrtree', 'pp.dimensionality.run_diffusion_map', 'stats.fgsea_gsea.fgsea_multilevel',
+    'stats.fgsea_gsea.run_fgsea_gsea', 'annotation.annotated_heatmap.plot_annotated_heatmap',
+    'annotation.aucell_thresholds.explore_aucell_thresholds', 'pp.cell_cycle.add_module_score', 'annotation.cnv.run_infercnv',
+    'stats.milo.build_milo_nhoods', 'stats.milo.run_milo_da', 'stats.milo.annotate_milo_nhoods',
+    'stats.milo.annotate_milo_nhoods_continuous', 'stats.sample_density.normalize_chi_squared',
+    'stats.sample_density.sketch_data', 'stats.sample_density.sketch_data_by_group', 'stats.sample_density.quick_cor_test',
+    'stats.sample_density.run_pls', 'stats.sample_density.project_cell_embeddings', 'stats.sample_density.find_sm_nn',
+    'stats.sample_density.find_mm_nn', 'stats.sample_density.generate_sample_object',
+    'stats.sample_density.prepare_sample_object', 'trajectory.slingshot.run_slingshot',
+    'pp.snn_graph.run_seurat_umap', 'spatial.banksy.build_banksy_matrix',
+    'trajectory.differential_expression.run_trajectory_de', 'pp.ucell_scoring.add_ucell_score',
 })
 SECTION = re.compile(r'^[ \t]*(Parameters|Other Parameters|Returns|Yields|Raises|Warns|Attributes|Examples|Notes|'
                      r'See Also|References)[ \t]*\n[ \t]*-{3,}[ \t]*$', re.M)
@@ -312,7 +312,7 @@ def public_definitions():
     manifest = json.loads(MANIFEST.read_text())
     out = []
     for module, record in manifest.items():
-        if module.startswith('_'):
+        if any(part.startswith('_') for part in module.split('.')):
             continue
         for name, value in record.get('public', {}).items():
             out.append((f'{module}.{name}', module, (name,)))
@@ -335,7 +335,7 @@ def _class_init(node):
 
 
 def process_module(module, keys, entries, write):
-    path = PACKAGE / f'{module}.py'
+    path = PACKAGE / f"{module.replace('.', '/')}.py"
     text = path.read_text()
     tree = ast.parse(text)
     lines = text.split('\n')
@@ -408,8 +408,7 @@ def check_example(key, code, signature_node, kind):
         tree = ast.parse(code)
     except SyntaxError as exc:
         return [f'{key}: example is not valid Python ({exc.msg})']
-    parts = key.split('.')
-    module, name = parts[0], parts[-1]
+    module, name = key.rsplit('.', 1)       # module is used for functions and classes only
     problems = []
     if len(tree.body) > 5:
         problems.append(f'{key}: example has {len(tree.body)} statements (keep it to one short call)')
@@ -463,7 +462,7 @@ def check_examples(entries=None):
             problems.append(f'{key}: no FUNCTIONS.md entry'); continue
         if not entry['example']:
             problems.append(f'{key}: no **Example:** block'); continue
-        node = _find(ast.parse((PACKAGE / f'{module}.py').read_text()), dpath)
+        node = _find(ast.parse((PACKAGE / f"{module.replace('.', '/')}.py").read_text()), dpath)
         kind = 'method' if len(dpath) == 2 else ('class' if isinstance(node, ast.ClassDef) else 'function')
         sig = _class_init(node) if kind == 'class' else node
         problems += check_example(key, entry['example'], sig, kind)

@@ -16,7 +16,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_anchor_transfer import find_transfer_anchors, run_seurat_label_transfer, transfer_anchor_labels
+from sctidy.annotation.anchor_transfer import (
+    find_transfer_anchors,
+    run_seurat_label_transfer,
+    transfer_anchor_labels,
+)
 
 R = _paths.RSCRIPT
 WRAPPER = _paths.r_script('run_seurat_label_transfer.R')

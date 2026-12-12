@@ -4,7 +4,12 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
-from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory,plot_monocle2_trajectory,plot_monocle3_trajectory,plot_monocle_trajectory
+from sctidy.trajectory.monocle_trajectory_plotting import (
+    prepare_monocle_trajectory,
+    plot_monocle2_trajectory,
+    plot_monocle3_trajectory,
+    plot_monocle_trajectory,
+)
 
 def data():
     ids=[f'c{i}' for i in range(12)]

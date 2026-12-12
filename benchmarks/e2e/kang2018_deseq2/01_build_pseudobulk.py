@@ -3,7 +3,7 @@
 
 Barcode -> mtx mapping is verified, not assumed: every metadata barcode must resolve to exactly one
 column of exactly one of the two GEO mtx files (GSM2560248 = 2.1, GSM2560249 = 2.2).
-Aggregation uses sctidy.sample_analysis.aggregate_pseudobulk and is cross-checked with a plain scipy sum.
+Aggregation uses sctidy.stats.sample_analysis.aggregate_pseudobulk and is cross-checked with a plain scipy sum.
 Usage: python -I -B 01_build_pseudobulk.py <ifnb_dir> <out_dir> [singlet|all]
 'singlet' (default, pre-registered primary input): demuxlet singlets only.
 'all' (forensic secondary input): every droplet with a published cell label (singlet+doublet+ambs).
@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from scipy import io, sparse
 
-from sctidy.sample_analysis import aggregate_pseudobulk
+from sctidy.stats.sample_analysis import aggregate_pseudobulk
 
 src, out = sys.argv[1], sys.argv[2]
 droplets = sys.argv[3] if len(sys.argv) > 3 else 'singlet'

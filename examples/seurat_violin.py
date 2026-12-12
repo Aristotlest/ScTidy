@@ -7,9 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 from anndata import AnnData
-from sctidy.expression_violin import (
-    prepare_sc_violin, compare_sc_violin_groups, plot_sc_violin,
-)
+from sctidy.plotting.expression_violin import prepare_sc_violin, compare_sc_violin_groups, plot_sc_violin
 
 adata = AnnData(
     np.column_stack([np.arange(12,dtype=float),np.arange(12,dtype=float)[::-1]]),

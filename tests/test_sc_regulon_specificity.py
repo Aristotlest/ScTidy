@@ -3,7 +3,11 @@ import unittest
 import numpy as np
 import pandas as pd
 from scipy.spatial.distance import jensenshannon
-from sctidy.sc_regulon_specificity import summarize_pyscenic_auc, analyze_pyscenic_modules, select_pyscenic_candidates
+from sctidy.regulon.specificity import (
+    summarize_pyscenic_auc,
+    analyze_pyscenic_modules,
+    select_pyscenic_candidates,
+)
 
 class SpecificityTests(unittest.TestCase):
     def setUp(self):

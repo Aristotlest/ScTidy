@@ -11,7 +11,7 @@ import pytest
 from scipy import io, sparse
 
 import _paths
-from sctidy.object_io import find_sample_paths, read_sc_object
+from sctidy.io.object_io import find_sample_paths, read_sc_object
 
 
 def _write_matrix(directory, prefix='', gz=True, features='features'):
@@ -72,8 +72,8 @@ def test_paths_feed_read_sc_object(subdirectory_root):
 
 def test_paths_chain_into_load_samples(subdirectory_root):
     import warnings
-    from sctidy.object_io import load_samples
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.io.object_io import load_samples
+    from sctidy.core.tidy_dict import sctidy_dict
     paths = find_sample_paths(subdirectory_root, platform='10x_chromium', pattern='^S[12]$')
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
@@ -147,7 +147,7 @@ def test_matches_r_script(subdirectory_root, tmp_path):
 
 
 def test_returns_sc_tidy_dict(subdirectory_root):
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.core.tidy_dict import sctidy_dict
     paths = find_sample_paths(subdirectory_root, platform='10x_chromium')
     assert type(paths) is sctidy_dict
     first = next(iter(paths))

@@ -3,17 +3,25 @@ import ast
 import re
 from pathlib import Path
 
+import _package
+
 import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
 import sctidy
 
-from sctidy import _methods_registry as registry
-from sctidy._threads import single_threaded
-from sctidy.history import (_delegate, clear_session_history, get_history, methods_text,
-                            session_history, set_history_recording)
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import _methods_registry as registry
+from sctidy.core._threads import single_threaded
+from sctidy.core.history import (
+    _delegate,
+    clear_session_history,
+    get_history,
+    methods_text,
+    session_history,
+    set_history_recording,
+)
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -153,7 +161,7 @@ def test_milo_da_methods_state_the_solver_used():
 
 def _public_names():
     names = set()
-    for path in (ROOT / 'sctidy').glob('*.py'):
+    for path in _package.source_files():
         tree = ast.parse(path.read_text(encoding='utf-8'))
         for node in tree.body:
             if isinstance(node, ast.FunctionDef):
@@ -215,7 +223,7 @@ def test_plumbing_parameters_are_omitted_but_kept_in_history():
 
 def _signatures():
     names = {}
-    for path in (ROOT / 'sctidy').glob('*.py'):
+    for path in _package.source_files():
         tree = ast.parse(path.read_text(encoding='utf-8'))
         for node in tree.body:
             functions = [node] if isinstance(node, ast.FunctionDef) else (
@@ -255,11 +263,11 @@ def test_result_affecting_parameters_exist_and_are_execution_parameters():
 def test_facades_resolve_to_module_functions_of_the_same_category():
     for name, category in registry.CATEGORY.items():
         if name.startswith('sctidy_object.'):
-            delegate = _delegate('sctidy.sc_tidy_object', name)
+            delegate = _delegate('sctidy.core.tidy_object', name)
             assert delegate is not None and '.' not in delegate, name
             assert registry.CATEGORY.get(delegate) == category, (name, delegate)
-    assert _delegate('sctidy.sc_tidy_object', 'sctidy_object.find_all_markers') == 'find_all_markers'
-    assert _delegate('sctidy.sc_tidy_object', 'sctidy_object.set_idents') is None
+    assert _delegate('sctidy.core.tidy_object', 'sctidy_object.find_all_markers') == 'find_all_markers'
+    assert _delegate('sctidy.core.tidy_object', 'sctidy_object.set_idents') is None
 
 
 # ---------------------------------------------------------------- batch H1 (2026-11-30)
@@ -380,7 +388,7 @@ def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
 
 
 def scale_data_call(adata):
-    from sctidy.scanpy_workflow import scale_data
+    from sctidy.pp.scanpy_workflow import scale_data
     adata.obs['pct'] = np.linspace(0.0, 1.0, adata.n_obs)
     return scale_data(adata, source='layer:lognorm', route='seurat', max_value=10,
                       vars_to_regress=['pct'], allow_dense=True)
@@ -421,16 +429,17 @@ def test_rendered_parameters_use_one_literal_style():
 
 
 def test_route_defaults_match_the_functions():
-    from sctidy import dimensionality
+    from sctidy.pp import dimensionality
+    from sctidy.clustering import graph_clusters
     defaults = registry.ROUTE_DEFAULTS
     for category, route in (('neighbours', 'scanpy'), ('snn', 'seurat')):
         assert defaults[category]['n_neighbors'] == dimensionality._NEIGHBOR_DEFAULTS[route][0]
-    method, _, resolution = dimensionality._CLUSTER_DEFAULTS['scanpy']
+    method, _, resolution = graph_clusters._CLUSTER_DEFAULTS['scanpy']
     assert (defaults['leiden']['cluster_method'], defaults['leiden']['resolutions']) == (method, resolution)
     # Seurat route: the resolution is fixed; cluster_method comes from the workflow and is recorded
     # since 0.5.0, so a recorded None is from an older release, where it meant Louvain.
-    assert dimensionality._CLUSTER_DEFAULTS['seurat'][2] == defaults['snn_clusters']['resolutions']
-    assert dimensionality._CLUSTER_DEFAULTS['seurat'][0] is None
+    assert graph_clusters._CLUSTER_DEFAULTS['seurat'][2] == defaults['snn_clusters']['resolutions']
+    assert graph_clusters._CLUSTER_DEFAULTS['seurat'][0] is None
     assert defaults['snn_clusters']['cluster_method'] == 'louvain'
 
 

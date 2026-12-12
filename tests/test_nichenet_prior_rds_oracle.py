@@ -3,7 +3,7 @@
 For all six rds files of Zenodo record 7074291 (CC-BY 4.0; read from
 SCTIDY_NICHENET_SOURCE_DIR / ``nichenet_source_dir``, never bundled), R
 ``readRDS`` dumps types, classes, attributes, dimnames, strings (UTF-8) with
-NA positions and the raw bits of every double; :func:`sctidy._rds_reader.read_rds`
+NA positions and the raw bits of every double; :func:`sctidy.io._rds_reader.read_rds`
 must reproduce all of them exactly. ``download_nichenet_prior(source_dir=...)``
 then converts each species (MD5 checked) and ``load_nichenet_prior`` must
 return exactly the values read from the rds files.
@@ -19,8 +19,8 @@ import pandas as pd
 import pytest
 
 import r_oracle_switch
-from sctidy import nichenet_prior as store
-from sctidy._rds_reader import INTSXP, LGLSXP, REALSXP, STRSXP, VECSXP, read_rds, to_pandas
+from sctidy.communication import nichenet_prior as store
+from sctidy.io._rds_reader import INTSXP, LGLSXP, REALSXP, STRSXP, VECSXP, read_rds, to_pandas
 
 SOURCE_DIR = _paths.directory('SCTIDY_NICHENET_SOURCE_DIR', 'nichenet_source_dir')
 FILES = [name for files in store.SOURCE_FILES.values() for name, _ in files.values()]

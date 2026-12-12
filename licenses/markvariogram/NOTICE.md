@@ -1,6 +1,6 @@
 # Mark variogram algorithm provenance
 
-`spatial_variable_features.py` contains a Python adaptation of the translation
+`spatial/variable_features.py` contains a Python adaptation of the translation
 mark-variogram calculation in **spatstat.explore 3.6-0**, `markcorr`, `sewsmod`,
 `edge.Trans`, and **R 4.4.3 stats**, `density.default` and `bw.nrd0`.
 These derived calculations are distributed under **GPL-2.0-or-later**; see

@@ -12,7 +12,11 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from plotnine import ggplot, aes, geom_line, facet_wrap, theme_bw
-from sctidy.monocle2_models import fit_monocle2_models, predict_monocle2_models, run_monocle2_model_tests
+from sctidy.trajectory.monocle2_models import (
+    fit_monocle2_models,
+    predict_monocle2_models,
+    run_monocle2_model_tests,
+)
 
 
 def run_example():

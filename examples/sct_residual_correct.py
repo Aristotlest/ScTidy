@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import anndata as ad
 import numpy as np
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_v2
+from sctidy.spatial.sct import sctransform_v2
 
 rng = np.random.default_rng(812)
 mu = np.exp(np.linspace(-.6, .6, 16))[:, None]*np.geomspace(1, 35, 20)

@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-import sctidy.velocity_loom as velocity_loom
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.velocity_loom import add_velocity_layers_from_loom, find_loom_paths
+import sctidy.trajectory.velocity_loom as velocity_loom
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.trajectory.velocity_loom import add_velocity_layers_from_loom, find_loom_paths
 
 GENES = ['GAPDH', 'CD3E', 'MT-CO1', 'TBCE', 'TBCE', 'ACTB']          # velocyto keeps duplicates
 ACCESSIONS = ['ENSG01', 'ENSG02', 'ENSG03', 'ENSG04', 'ENSG05', 'ENSG06']

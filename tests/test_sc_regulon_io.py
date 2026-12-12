@@ -1,8 +1,8 @@
 import unittest
 import numpy as np
 import pandas as pd
-from sctidy import sc_regulon_io
-from sctidy.sc_regulon_io import binarize_pyscenic_activity
+from sctidy.regulon import regulon_io as sc_regulon_io
+from sctidy.regulon.regulon_io import binarize_pyscenic_activity
 
 class RegulonIOTests(unittest.TestCase):
     def test_strict_thresholds_na_and_signed_names(self):

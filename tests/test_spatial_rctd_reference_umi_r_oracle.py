@@ -31,7 +31,7 @@ from scipy import sparse
 
 import _oracle
 import r_oracle_switch
-from sctidy.spatial_deconvolution import run_rctd
+from sctidy.spatial.deconvolution import run_rctd
 
 PKG = {'spacexr': '2.2.1'}
 

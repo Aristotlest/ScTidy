@@ -8,10 +8,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.column_names import ColumnsRenamedWarning, standardize_column_names, _rename_read
-from sctidy.object_io import read_sc_object, read_sc_objects
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy._api_utils import check_renamed, RenamedColumnError
+from sctidy.core.column_names import ColumnsRenamedWarning, standardize_column_names, _rename_read
+from sctidy.io.object_io import read_sc_object, read_sc_objects
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.core._api_utils import check_renamed, RenamedColumnError
 
 
 def _record(fn, *args, **kwargs):

@@ -6,7 +6,7 @@ plot or native composition. Preparation does not draw, and neither function
 reads/saves files, normalizes values, infers coordinates, or updates an object.
 
 ```python
-from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
 prepared = prepare_spatial(
     adata, coordinate_key='spatial', features=['GeneA', 'GeneB'], source='X',
     split_by='sample', max_cell_count=200000, random_seed=42, order=True)

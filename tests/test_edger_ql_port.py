@@ -225,8 +225,8 @@ def test_glm_ql_pipeline_matches_edger(tmp_path, name):
 # ---------------------------------------------------------------------------
 import anndata as ad  # noqa: E402
 
-from sctidy.differential_expression import run_pseudobulk_de  # noqa: E402
-from sctidy.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de  # noqa: E402
+from sctidy.stats.differential_expression import run_pseudobulk_de  # noqa: E402
+from sctidy.stats.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de  # noqa: E402
 
 STATS = ['base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr']
 API_TO_R = {'log2_fold_change': 'logFC', 'stat': 'F', 'p_value': 'PValue', 'fdr': 'FDR',

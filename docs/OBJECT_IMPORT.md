@@ -4,7 +4,7 @@
 
 The constructor `sctidy_object(adata, *, copy=False, validate='basic')` by default only holds a reference to the native object; it does not modify or automatically register it. `copy=True` copies the whole AnnData, which can cost a lot of memory. `validate='basic'` checks the basic structure; `'strict'` also checks that registry entries match the physical matrices/identity columns; `False` skips wrapper validation (input type, backed and basic structure checks still run). `.meta` and `.features` are native writable obs/var references and can bypass wrapper validation; `.idents` returns a separate Series. `expression`, `embedding` and `results` return native matrices/tables/values and do not wrap them in a new container. The class provides read access, `validate`, `set_idents`, `set_default_source`, basic input checks/feature annotation/calculate_qc/filter_qc, and some analysis verbs; for the full list see [API_REFERENCE.md](API_REFERENCE.md). Modifying setters/verbs default to `inplace=False` and return a new wrapper that holds a separate AnnData (you must assign the result); `inplace=True` modifies and returns the object itself.
 
-dplyr/Seurat-style metadata verbs (`obj.metadata`, `obj["col"]`, `filter`/`select`/`mutate`/`subset`/`fetch`/`count`/`group_by`/`summarise`, and the `sctidy.verbs` pipe functions) are described in [TIDY_VERBS.md](TIDY_VERBS.md).
+dplyr/Seurat-style metadata verbs (`obj.metadata`, `obj["col"]`, `filter`/`select`/`mutate`/`subset`/`fetch`/`count`/`group_by`/`summarise`, and the `sctidy.core.verbs` pipe functions) are described in [TIDY_VERBS.md](TIDY_VERBS.md).
 
 ## Basic input checks
 
@@ -31,7 +31,7 @@ If given, `obs`/`var` must be DataFrames whose index equals the corresponding ID
 ```python
 import numpy as np
 import pandas as pd
-from sctidy.object_io import create_sc_object
+from sctidy.io.object_io import create_sc_object
 
 counts = pd.DataFrame([[4, 0], [1, 7]], index=['cell-A', 'cell-B'], columns=['ENSG1.2', 'ENSG2'])
 obs = pd.DataFrame({'batch': ['day1', 'day2']}, index=['cell-B', 'cell-A'])
@@ -47,12 +47,12 @@ This entry point builds a new, separate matrix and metadata. It does not change 
 ## Usage
 
 ```python
-from sctidy.object_io import read_sc_object
+from sctidy.io.object_io import read_sc_object
 
 input_path = "/path/to/data/filtered_feature_bc_matrix"
 obj = read_sc_object(input_path, format="auto")
 print(obj)
-from sctidy.object_display import glimpse
+from sctidy.core.object_display import glimpse
 glimpse(obj.meta)
 obj.adata
 ```
@@ -80,7 +80,7 @@ An inferred profile, a conflict or an unknown saved name gives one `UserWarning`
 ## Seurat input (`read_sc_object`)
 
 ```python
-from sctidy.object_io import read_sc_object
+from sctidy.io.object_io import read_sc_object
 obj = read_sc_object(
     '/path/to/trusted.rds',
     rscript='/path/to/Rscript',   # optional; see Rscript lookup order below
@@ -115,7 +115,7 @@ The cache is used only when the key the cache writer stores in the h5ad file (a 
 `read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120)` returns one `dict[str, sctidy_object]`. Each object is independent: objects are not merged, Seurat internal layers are not split into objects, nothing runs in parallel, nothing is saved automatically, and nothing is annotated or has its IDs changed. The single-object `read_sc_object` contract is unchanged and still rejects an RDS list.
 
 ```python
-from sctidy.object_io import read_sc_objects
+from sctidy.io.object_io import read_sc_objects
 objects = read_sc_objects('/path/to/named-list.rds')
 objects = read_sc_objects('/path/to/multiple.RData', object_names=['sample_a'])
 objects = read_sc_objects({'control': '/path/to/control.rds',
@@ -137,7 +137,7 @@ objects = read_sc_objects({'run1': '/path/to/named-list.rds'},
 
 ```python
 import anndata as ad
-from sctidy.object_io import read_sc_object
+from sctidy.io.object_io import read_sc_object
 
 # Import does not save, except the same-name .h5ad cache of an .rds (cache_h5ad=True).
 obj.adata.write_h5ad('/path/to/imported.h5ad')

@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.monocle2_smooth import run_monocle2_design_test
+from sctidy.trajectory.monocle2_smooth import run_monocle2_design_test
 
 
 def main():

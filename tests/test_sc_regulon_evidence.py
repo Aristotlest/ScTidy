@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-from sctidy.sc_regulon_evidence import integrate_pyscenic_evidence as integrate
-from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_sample as analyze_native_pt
+from sctidy.regulon.evidence import integrate_pyscenic_evidence as integrate
+from sctidy.regulon.pseudotime import analyze_pyscenic_pseudotime_by_sample as analyze_native_pt
 
 ADDED = ['hc_selection_rank', 'hc_evidence', 'pt_max_abs_rho', 'pt_min_fdr', 'pt_any_dynamic',
          'pseudotime_evidence', 'evidence_count', 'evidence_tier', 'evidence_sources']

@@ -9,7 +9,7 @@ import pandas as pd
 import anndata as ad
 import scipy.sparse as sp
 
-from sctidy.monocle3_trajectory import run_monocle3_trajectory
+from sctidy.trajectory.monocle3_trajectory import run_monocle3_trajectory
 
 
 def fixture(n=60, g=120, seed=0):

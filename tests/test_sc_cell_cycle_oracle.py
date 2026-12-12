@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_cell_cycle import CC_GENES_2019, add_module_score, score_cell_cycle
+from sctidy.pp.cell_cycle import CC_GENES_2019, add_module_score, score_cell_cycle
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'seurat_cell_cycle' / 'fixture'
 pytestmark = pytest.mark.skipif(not (FIX / 'seurat_scores.tsv').exists(),

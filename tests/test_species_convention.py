@@ -10,8 +10,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._species import (DEFAULT_SPECIES, check_species, kegg_code, mouse_like,
-                             resolve_species, species_info)
+from sctidy.core._species import (
+    DEFAULT_SPECIES,
+    check_species,
+    kegg_code,
+    mouse_like,
+    resolve_species,
+    species_info,
+)
 
 MOUSE = ['Actb', 'Gapdh', 'Cd3e', 'Lyz2', 'Ptprc', 'Malat1', 'Rps3', 'Rpl5', 'Hba-a1', 'Hbb-bs',
          'mt-Co1', 'mt-Nd1', 'Cd19', 'Ms4a1', 'Nkg7']
@@ -66,7 +72,7 @@ def test_mouse_like_heuristic():
 
 
 def test_seurat_qc_metrics_guard_both_directions():
-    from sctidy.sc_qc import add_qc_metrics
+    from sctidy.qc.metrics import add_qc_metrics
     mouse, human = adata(MOUSE), adata(HUMAN)
     with pytest.warns(UserWarning, match=r"add_qc_metrics: species was not given.*species='mouse'") as caught:
         default = add_qc_metrics(mouse, source='X')
@@ -86,7 +92,7 @@ def test_seurat_qc_metrics_guard_both_directions():
 
 
 def test_qc_metrics_on_ensembl_ids_use_gene_symbols():
-    from sctidy.sc_qc import add_qc_metrics
+    from sctidy.qc.metrics import add_qc_metrics
     symbols = adata(HUMAN)
     ids = symbols.copy()
     ids.var['gene_name'] = ids.var_names.to_numpy()
@@ -104,7 +110,7 @@ def test_qc_metrics_on_ensembl_ids_use_gene_symbols():
 
 
 def test_split_by_ident_guard():
-    from sctidy.sc_sample_split import split_by_ident
+    from sctidy.qc.sample_split import split_by_ident
     import itertools
     a = adata(MOUSE)
     a.obs_names = [f'x_{"".join(b)}-1' for b in itertools.islice(itertools.product('ACGT', repeat=4), 20)]
@@ -123,7 +129,7 @@ def test_split_by_ident_guard():
 
 
 def test_cell_cycle_species():
-    from sctidy.sc_cell_cycle import CC_GENES_2019, score_cell_cycle
+    from sctidy.pp.cell_cycle import CC_GENES_2019, score_cell_cycle
     genes = list(CC_GENES_2019['s_genes'][:12]) + list(CC_GENES_2019['g2m_genes'][:12]) + HUMAN
     human = adata(genes)
     with warnings.catch_warnings():
@@ -148,8 +154,8 @@ def test_cell_cycle_species():
 
 
 def test_gene_id_conversion_guard(tmp_path):
-    from sctidy.gene_annotation_db import convert_gene_ids, convert_gene_ids_to_symbol
-    from sctidy.sc_features import annotate_sc_features
+    from sctidy.core.gene_annotation_db import convert_gene_ids, convert_gene_ids_to_symbol
+    from sctidy.pp.features import annotate_sc_features
     missing = tmp_path / 'absent.sqlite'
     # the guard runs before the database is opened
     with pytest.warns(UserWarning, match='convert_gene_ids: species was not given'):
@@ -184,8 +190,8 @@ def markers(genes):
 
 
 def test_ora_and_gsea_guard(monkeypatch):
-    from sctidy import _ora_data
-    from sctidy.overrepresentation import run_overrepresentation_analysis
+    from sctidy.stats import _ora_data
+    from sctidy.stats.overrepresentation import run_overrepresentation_analysis
     monkeypatch.setattr(_ora_data, '_map_symbols', lambda symbols, code: [])
     with pytest.warns(UserWarning, match='run_overrepresentation_analysis: species was not given'):
         assert run_overrepresentation_analysis(markers(MOUSE)).empty
@@ -195,13 +201,13 @@ def test_ora_and_gsea_guard(monkeypatch):
         run_overrepresentation_analysis(markers(HUMAN))
     with pytest.raises(ValueError, match="use species='human'"):
         run_overrepresentation_analysis(markers(HUMAN), species='hsa')
-    from sctidy.overrepresentation import add_enrichment_gene_symbols
+    from sctidy.stats.overrepresentation import add_enrichment_gene_symbols
     with pytest.raises(ValueError, match="use species='mouse'"):
         add_enrichment_gene_symbols(pd.DataFrame({'genes': ['1/2']}), species='mmu')
 
 
 def test_regulon_annotation_guard(monkeypatch):
-    from sctidy import sc_regulon_annotation as ra
+    from sctidy.regulon import annotation as ra
     regulons = {'Tf(+)': MOUSE}
     with pytest.warns(UserWarning) as caught:
         ra.annotate_pyscenic_regulons_go_kegg(regulons, enrichment_type='GO_BP',
@@ -212,8 +218,8 @@ def test_regulon_annotation_guard(monkeypatch):
 
 
 def test_cell_communication_guard():
-    from sctidy.sc_cellchat import infer_cellchat_communication
-    from sctidy.sc_cellphonedb import run_cellphonedb_statistical
+    from sctidy.communication.cellchat import infer_cellchat_communication
+    from sctidy.communication.cellphonedb import run_cellphonedb_statistical
     mouse = adata(MOUSE)
     mouse.obs['group'] = ['a', 'b'] * 10
     with pytest.warns(UserWarning, match='infer_cellchat_communication: species was not given'):

@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_anchor_transfer import find_transfer_anchors, transfer_anchor_labels
+from sctidy.annotation.anchor_transfer import find_transfer_anchors, transfer_anchor_labels
 
 rng = np.random.default_rng(712)
 features = [f'g{i:02}' for i in range(16)]

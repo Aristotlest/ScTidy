@@ -6,8 +6,8 @@ import sys
 import pandas as pd
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy.fastq_workflow import run_omics_workflow, run_omics_workflow_batch
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.fastq.omics_workflow import run_omics_workflow, run_omics_workflow_batch
+from sctidy.core.tidy_object import sctidy_object
 from test_spatial_fastq import inputs, executable, saw_inputs, synthetic_saw, PYTHON
 from test_spatial_io import fixture_10x, snapshot
 
@@ -303,8 +303,8 @@ def touch_pair(folder, sample, lanes=(1,), s=1):
 
 
 def test_find_fastq_paths_layouts(tmp_path):
-    from sctidy.fastq_workflow import find_fastq_paths
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.fastq.omics_workflow import find_fastq_paths
+    from sctidy.core.tidy_dict import sctidy_dict
     flat = tmp_path / 'flat'
     touch_pair(flat, 'donorB', lanes=(1, 2))
     touch_pair(flat, 'donorA', s=2)
@@ -323,7 +323,7 @@ def test_find_fastq_paths_layouts(tmp_path):
 
 
 def test_find_fastq_paths_rejects(tmp_path):
-    from sctidy.fastq_workflow import find_fastq_paths
+    from sctidy.fastq.omics_workflow import find_fastq_paths
     touch_pair(tmp_path / 'a', 'x')
     touch_pair(tmp_path / 'b', 'x')
     with pytest.raises(ValueError, match="sample 'x' has FASTQ files in two folders"):
@@ -346,9 +346,9 @@ def test_find_fastq_paths_rejects(tmp_path):
 
 
 def test_fastq_dict_batch_then_load_samples_chain(tmp_path):
-    from sctidy.fastq_workflow import find_fastq_paths
-    from sctidy.object_io import load_samples
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.fastq.omics_workflow import find_fastq_paths
+    from sctidy.io.object_io import load_samples
+    from sctidy.core.tidy_dict import sctidy_dict
     kw = batch_inputs(tmp_path)
     fastq_dir = kw.pop('fastq_dir')
     fastqs = find_fastq_paths(fastq_dir, platform='10x_chromium')

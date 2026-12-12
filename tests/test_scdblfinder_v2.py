@@ -4,7 +4,7 @@ import importlib.util
 import pytest
 from scipy import sparse
 from scipy.stats import binom
-from sctidy._scdblfinder import _cxds
+from sctidy.qc._scdblfinder import _cxds
 
 needs_xgboost = pytest.mark.skipif(importlib.util.find_spec('xgboost') is None, reason='optional xgboost backend not installed')
 
@@ -29,7 +29,7 @@ def test_cxds_constant_and_stored_zeros():
     assert np.isfinite(_cxds(x,2)).all()
 
 def test_simulation_shared_quarter_poisson_subset():
-    from sctidy._scdblfinder import _simulate, VERSION
+    from sctidy.qc._scdblfinder import _simulate, VERSION
     if VERSION.endswith('S1'):return
     x=sparse.eye(40,format='csr')*100
     z,a,b=_simulate(x,200,np.random.default_rng(71))
@@ -41,16 +41,16 @@ def test_simulation_shared_quarter_poisson_subset():
     assert (x!=sparse.eye(40,format='csr')*100).nnz==0
 
 def test_abundance_selection_not_variance():
-    from sctidy._scdblfinder import _select_features, VERSION
+    from sctidy.qc._scdblfinder import _select_features, VERSION
     if VERSION.endswith(('S1','S2')):return
     x=sparse.csr_matrix([[10,0,2,0],[10,8,2,0],[10,0,2,1],[10,8,2,0]])
     np.testing.assert_array_equal(_select_features(x,3),[0,1,2])
     np.testing.assert_array_equal(_select_features(x,3,np.array([0,0,1,1])),[0,1,2])
 
 def test_exact_neighbors_all_ties():
-    from sctidy._scdblfinder import VERSION
+    from sctidy.qc._scdblfinder import VERSION
     if not VERSION.endswith(('S4', 'S5')):return
-    from sctidy._scdblfinder import _exact_neighbors,_knn_features
+    from sctidy.qc._scdblfinder import _exact_neighbors, _knn_features
     x=np.array([[0.,0.],[0.,0.],[1.,0.],[-1.,0.],[0.,1.],[0.,-1.]])
     d,idx=_exact_neighbors(x,3,1)
     from scipy.spatial.distance import cdist
@@ -65,7 +65,7 @@ def test_exact_neighbors_all_ties():
     assert (f[:10,2:]==0).all()
 
 def test_stable_threshold_sd_strict_training_and_final_ties():
-    from sctidy._scdblfinder import _threshold
+    from sctidy.qc._scdblfinder import _threshold
     scores=np.array([.2,.5,.5,.9]); include=np.ones(4,bool)
     th,d=_threshold(scores,2,.1,include,raw_rate=.2,sd_rate_fraction=.3,strict=True)
     assert d['sd_rate_fraction']==.3 and d['strict_exclusion'] is True
@@ -83,7 +83,7 @@ def test_fixed_exclusion_cap_boundary():
 
 @needs_xgboost
 def test_training_trace_and_parameter_contract():
-    from sctidy._scdblfinder import _score_library
+    from sctidy.qc._scdblfinder import _score_library
     from scipy import sparse
     rng=np.random.default_rng(91); x=sparse.csr_matrix(rng.poisson(2,size=(48,18)))
     scores,th,d=_score_library(x,rate=.08,clusters=None,n_features=18,n_components=5,
@@ -100,7 +100,7 @@ def test_training_trace_and_parameter_contract():
 
 @needs_xgboost
 def test_final_fit_failure_is_not_silently_fallback():
-    from sctidy._scdblfinder import _score_library
+    from sctidy.qc._scdblfinder import _score_library
     from scipy import sparse
     from unittest.mock import patch
     import xgboost
@@ -115,7 +115,7 @@ def test_final_fit_failure_is_not_silently_fallback():
 
 @needs_xgboost
 def test_actual_training_exclusion_reentry_and_ties():
-    from sctidy import _scdblfinder as backend
+    from sctidy.qc import _scdblfinder as backend
     from unittest.mock import patch
     n,na=60,60
     x=sparse.csr_matrix(np.random.default_rng(94).poisson(2,size=(n,18)))
@@ -146,7 +146,7 @@ def test_actual_training_exclusion_reentry_and_ties():
 
 @needs_xgboost
 def test_actual_strict_exclusion_equality_without_cap():
-    from sctidy import _scdblfinder as backend
+    from sctidy.qc import _scdblfinder as backend
     from unittest.mock import patch
     x=sparse.csr_matrix(np.random.default_rng(95).poisson(2,size=(60,18)))
     values=np.r_[np.full(50,.5),np.full(10,.9),np.full(60,.8)]
@@ -164,7 +164,7 @@ def test_actual_strict_exclusion_equality_without_cap():
 def test_assessable_library_with_fewer_cells_than_features():
     # Regression (2026-11-28, J293t-dm 500 cells): svds uses the adjoint path when cells < features;
     # (n, 1) columns used to broadcast the centring term into a matrix and crash.
-    from sctidy._scdblfinder import _assessable
+    from sctidy.qc._scdblfinder import _assessable
     rng = np.random.default_rng(0)
     x = sparse.csr_matrix(rng.poisson(rng.lognormal(0, 1, (40, 120))).astype(float))
     assert _assessable(x, np.arange(120)) == ''

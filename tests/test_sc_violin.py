@@ -7,7 +7,11 @@ from anndata import AnnData
 from scipy.sparse import csr_matrix
 from scipy.stats import mannwhitneyu
 from pandas.testing import assert_frame_equal
-from sctidy.expression_violin import prepare_sc_violin as prepare, compare_sc_violin_groups, plot_sc_violin as plot
+from sctidy.plotting.expression_violin import (
+    prepare_sc_violin as prepare,
+    compare_sc_violin_groups,
+    plot_sc_violin as plot,
+)
 
 
 def data(sparse=False):

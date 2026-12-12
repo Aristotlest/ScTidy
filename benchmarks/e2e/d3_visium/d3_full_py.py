@@ -70,7 +70,7 @@ def git_state():
 
 
 def read_spatial(V):
-    from sctidy.spatial_io import read_visium
+    from sctidy.io.spatial_io import read_visium
     a = read_visium(V / 'extracted', sample_id='anterior1', matrix_file=V / H5,
                     positions_file=V / 'extracted/spatial/tissue_positions_list.csv')
     with h5py.File(V / H5, 'r') as f:
@@ -98,11 +98,12 @@ def read_reference(R):
 def main(V, REF, OUT, SEED, full_diag):
     fp_start, git = sctidy_fingerprint(), git_state()
     import sctidy
-    from sctidy.sc_workflow import set_workflow
-    from sctidy.sc_sctransform import run_sctransform
-    from sctidy.dimensionality import run_pca
-    from sctidy.dimensionality import build_neighbors, find_clusters
-    from sctidy.spatial_deconvolution import run_rctd
+    from sctidy.workflows.samples_workflow import set_workflow
+    from sctidy.pp.sctransform import run_sctransform
+    from sctidy.pp.dimensionality import run_pca
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
+    from sctidy.spatial.deconvolution import run_rctd
     OUT.mkdir(parents=True, exist_ok=False)
     tm = {}; t0 = t = time.time()
     a = read_spatial(V)

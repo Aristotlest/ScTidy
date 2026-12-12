@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
 
 
 def fixture():

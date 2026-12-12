@@ -9,7 +9,7 @@ if sys.argv[1:2] in (['-h'], ['--help']) or len(sys.argv) - 1 != 3:  # usage gua
 import numpy as np, pandas as pd, scipy.io, scipy.sparse as sp, anndata as ad
 sys.path.insert(0, str(Path(__file__).resolve().parents[3])); sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'd2_ifnb'))  # r_make_unique source
 from d2_full_py_v2 import r_make_unique
-from sctidy.sc_doublets import run_scdblfinder
+from sctidy.qc.doublets import run_scdblfinder
 D, OUT, LIB = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]; OUT.mkdir(parents=True, exist_ok=True)
 genes = np.array(r_make_unique(pd.read_csv(D / 'GSE96583_batch2.genes.tsv.gz', sep='\t', header=None, keep_default_na=False)[1].astype(str).tolist()))
 mats, names = [], []

@@ -1,4 +1,4 @@
-# R oracle for sctidy/_qvalue.py and sctidy/_smooth_spline.py.
+# R oracle for sctidy/_r/qvalue.py and sctidy/_r/smooth_spline.py.
 #
 # Run (R 4.6.2 trial env, qvalue 2.46.0, enrichit 0.2.7):
 #   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \

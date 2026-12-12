@@ -9,7 +9,7 @@ os.environ.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS
 import argparse
 import pandas as pd
 from plotnine import ggplot, aes, geom_segment, geom_point, theme_bw, labs
-from sctidy.monocle2_ica_ordering import order_monocle2_ica_cells
+from sctidy.trajectory.monocle2_ica_ordering import order_monocle2_ica_cells
 
 
 def main():

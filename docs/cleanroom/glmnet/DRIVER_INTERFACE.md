@@ -18,7 +18,7 @@ This file was written by the maintainer. It is the only description of scTidy's 
 - **`fit_glmnet_binomial(...)`**: see below.
 - **`cv_glmnet_binomial(...)`**: see below.
 
-The per-lambda solver already exists and must be used, not rewritten. It lives in `sctidy/_glmnet_irls.py`, a module produced by an earlier clean-room stage:
+The per-lambda solver already exists and must be used, not rewritten. It lives in `sctidy/_r/glmnet_irls.py`, a module produced by an earlier clean-room stage:
 
 - `binomial_null_deviance(y, w, intercept, pmin)`
 - `binomial_deviance(...)`

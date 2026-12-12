@@ -5,12 +5,12 @@ import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 
-from sctidy.monocle2_plotting import plot_monocle2_gene_trends
-from sctidy.sc_regulon_auc_plotting import plot_pyscenic_auc
-from sctidy.sc_regulon_auc_plotting import prepare_pyscenic_auc
-from sctidy.sc_regulon_group_plotting import plot_pyscenic_auc_by_group, prepare_pyscenic_auc_by_group
-from sctidy.sc_regulon_plotting import plot_pyscenic_sample_diagnostics
-from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
+from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
+from sctidy.regulon.auc_plotting import plot_pyscenic_auc
+from sctidy.regulon.auc_plotting import prepare_pyscenic_auc
+from sctidy.regulon.group_plotting import plot_pyscenic_auc_by_group, prepare_pyscenic_auc_by_group
+from sctidy.regulon.plotting import plot_pyscenic_sample_diagnostics
+from sctidy.regulon.specificity import summarize_pyscenic_auc
 
 NAME_ERROR = 'facet_column must name one existing metadata column'
 LABEL_ERROR = 'facet_column must contain non-missing, non-blank categorical labels'

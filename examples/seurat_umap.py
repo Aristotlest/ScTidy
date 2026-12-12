@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 from anndata import AnnData
-from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
+from sctidy.plotting.embedding_plotting import prepare_umap, plot_umap
 
 adata = AnnData(
     np.array([[0.], [1.], [2.], [3.], [4.], [5.]]),

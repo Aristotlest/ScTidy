@@ -219,8 +219,8 @@ def _edges(frame):
 
 @pytest.mark.parametrize('method', ['grnboost2', 'genie3'])
 def test_grn_importances_match_arboreto(oracle, method):
-    from sctidy._grn_native import infer_network
-    from sctidy.sc_regulon_inference import run_pyscenic_grn
+    from sctidy.regulon._grn_native import infer_network
+    from sctidy.regulon.inference import run_pyscenic_grn
     data, out = oracle
     x, tfs = data['grn']['x'], data['grn']['tfs']
     tf, target, importance = infer_network(x.to_numpy(), list(x.columns), tfs, method=method, seed=SEED)
@@ -242,8 +242,8 @@ def test_grn_importances_match_arboreto(oracle, method):
 
 
 def test_aucell_matches_pyscenic(oracle):
-    from sctidy._ctxcore_native import Regulon
-    from sctidy._pyscenic_native import aucell
+    from sctidy.regulon._ctxcore_native import Regulon
+    from sctidy.regulon._pyscenic_native import aucell
     data, out = oracle
     sigs = [Regulon(name=n, transcription_factor=tf, gene2weight=g2w) for n, tf, g2w in data['aucell']['signatures']]
     worst = 0.0
@@ -265,9 +265,13 @@ def test_aucell_matches_pyscenic(oracle):
 
 @pytest.mark.parametrize('case', sorted(CTX_CASES))
 def test_modules_motif_enrichment_and_regulons_match_pyscenic(oracle, case):
-    from sctidy._ctxcore_native import FeatherRankingDatabase
-    from sctidy._pyscenic_native import (df2regulons, load_motif_annotations, modules_from_adjacencies,
-                                         prune2df)
+    from sctidy.regulon._ctxcore_native import FeatherRankingDatabase
+    from sctidy.regulon._pyscenic_native import (
+        df2regulons,
+        load_motif_annotations,
+        modules_from_adjacencies,
+        prune2df,
+    )
     data, out = oracle
     ctx, kw, expected = data['ctx'], CTX_CASES[case], out['ctx'][case]
     modules = modules_from_adjacencies(
@@ -308,7 +312,7 @@ def test_modules_motif_enrichment_and_regulons_match_pyscenic(oracle, case):
 
 
 def test_public_cistarget_wrappers_match_pyscenic(oracle):
-    from sctidy.sc_regulon_cistarget import finalize_pyscenic_regulons, run_pyscenic_cistarget
+    from sctidy.regulon.cistarget import finalize_pyscenic_regulons, run_pyscenic_cistarget
     data, out = oracle
     ctx, kw = data['ctx'], CTX_CASES['default_like']
     import warnings

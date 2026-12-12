@@ -5,11 +5,11 @@ import pandas as pd
 import anndata as ad
 from scipy import sparse
 from plotnine import ggplot, theme, labs
-from sctidy.sc_markers import find_all_markers, summarize_marker_consistency
-from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
-from sctidy.sc_annotation import annotate_cells_manual
-from sctidy.sample_analysis import summarize_composition
-from sctidy.visualization import summarize_expression
+from sctidy.annotation.markers import find_all_markers, summarize_marker_consistency
+from sctidy.plotting.dotplot import prepare_dotplot, plot_dotplot
+from sctidy.annotation.manual_labels import annotate_cells_manual
+from sctidy.stats.sample_analysis import summarize_composition
+from sctidy.plotting.visualization import summarize_expression
 
 
 def fixture(dense=False):
@@ -139,7 +139,7 @@ class BackendAndSymbolTests(unittest.TestCase):
 class HistoricalAnnotationIsolationTests(unittest.TestCase):
     def test_consecutive_copy_and_overwrite_detach_historical_evidence(self):
         import pickle
-        from sctidy.sc_tidy_object import sctidy_object
+        from sctidy.core.tidy_object import sctidy_object
         for wrapped in (False, True):
             for overwrite in (False, True):
                 with self.subTest(wrapped=wrapped, overwrite=overwrite):

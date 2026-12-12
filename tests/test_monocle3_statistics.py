@@ -3,9 +3,22 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from anndata import AnnData
-from sctidy.monocle3_graph_test import run_monocle3_graph_test, compute_monocle3_graph_weights, compute_monocle3_spatial_statistic
-from sctidy.monocle3_models import fit_monocle3_models, get_monocle3_coefficient_table, compare_monocle3_models, evaluate_monocle3_fits, predict_monocle3_models
-from sctidy.monocle3_gene_modules import aggregate_monocle3_gene_expression, find_monocle3_gene_modules
+from sctidy.trajectory.monocle3_graph_test import (
+    run_monocle3_graph_test,
+    compute_monocle3_graph_weights,
+    compute_monocle3_spatial_statistic,
+)
+from sctidy.trajectory.monocle3_models import (
+    fit_monocle3_models,
+    get_monocle3_coefficient_table,
+    compare_monocle3_models,
+    evaluate_monocle3_fits,
+    predict_monocle3_models,
+)
+from sctidy.trajectory.monocle3_gene_modules import (
+    aggregate_monocle3_gene_expression,
+    find_monocle3_gene_modules,
+)
 
 
 def fixture(n=80, p=24):
@@ -175,9 +188,13 @@ def test_aggregate_matches_r_aggregate_gene_expression():
 
 
 def test_linear_end_to_end():
-    from sctidy.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
-    from sctidy.monocle3_clustering import cluster_monocle3_cells
-    from sctidy.monocle3_trajectory import learn_monocle3_graph, order_monocle3_cells, plot_monocle3_graph
+    from sctidy.trajectory.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
+    from sctidy.trajectory.monocle3_clustering import cluster_monocle3_cells
+    from sctidy.trajectory.monocle3_trajectory import (
+        learn_monocle3_graph,
+        order_monocle3_cells,
+        plot_monocle3_graph,
+    )
     a = fixture(70, 24)
     del a.obs['monocle3_size_factor']
     b = preprocess_monocle3_cds(a, source='layer:counts', n_dims=6, random_seed=17)
@@ -224,8 +241,8 @@ from scipy.optimize import linprog
 first = linprog(np.zeros(2), A_ub=np.array([[1., 1.]]), b_ub=np.array([1.]),
                 bounds=[(None, None)]*2, method='highs')
 assert first.status == 0, first.message
-from sctidy import _sct_glmgampoi_design
-from sctidy.monocle2_models import _separated
+from sctidy._kernels import sct_glmgampoi_design as _sct_glmgampoi_design
+from sctidy.trajectory.monocle2_models import _separated
 q = np.c_[np.ones(6), np.repeat([1., 0.], 3)]  # group with all-zero counts is separated
 assert _sct_glmgampoi_design._separated(np.array([0., 0., 0., 2., 3., 4.]), q)
 assert not _sct_glmgampoi_design._separated(np.array([0., 2., 0., 3., 0., 4.]), q)
@@ -233,7 +250,7 @@ x = np.linspace(-1, 1, 8); X = np.c_[np.ones(8), x]
 assert _separated(X, (x > 0).astype(float), np.ones(8))
 assert not _separated(X, np.array([0., 1., 0., 1., 1., 0., 1., 0.]), np.ones(8))
 import test_monocle3_statistics as t
-from sctidy.monocle3_models import fit_monocle3_models
+from sctidy.trajectory.monocle3_models import fit_monocle3_models
 binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', source='layer:binary',
                              expression_family='binomial')
 assert binary['table'].loc['g0', 'reason'] == 'complete_or_quasi_separation', binary['table'].loc['g0', 'reason']
@@ -257,7 +274,8 @@ def test_separation_detected_after_default_highs_call():
 @pytest.mark.parametrize('status', [1, 3, 4])
 def test_separation_solver_failure_is_explicit(monkeypatch, status):
     from scipy.optimize import OptimizeResult
-    from sctidy import monocle2_models, _sct_glmgampoi_design
+    from sctidy.trajectory import monocle2_models
+    from sctidy._kernels import sct_glmgampoi_design as _sct_glmgampoi_design
     fake = OptimizeResult(status=status, success=False, fun=None, message=f'forced status {status}')
     monkeypatch.setattr(monocle2_models, 'linprog', lambda *args, **kwargs: fake)
     monkeypatch.setattr(_sct_glmgampoi_design, 'linprog', lambda *args, **kwargs: fake)
@@ -280,7 +298,7 @@ def test_separation_solver_failure_is_explicit(monkeypatch, status):
 
 def test_separation_solver_status_mapping(monkeypatch):
     from scipy.optimize import OptimizeResult
-    from sctidy import monocle2_models
+    from sctidy.trajectory import monocle2_models
     x = np.linspace(-1, 1, 8); X = np.c_[np.ones(8), x]; y = (x > 0).astype(float)
     for status, expected in ((0, True), (2, False)):
         fake = OptimizeResult(status=status, success=status == 0, message='forced')

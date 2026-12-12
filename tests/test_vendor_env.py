@@ -11,8 +11,8 @@ import tarfile
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy import _vendor_env as ve
-from sctidy import spatial_fastq as sf
+from sctidy._utils import vendor_env as ve
+from sctidy.fastq import spatial_fastq as sf
 from test_spatial_fastq import inputs, FAKE_SECRET, PYTHON
 from test_spatial_io import fixture_10x
 

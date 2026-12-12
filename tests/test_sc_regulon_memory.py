@@ -7,9 +7,9 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy._regulon_memory import dense_bytes, expression_preflight
-from sctidy.sc_regulon_inference import run_pyscenic_aucell, run_pyscenic_grn
-from sctidy.sc_regulon_cistarget import run_pyscenic_cistarget
+from sctidy.regulon._memory import dense_bytes, expression_preflight
+from sctidy.regulon.inference import run_pyscenic_aucell, run_pyscenic_grn
+from sctidy.regulon.cistarget import run_pyscenic_cistarget
 
 
 class Noncopyable:
@@ -43,7 +43,7 @@ class MemoryTests(unittest.TestCase):
 
         def guarded_import(name, *args, **kwargs):
             if name.split('.')[0] in {'pyscenic', 'ctxcore', 'dask', 'distributed', 'arboreto', 'pyarrow'} \
-                    or name in {'sctidy._grn_native', 'sctidy._pyscenic_native', 'sctidy._ctxcore_native'}:
+                    or name in {'sctidy.regulon._grn_native', 'sctidy.regulon._pyscenic_native', 'sctidy.regulon._ctxcore_native'}:
                 raise AssertionError('native import before gate')
             return original_import(name, *args, **kwargs)
 

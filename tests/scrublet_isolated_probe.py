@@ -28,7 +28,7 @@ importlib.metadata.version = version
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_doublets import run_scrublet, remove_doublets
+from sctidy.qc.doublets import run_scrublet, remove_doublets
 from sctidy._vendor.scrublet import Scrublet
 from sctidy._vendor.scrublet._annoy import AnnoyIndex
 

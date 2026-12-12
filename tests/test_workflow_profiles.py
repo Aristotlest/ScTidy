@@ -6,13 +6,14 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from sctidy.dimensionality import build_neighbors, find_clusters, run_pca
-from sctidy.history import get_history, methods_text
-from sctidy.sc_markers import find_all_markers
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_workflow import get_workflow, run_samples_integration, set_workflow
-from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
+from sctidy.pp.dimensionality import build_neighbors, run_pca
+from sctidy.clustering.graph_clusters import find_clusters
+from sctidy.core.history import get_history, methods_text
+from sctidy.annotation.markers import find_all_markers
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.workflows.samples_workflow import get_workflow, run_samples_integration, set_workflow
+from sctidy.pp.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
 
 
 def _counts(n_obs=90, n_vars=40, seed=0):
@@ -131,7 +132,7 @@ def test_sample_mapping_workflow_reaches_the_merged_object():
     assert isinstance(chosen, sctidy_dict)
     assert chosen.get_workflow() == 'seurat_default' and samples.get_workflow() == 'sctidy'
     assert all(isinstance(v, sctidy_object) for v in chosen.values())
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     merged = _merge_samples(chosen, 'sample_id')
     assert get_workflow(merged) == 'seurat_default'
     mixed = {'s1': set_workflow(_counts(seed=1), 'scanpy_default'), 's2': _counts(seed=2)}
@@ -153,7 +154,7 @@ def test_methods_text_names_the_workflow(embedded):
 
 def _read(tmp_path, adata, name, **options):
     import warnings
-    from sctidy.object_io import read_sc_object
+    from sctidy.io.object_io import read_sc_object
     path = tmp_path / f'{name}.h5ad'
     adata.write_h5ad(path)
     with warnings.catch_warnings(record=True) as caught:
@@ -229,7 +230,7 @@ def test_reader_keeps_a_saved_profile_and_explicit_workflow_wins(tmp_path):
     saved = tmp_path / 'saved.h5ad'
     set_workflow(first.adata, 'scanpy_default', inplace=True)
     first.adata.write_h5ad(saved)
-    from sctidy.object_io import read_sc_object
+    from sctidy.io.object_io import read_sc_object
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter('error')
@@ -268,7 +269,7 @@ def test_scanpy_default_samples_integrate_on_the_scanpy_route():
     assert record['route'] == 'scanpy' and record['hvg_batch_combine'] == 'scanpy'
     assert list(record['vars_to_regress']) == []
     assert 'dispersions_norm' in a.var and 'variances_norm' not in a.var   # Scanpy dispersion rule
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     expected = normalize_log1p(_merge_samples(samples, 'sample_id'), source='layer:counts',
                                route='scanpy')
     assert np.allclose(a.layers['lognorm'].toarray(), expected.layers['lognorm'].toarray())

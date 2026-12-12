@@ -5,7 +5,7 @@ expected strings are R's own as.character() output (identical in R 4.6.2). No R 
 """
 import base64
 
-from sctidy._rds_reader import read_rds
+from sctidy.io._rds_reader import read_rds
 
 _RDS = {
     'wrap_real': 'H4sIAAAAAAAAA4vgYmBgYGZgYWFmYGYFMhlYQ0PcdC2AjHdAzATEjAwsDJxAmrO8KLEgvig1MQdNgiUpsTgVKsYLFmdg4APif1AxEJvZ/gMDGDgwQGkeBhjghZsHwf8A5HAFkJQAAAA=',

@@ -34,7 +34,7 @@ carry the native annotation provenance. This is not a full Seurat implementation
 ## AnnData current-axis renaming
 
 ```python
-from sctidy.gene_annotation_db import convert_gene_ids_to_symbol
+from sctidy.core.gene_annotation_db import convert_gene_ids_to_symbol
 renamed = convert_gene_ids_to_symbol(
     adata, species='human', from_type='auto', ambiguous='keep',
     db_path=None, inplace=False, reference_policy='error',

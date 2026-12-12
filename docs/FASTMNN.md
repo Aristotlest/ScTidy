@@ -1,7 +1,7 @@
 # Native batchelor 1.30.0 fastMNN / reducedMNN (batches 9, 11)
 
 ```python
-from sctidy.sc_fastmnn import run_fastmnn
+from sctidy.integration.fastmnn import run_fastmnn
 
 run_fastmnn(data, *, batch_column, source=None, reduction=None, features=None,
             k=20, prop_k=None, cos_norm=True, n_dist=3, n_comps=50, weights=None,
@@ -147,8 +147,8 @@ points tied at the k-th distance). On continuous data both give identical MNN
 pairs and corrections (every non-tie oracle configuration; ifnb probe below).
 
 * `'kmknn'` (default) = R's default `BNPARAM = KmknnParam()`, ported from the
-  installed BiocNeighbors 2.8.0 / assorthead 1.8.0 C++ (`sctidy/_knncolle_kmknn.py`,
-  `sctidy/_mt19937_64.py`): `ceil(sqrt(n))` k-means centres from
+  installed BiocNeighbors 2.8.0 / assorthead 1.8.0 C++ (`sctidy/_r/knncolle_kmknn.py`,
+  `sctidy/_r/mt19937_64.py`): `ceil(sqrt(n))` k-means centres from
   `InitializeKmeanspp` (`std::mt19937_64` seeded 6523, aarand
   `standard_uniform`) refined by `RefineHartiganWong` (10 iterations, 50
   quick-transfer iterations; vantage-point tree `QuickSearch` with libstdc++

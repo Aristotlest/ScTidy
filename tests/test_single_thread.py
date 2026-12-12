@@ -7,6 +7,8 @@ import sys
 import threading
 from pathlib import Path
 
+import _package
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -16,9 +18,9 @@ import anndata as ad
 import numba
 from threadpoolctl import threadpool_info, threadpool_limits
 
-from sctidy import _threads
-from sctidy._threads import require_single_thread, single_thread, single_threaded
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import _threads
+from sctidy.core._threads import require_single_thread, single_thread, single_threaded
+from sctidy.core.tidy_object import sctidy_object
 
 
 def pool_threads():
@@ -37,7 +39,7 @@ def two_threads():
 
 
 def test_decorated_public_function_runs_single_threaded(two_threads):
-    from sctidy import fastq_resources
+    from sctidy.fastq import resources as fastq_resources
     seen = {}
     original = fastq_resources._available_cpus
 
@@ -101,8 +103,8 @@ def test_other_threads_keep_their_numba_setting(two_threads):
 
 
 def test_signatures_and_metadata_preserved():
-    from sctidy.velocity_analysis import run_velocity
-    from sctidy.fastq_resources import resolve_fastq_resources
+    from sctidy.trajectory.velocity_analysis import run_velocity
+    from sctidy.fastq.resources import resolve_fastq_resources
     for fn in (run_velocity, resolve_fastq_resources, sctidy_object.run_velocity):
         assert hasattr(fn, '__wrapped__')
         assert inspect.signature(fn) == inspect.signature(fn.__wrapped__)
@@ -143,20 +145,20 @@ def _cases():
     bulk = pd.DataFrame(np.arange(1, 13, dtype=float).reshape(3, 4), index=['A', 'B', 'C'], columns=list('wxyz'))
     rank = pd.Series(np.linspace(1, -1, 20), index=[f'G{i}' for i in range(20)])
     return [
-        ('sc_doublets', 'run_scdblfinder', 'n_jobs', lambda f, v: f(None, source='X', library_column='lib', n_jobs=v)),
-        ('velocity_analysis', 'run_velocity', 'n_jobs', lambda f, v: f(_adata(), n_jobs=v)),
-        ('velocity_analysis', 'run_velocity_batch', 'n_jobs', lambda f, v: f({'a': _adata(), 'b': _adata()}, n_jobs=v)),
-        ('cellrank_analysis', 'run_cellrank_transition', 'n_jobs', lambda f, v: f(_adata(), n_jobs=v)),
-        ('cellrank_analysis', 'run_cellrank_fate', 'n_jobs', lambda f, v: f(_adata(), terminal_states=['x'], n_jobs=v)),
-        ('ucell_scoring', 'add_ucell_score', 'n_jobs', lambda f, v: f(_adata(), signatures={'s': ['G1']}, n_jobs=v)),
-        ('ucell_scoring', 'score_ucell_bulk', 'n_jobs', lambda f, v: f(bulk, signatures={'s': ['A']}, n_jobs=v)),
-        ('sc_regulon_inference', 'run_pyscenic_grn', 'n_jobs',
+        ('qc.doublets', 'run_scdblfinder', 'n_jobs', lambda f, v: f(None, source='X', library_column='lib', n_jobs=v)),
+        ('trajectory.velocity_analysis', 'run_velocity', 'n_jobs', lambda f, v: f(_adata(), n_jobs=v)),
+        ('trajectory.velocity_analysis', 'run_velocity_batch', 'n_jobs', lambda f, v: f({'a': _adata(), 'b': _adata()}, n_jobs=v)),
+        ('trajectory.cellrank_analysis', 'run_cellrank_transition', 'n_jobs', lambda f, v: f(_adata(), n_jobs=v)),
+        ('trajectory.cellrank_analysis', 'run_cellrank_fate', 'n_jobs', lambda f, v: f(_adata(), terminal_states=['x'], n_jobs=v)),
+        ('pp.ucell_scoring', 'add_ucell_score', 'n_jobs', lambda f, v: f(_adata(), signatures={'s': ['G1']}, n_jobs=v)),
+        ('pp.ucell_scoring', 'score_ucell_bulk', 'n_jobs', lambda f, v: f(bulk, signatures={'s': ['A']}, n_jobs=v)),
+        ('regulon.inference', 'run_pyscenic_grn', 'n_jobs',
          lambda f, v: f(_expression(), tf_names=['TF_A'], expression_scale='counts', n_jobs=v)),
-        ('sc_regulon_cistarget', 'run_pyscenic_cistarget', 'n_jobs',
+        ('regulon.cistarget', 'run_pyscenic_cistarget', 'n_jobs',
          lambda f, v: f(_expression(), grn_adj, ranking_paths=['x.feather'], motif_annotations_path='m.tbl',
                         expression_scale='counts', n_jobs=v)),
-        ('preranked_gsea', 'run_preranked_gsea', 'n_jobs', lambda f, v: f(rank, gene_sets={'s': ['G1', 'G2']}, n_jobs=v)),
-        ('gsva_analysis', 'run_gsva', 'n_jobs', lambda f, v: f(bulk, gene_sets={'s': ['A', 'B']}, n_jobs=v)),
+        ('stats.preranked_gsea', 'run_preranked_gsea', 'n_jobs', lambda f, v: f(rank, gene_sets={'s': ['G1', 'G2']}, n_jobs=v)),
+        ('stats.gsva_analysis', 'run_gsva', 'n_jobs', lambda f, v: f(bulk, gene_sets={'s': ['A', 'B']}, n_jobs=v)),
     ]
 
 
@@ -166,7 +168,7 @@ def _cellphonedb_case(f, v):
              database_zip='db.zip', n_permutations=60, n_jobs=v)
 
 
-CASES = _cases() + [('sc_cellphonedb', 'run_cellphonedb_statistical', 'n_jobs', _cellphonedb_case)]
+CASES = _cases() + [('communication.cellphonedb', 'run_cellphonedb_statistical', 'n_jobs', _cellphonedb_case)]
 
 
 @pytest.mark.parametrize('module,name,parameter,call', CASES, ids=[f'{c[0]}.{c[1]}' for c in CASES])
@@ -192,7 +194,7 @@ def test_worker_parameter_rejects_two_accepts_one(monkeypatch, module, name, par
 
 
 def test_aucell_rejects_two_accepts_one():
-    from sctidy.sc_regulon_inference import run_pyscenic_aucell as fn
+    from sctidy.regulon.inference import run_pyscenic_aucell as fn
     x = pd.DataFrame([np.arange(20, 0, -1), np.arange(1, 21), np.ones(20)], index=['c1', 'c2', 'c3'],
                      columns=[f'g{i}' for i in range(20)])
     regulons = pd.DataFrame({'regulon': ['TF(+)'] * 5, 'tf': ['TF'] * 5,
@@ -235,17 +237,17 @@ def test_linprog_calls_have_no_threads_option():
 _HIGHS_UNDER_SINGLE_THREAD = """
 import numpy as np
 from scipy.optimize import linprog
-from sctidy._threads import single_thread
+from sctidy.core._threads import single_thread
 with single_thread():
     first = linprog(np.zeros(2), A_ub=np.array([[1., 1.]]), b_ub=np.array([1.]),
                     bounds=[(None, None)]*2, method='highs')
 assert first.status == 0, first.message
-from sctidy.monocle2_models import _separated
+from sctidy.trajectory.monocle2_models import _separated
 x = np.linspace(-1, 1, 8); X = np.c_[np.ones(8), x]
 assert _separated(X, (x > 0).astype(float), np.ones(8))
 assert not _separated(X, np.array([0., 1., 0., 1., 1., 0., 1., 0.]), np.ones(8))
 import test_monocle3_statistics as t
-from sctidy.monocle3_models import fit_monocle3_models
+from sctidy.trajectory.monocle3_models import fit_monocle3_models
 binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', source='layer:binary',
                              expression_family='binomial')
 assert binary['table'].loc['g0', 'reason'] == 'complete_or_quasi_separation', binary['table'].loc['g0', 'reason']
@@ -267,16 +269,13 @@ def test_public_functions_with_worker_parameters_are_single_threaded():
     # AST scan: every public module-level function with an ``n_jobs`` parameter is wrapped,
     # so its worker parameter cannot start a parallel pool outside the single-thread scope.
     import ast
-    root = Path(__file__).resolve().parents[1] / 'sctidy'
     missing = []
-    for path in sorted(root.glob('*.py')):
-        if path.name.startswith('_'):
-            continue
+    for path in _package.source_files(private=False):
         for node in ast.parse(path.read_text(encoding='utf-8')).body:
             if not isinstance(node, ast.FunctionDef) or node.name.startswith('_'):
                 continue
             names = {a.arg for a in node.args.args + node.args.kwonlyargs}
             decorators = {ast.unparse(d).split('(')[0].split('.')[-1] for d in node.decorator_list}
             if 'n_jobs' in names and 'single_threaded' not in decorators:
-                missing.append(f'{path.stem}.{node.name}')
+                missing.append(f'{_package.module_name(path)}.{node.name}')
     assert not missing, missing

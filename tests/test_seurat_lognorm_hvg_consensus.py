@@ -12,8 +12,8 @@ import pandas as pd
 import pytest
 from scipy import io, sparse
 
-from sctidy import scanpy_workflow as w
-from sctidy.sc_markers import _presto_pvalues
+from sctidy.pp import scanpy_workflow as w
+from sctidy.annotation.markers import _presto_pvalues
 
 FIX = Path(__file__).resolve().parent / 'fixtures'
 CC = FIX / 'seurat_cell_cycle' / 'fixture'

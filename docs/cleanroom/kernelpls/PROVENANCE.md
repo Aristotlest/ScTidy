@@ -6,7 +6,7 @@
   `tools::Rd2txt`), to confirm the `center=` argument and output names.
 
 ## Isolation statement
-- Not opened/printed/grepped/diffed: any `_scslide_core.py` (scTidy tree,
+- Not opened/printed/grepped/diffed: any `stats/_scslide_core.py` (scTidy tree,
   the temporary scTidy snapshot, backups, tarballs), anything in the separate glmnet source-audit directory,
   docs/REGULON_RESPONSE_AND_ENET.md, or any source of the R package pls
   (no print/body/deparse/getAnywhere, no tarballs or R/ directories).
@@ -68,7 +68,7 @@ eigenproblem when q < p, else p x p; r-recursion; modified Gram-Schmidt for U).
 
 ## Integration into scTidy (2026-11-24, integrator)
 
-- Module copied to `sctidy/_kernel_pls.py` (one docstring line added);
+- Module copied to `sctidy/_r/kernel_pls.py` (one docstring line added);
   `sc_sample_density.run_pls` now calls `kernel_pls` / `pls_r2_rmsep`.
 - The old `_first_eigvec`, `_kernelpls` and `_r2_rmsep` were removed from
-  `sctidy/_scslide_core.py` by AST line ranges without reading their bodies.
+  `sctidy/stats/_scslide_core.py` by AST line ranges without reading their bodies.

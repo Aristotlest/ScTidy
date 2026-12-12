@@ -3,7 +3,7 @@ from pathlib import Path
 import anndata as ad
 import numpy as np
 from scipy import io, sparse
-from sctidy.object_io import read_sc_object
+from sctidy.io.object_io import read_sc_object
 
 class TestObjectIO(unittest.TestCase):
     def test_h5ad_registry_and_source_kind(self):

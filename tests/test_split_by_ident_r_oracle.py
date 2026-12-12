@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_sample_split import remove_cell_prefix, rename_cells_to_barcode, split_by_ident
+from sctidy.qc.sample_split import remove_cell_prefix, rename_cells_to_barcode, split_by_ident
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('split_seurat_by_ident.R')

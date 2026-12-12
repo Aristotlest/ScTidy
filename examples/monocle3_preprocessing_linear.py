@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.monocle3_trajectory import plot_monocle3_graph
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.trajectory.monocle3_trajectory import plot_monocle3_graph
 
 rng = np.random.default_rng(7)
 time = np.linspace(0, 1, 80)

@@ -1,6 +1,6 @@
 # Sample integration and clustering workflow
 
-`sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, whose
+`sctidy.workflows.samples_workflow` provides two one-call wrappers: `run_samples_integration`, whose
 `route='seurat'` route mirrors the R helper `run_seurat_integration()` (`run_seurat_integration.R`,
 Seurat 6.0.1) and whose `route='scanpy'` route uses the Scanpy preprocessing defaults, and `run_samples_clustering`, whose
 `route='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
@@ -14,8 +14,8 @@ CCA/RPCA port ([SEURAT_INTEGRATION.md](SEURAT_INTEGRATION.md)); the R integratio
 to `run_samples_integration`.
 
 ```python
-from sctidy.sc_doublets import remove_doublets_scdblfinder
-from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
+from sctidy.qc.doublets import remove_doublets_scdblfinder
+from sctidy.workflows.samples_workflow import run_samples_integration, run_samples_clustering
 
 cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # sctidy_dict
 adata = run_samples_integration(cleaned, source='layer:counts')

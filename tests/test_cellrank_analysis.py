@@ -4,7 +4,7 @@ import anndata as ad
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.cellrank_analysis import run_cellrank_transition, run_cellrank_fate
+from sctidy.trajectory.cellrank_analysis import run_cellrank_transition, run_cellrank_fate
 from test_velocity_analysis import model_fixture, model_run, dense
 
 
@@ -20,7 +20,7 @@ STATES = {'A': ['end_A'], 'B': ['end_B']}
 def test_fate_analytic_roundtrip_facade(tmp_path):
     if importlib.util.find_spec('cellrank') is None:
         pytest.skip('optional CellRank backend is not installed')
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     a = chain(); a.obs['note'] = pd.Series([pd.NA, 'ok', 'ok', 'ok'], index=a.obs_names, dtype='string')
     out = run_cellrank_fate(a, terminal_states=STATES)
     table = out.obsm['cellrank_fate_probabilities']

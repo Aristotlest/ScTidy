@@ -219,11 +219,11 @@ Version notes as recorded in the sources:
 - glmGamPoi: two code paths ship, both validated against 1.26.0 (see
   `NOTICE.md`): the SCTransform solver modules `sctidy/_sct_glmgampoi_*.py`
   (written from the 1.18.0 source; `glm_gp` with size factors and the SCT
-  Cox-Reid grid) and `sctidy/_glmgampoi_122.py` (written from the 1.22.0
+  Cox-Reid grid) and `sctidy/_kernels/glmgampoi_122.py` (written from the 1.22.0
   source; `glm_gp(size_factors = FALSE)` + `test_de` as called by Seurat 6
   `TrajDETest`). Since batch 10c the SCTransform `glmGamPoi_offset` paths run an
   exact glmGamPoi 1.26.0 port of `glm_gp(~1, offset)` with `overdispersion_mle` and
-  R 4.6.2 `nlminb` (`sctidy/_glmgampoi_overdisp.py`, `sctidy/_r_nlminb.py`);
+  R 4.6.2 `nlminb` (`sctidy/_kernels/glmgampoi_overdisp.py`, `sctidy/_r/nlminb.py`);
   `_glmgampoi_122.overdispersion_mle` delegates one-column designs to it, while
   multi-column designs (TrajDE) keep the score root. The numeric-design fitter
   remains in `_sct_glmgampoi_*.py`.
@@ -266,5 +266,5 @@ Known limits:
   an earlier `fastmath=True` caller (for example CellRank) could change later
   results with session order; the vendored Milo mixed model (`_vendor/milo/_milo_glmm.py`)
   and the cisTarget AUC (`_ctxcore_native.weighted_auc1d`) therefore sum with
-  `sctidy._numba_sum.sequential_sum`, bitwise equal to a clean `np.sum`
+  `sctidy._utils.numba_sum.sequential_sum`, bitwise equal to a clean `np.sum`
   (`tests/test_numba_sum_isolation.py`).

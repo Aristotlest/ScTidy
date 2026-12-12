@@ -6,8 +6,8 @@ Separate optional modules now provide [four-condition raw-AUC responses and samp
 
 ```python
 import pandas as pd
-from sctidy.sc_regulon_io import binarize_pyscenic_activity
-from sctidy.sc_regulon_specificity import summarize_pyscenic_auc, analyze_pyscenic_modules, select_pyscenic_candidates
+from sctidy.regulon.regulon_io import binarize_pyscenic_activity
+from sctidy.regulon.specificity import summarize_pyscenic_auc, analyze_pyscenic_modules, select_pyscenic_candidates
 
 auc = pd.DataFrame({"TF(+)": [0., 2., 4., None], "TF(-)": [4., 3., 1., 0.]},
                    index=["cell-1", "cell-2", "cell-3", "cell-4"])

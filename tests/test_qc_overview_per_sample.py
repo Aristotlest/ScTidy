@@ -9,9 +9,9 @@ import scipy.sparse as sp
 from plotnine import geom_vline, ggplot
 from plotnine.composition import Compose
 
-from sctidy.sc_qc_filter import run_qc_report
-from sctidy.sc_qc_plotting import _sqrt_breaks, plot_qc_overview
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.filtering import run_qc_report
+from sctidy.qc.plotting import _sqrt_breaks, plot_qc_overview
+from sctidy.core.tidy_object import sctidy_object
 
 
 def _adata(n_per=200, high_mt_sample=None):

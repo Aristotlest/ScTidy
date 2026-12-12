@@ -1,4 +1,4 @@
-"""Live R oracle: SingleR 2.16.0 ``SingleR()`` versus ``sctidy.sc_singler.run_singler``.
+"""Live R oracle: SingleR 2.16.0 ``SingleR()`` versus ``sctidy.annotation.singler.run_singler``.
 
 Fixed-seed synthetic log-expression only. The R side runs the real
 ``SingleR(test, ref, labels, de.method = "classic", ...)`` on dense matrices
@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_singler import run_singler
+from sctidy.annotation.singler import run_singler
 
 R = _paths.RSCRIPT
 R_ENV = _paths.r_env()
@@ -259,7 +259,7 @@ writeLines(as.character(res), "default_number.txt")
 
 
 def test_default_number_matches_r(tmp_path):
-    from sctidy._singler_core import default_number
+    from sctidy.annotation._singler_core import default_number
     (tmp_path / 'dn.R').write_text(DEFAULT_NUMBER_R)
     run = subprocess.run([R, '--vanilla', 'dn.R'], cwd=tmp_path, env=R_ENV, capture_output=True,
                          text=True, timeout=600)

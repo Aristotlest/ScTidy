@@ -59,14 +59,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle2_trajectory import order_monocle2_cells, fit_monocle2_trajectory
-from sctidy.monocle3_trajectory import map_umap_to_monocle3
-from sctidy.monocle_trajectory_plotting import (plot_monocle2_trajectory, plot_monocle3_trajectory,
-                                         plot_monocle_trajectory, prepare_monocle_trajectory)
-from sctidy.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
-from sctidy.sc_pseudotime_composition import (compare_pseudotime_composition_bin_sensitivity,
-                                       select_pseudotime_composition_bins)
-from sctidy._rplot_scales import r_hue_pal
+from sctidy.trajectory.monocle2_trajectory import order_monocle2_cells, fit_monocle2_trajectory
+from sctidy.trajectory.monocle3_trajectory import map_umap_to_monocle3
+from sctidy.trajectory.monocle_trajectory_plotting import (
+    plot_monocle2_trajectory,
+    plot_monocle3_trajectory,
+    plot_monocle_trajectory,
+    prepare_monocle_trajectory,
+)
+from sctidy.trajectory.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
+from sctidy.trajectory.pseudotime_composition import (
+    compare_pseudotime_composition_bin_sensitivity,
+    select_pseudotime_composition_bins,
+)
+from sctidy.plotting._rplot_scales import r_hue_pal
 
 RSCRIPT = _paths.RSCRIPT
 SRC = _paths.r_script('run_monocle_trajectory.R')
@@ -475,7 +481,7 @@ def test_monocle2_end_to_end_at_r_ddrtree_stop(m2):
     # evaluated before an update, docs/DDRTREE.md); Python's default
     # relative-objective rule converges later. Capping Python at R's
     # iteration count reproduces the whole R run. Component signs come from
-    # the PCA initialisation's eigenvector convention (ddrtree.py) and are
+    # the PCA initialisation's eigenvector convention (trajectory/ddrtree.py) and are
     # not fixed by R, so each axis is compared up to sign.
     run = m2['want']['run']
     default = _quiet(fit_monocle2_trajectory, m2['counts'], m2['meta'])

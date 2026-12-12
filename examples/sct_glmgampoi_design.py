@@ -8,7 +8,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_glmgampoi
+from sctidy.spatial.sct import sctransform_glmgampoi
 
 rng = np.random.default_rng(6042)
 n, g = 28, 20

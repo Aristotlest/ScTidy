@@ -13,8 +13,8 @@ import pandas as pd
 from scipy import sparse
 from pandas.testing import assert_frame_equal
 
-from sctidy.object_io import create_sc_object
-from sctidy.dimensionality import find_clusters
+from sctidy.io.object_io import create_sc_object
+from sctidy.clustering.graph_clusters import find_clusters
 
 # Deliberately distinct synthetic populations; IDs are queried in bundled SQLite.
 rng = np.random.default_rng(731)
@@ -42,7 +42,7 @@ neighbors = pca.build_neighbors(route='scanpy', reduction='pca', n_neighbors=8, 
 umap = neighbors.run_scanpy_umap(neighbors_key='neighbors', random_seed=17)
 # The module-level API accepts AnnData as well as sctidy_object.
 clustered = find_clusters(umap.adata, route='scanpy', resolutions=0.5, random_seed=17)
-from sctidy.sc_markers import find_all_markers
+from sctidy.annotation.markers import find_all_markers
 markers = find_all_markers(clustered, source='layer:lognorm', groupby='scanpy_leiden_res_0_5', route='scanpy',
                            sample_column='synthetic_library', random_seed=17,
                            gene_symbol_column='gene_symbol')

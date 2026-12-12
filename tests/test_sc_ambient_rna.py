@@ -4,8 +4,12 @@ import pandas as pd
 import pytest
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_ambient_rna import (_alloc, estimate_ambient_profile as profile_fn,
-    estimate_ambient_contamination as estimate, correct_ambient_counts as correct)
+from sctidy.qc.ambient_rna import (
+    _alloc,
+    estimate_ambient_profile as profile_fn,
+    estimate_ambient_contamination as estimate,
+    correct_ambient_counts as correct,
+)
 
 
 def fixture(dense=False):

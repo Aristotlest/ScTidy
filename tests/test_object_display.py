@@ -13,7 +13,7 @@ import unicodedata
 import unittest
 from unittest.mock import patch
 
-from sctidy.object_display import glimpse, peek
+from sctidy.core.object_display import glimpse, peek
 
 
 def optional(name):
@@ -126,7 +126,7 @@ class DisplayTests(unittest.TestCase):
                     raise AssertionError('scientific import: ' + name)
                 return original(name, *args, **kwargs)
             builtins.__import__ = blocked
-            from sctidy.object_display import glimpse
+            from sctidy.core.object_display import glimpse
             stream = io.StringIO()
             with contextlib.redirect_stdout(stream):
                 value = {'a': [0, None, 'text']}

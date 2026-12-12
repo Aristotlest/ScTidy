@@ -10,7 +10,7 @@ Both take explicit `groupby`, non-empty `groups` and `resolutions`. Several grou
 ## find_subclusters
 
 ```python
-from sctidy.sc_subcluster import find_subclusters
+from sctidy.clustering.subcluster import find_subclusters
 adata = find_subclusters(adata, groupby='seurat_clusters', groups=['3'], resolutions=[0.3, 0.6])
 # adata.obs['subcluster_seurat_leiden_igraph_res_0_3']: '3_1', '3_2', ... for cluster 3; other cells keep their label
 ```
@@ -26,8 +26,8 @@ At least two cells must be selected and the induced graph must have edges. Isola
 ## rerun_subclustering
 
 ```python
-from sctidy.sc_subcluster import rerun_subclustering
-from sctidy.sc_annotation_transfer import transfer_cell_labels
+from sctidy.clustering.subcluster import rerun_subclustering
+from sctidy.annotation.label_transfer import transfer_cell_labels
 sub = rerun_subclustering(
     adata, groupby='seurat_clusters', groups=['3'],
     counts_source='layer:counts', resolutions=[0.3, 0.6],

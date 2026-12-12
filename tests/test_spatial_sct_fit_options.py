@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_glmgampoi, sctransform_glmgampoi_offset, sctransform_v2
-from sctidy._sct_sampling import _select
+from sctidy.spatial.sct import sctransform_glmgampoi, sctransform_glmgampoi_offset, sctransform_v2
+from sctidy._kernels.sct_sampling import _select
 from test_spatial_sct_v2 import fixture
 
 
@@ -152,7 +152,7 @@ def test_rank_failure_and_sampled_detection_status():
 
 
 def test_no_fallback_and_multilibrary():
-    from sctidy import _sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
     a = ad.AnnData(sparse.csr_matrix(np.column_stack([np.arange(1,13), np.full(12,3)])))
     a.obs['library'] = ['A']*6+['B']*6
     out = call(a, 'offset', do_regularize=False, exclude_poisson=False, library_column='library')
@@ -183,7 +183,7 @@ def test_candidate_rules():
 @pytest.mark.parametrize('options', [dict(do_regularize=0), dict(exclude_poisson='false'),
                                     dict(do_regularize=None), dict(exclude_poisson=1)])
 def test_invalid_before_fit(options):
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library', side_effect=AssertionError('fit')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library', side_effect=AssertionError('fit')):
         with pytest.raises(ValueError, match='boolean'):
             call(fixture(), 'offset', **options)
 

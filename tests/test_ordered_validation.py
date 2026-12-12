@@ -10,10 +10,11 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import dimensionality as d
-from sctidy import scanpy_workflow as w
-from sctidy.sc_clustering import _run_clustering as run_clustering
-from sctidy.sc_qc_filter import filter_qc
+from sctidy.clustering import graph_clusters as gc
+from sctidy.pp import dimensionality as d
+from sctidy.pp import scanpy_workflow as w
+from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
+from sctidy.qc.filtering import filter_qc
 
 
 def fixture():
@@ -104,7 +105,7 @@ def test_partition_markers_and_workflow_retained_custom_results():
     a = d.run_pca(fixture(), source='X', n_comps=3)
     a = run_clustering(a, reduction='pca', resolutions=[0.3], n_neighbors=4)
     a.uns['markers'] = {'names': ['g'], 'scores': [1.], 'params': {'groupby': 'scanpy_leiden_res_0_3'}}
-    _, messages = stale(lambda: d._cluster_leiden(a, neighbors_key='neighbors', key_added='scanpy_leiden_res_0_3', overwrite=True))
+    _, messages = stale(lambda: gc._cluster_leiden(a, neighbors_key='neighbors', key_added='scanpy_leiden_res_0_3', overwrite=True))
     assert len(messages) == 1 and "uns['markers']" in messages[0]
     _, messages = stale(lambda: run_clustering(a, reduction='pca', resolutions=[0.3], n_neighbors=4, overwrite=True))
     assert len(messages) == 1 and "uns['markers']" in messages[0]
@@ -147,11 +148,11 @@ def test_optional_skmisc_and_igraph_fail_before_matrix_graph():
             w.select_highly_variable(a, source='X', route='seurat', n_top_genes=6)
     with patch.dict(sys.modules, {'igraph': None}), patch.object(d, '_graphs', side_effect=AssertionError('graphs before preflight')):
         with pytest.raises(ImportError, match='igraph'):
-            d._cluster_leiden(a, neighbors_key='neighbors')
+            gc._cluster_leiden(a, neighbors_key='neighbors')
 
 
 def test_fastq_scanpy_preflight_before_vendor():
-    from sctidy import fastq_workflow as f
+    from sctidy.fastq import omics_workflow as f
     with patch.dict(sys.modules, {'scanpy': None}), patch.object(f, 'run_cellranger_workflow', side_effect=AssertionError('vendor before preflight')):
         with pytest.raises(ImportError, match='scanpy'):
             f.run_omics_workflow(platform='10x_chromium', sample_id='synthetic', output_dir='unused', run=True)

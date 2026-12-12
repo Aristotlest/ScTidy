@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from numpy.testing import assert_allclose
 
-from sctidy import bulk_limma as bl
+from sctidy.stats import bulk_limma as bl
 
 RSCRIPT = _paths.RSCRIPT
 R_LIMMA_VERSION = '4.0.0'

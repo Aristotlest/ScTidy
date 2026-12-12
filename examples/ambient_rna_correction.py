@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_ambient_rna import estimate_ambient_profile, correct_ambient_counts
+from sctidy.qc.ambient_rna import estimate_ambient_profile, correct_ambient_counts
 
 
 def main():

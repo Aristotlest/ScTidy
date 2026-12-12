@@ -1,4 +1,4 @@
-"""R RNG port (``sctidy._r_random``) shared by the spatial plotting module.
+"""R RNG port (``sctidy._r.random``) shared by the spatial plotting module.
 
 Constants come from R ``set.seed`` + ``sample``/``sample.int`` with the RNGkind
 defaults (Mersenne-Twister, Inversion, Rejection); they were verified identical
@@ -9,9 +9,17 @@ Seurat 6 batch 2 tests (version unification U1, 2026-11-26) because
 import numpy as np
 import pytest
 
-from sctidy import sc_spatial_plotting as ssp
-from sctidy._r_random import (_RUnif, _r_sample, _revsort, _sample_int, _sample_int_fast, _sample_int_replace,
-                              _sample_prob, _sample_prob_replace)
+from sctidy.spatial import spatial_plots as ssp
+from sctidy._r.random import (
+    _RUnif,
+    _r_sample,
+    _revsort,
+    _sample_int,
+    _sample_int_fast,
+    _sample_int_replace,
+    _sample_prob,
+    _sample_prob_replace,
+)
 
 
 def test_r_sample_constants():

@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy._gam_cs import fit_cs
+from sctidy._r.gam_cs import fit_cs
 from sctidy._vendor.tmm import tmm_normalization
 
 
@@ -60,8 +60,8 @@ def test_auto_reference_sparse_and_ties():
 
 
 def test_public_plot_and_bulk_auto_reference():
-    from sctidy.monocle2_plotting import plot_monocle2_gene_trends
-    from sctidy.bulk_limma import run_bulk_limma
+    from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
+    from sctidy.stats.bulk_limma import run_bulk_limma
     import matplotlib.pyplot as plt
     x = np.linspace(0, 1, 80)
     ids = [f'c{i}' for i in range(80)]

@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_nb_offset
-from sctidy._sct_kernels import _bw_sj, _smooth
+from sctidy.spatial.sct import sctransform_nb_offset
+from sctidy._kernels.sct_kernels import _bw_sj, _smooth
 
 
 def fixture():

@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 
 import sctidy as st
-from sctidy.records import tidy_records
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.records import tidy_records
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 
 def sample(name, rho=0.01, estimated=True, n=3):
@@ -72,7 +72,7 @@ def test_single_and_merged_objects(samples):
     single = samples['B'].tidy_records('ambient_rna', keys=['rho'])
     assert single.to_dict('list') == {'sample_id': ['B'], 'rho': [0.02]}
     assert tidy_records(samples['B'].adata, 'ambient_rna', keys=['rho']).equals(single)
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     merged = sctidy_object(_merge_samples({k: v.adata for k, v in samples.items()}, 'sample_id'))
     merged.adata.uns['sctidy']['cluster_columns'] = {'res_0_5': {'resolution': 0.5},
                                                      'res_1_0': {'resolution': 1.0}}
@@ -131,7 +131,7 @@ def test_errors_name_the_problem(samples):
 
 
 def test_not_recorded_in_history(samples):
-    from sctidy.history import session_history
+    from sctidy.core.history import session_history
     n = len(session_history())
     samples.tidy_records('ambient_rna')
     assert len(session_history()) == n

@@ -6,13 +6,16 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy.spatial_io import read_stereoseq
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_qc_flags import flag_sc_qc
-from sctidy.sc_workflow import run_samples_clustering
-from sctidy.spatial_analysis import (build_spatial_neighbors, spatial_autocorrelation,
-                              summarize_spatial_neighborhoods)
-from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+from sctidy.io.spatial_io import read_stereoseq
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.qc.flags import flag_sc_qc
+from sctidy.workflows.samples_workflow import run_samples_clustering
+from sctidy.spatial.analysis import (
+    build_spatial_neighbors,
+    spatial_autocorrelation,
+    summarize_spatial_neighborhoods,
+)
+from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
 
 
 def synthetic_platform_input():

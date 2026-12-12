@@ -5,9 +5,13 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.monocle2_preprocessing import (prepare_monocle2, select_monocle2_hvgs,
-                                    calculate_monocle2_n_centers, _parametric_fit)
-from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+from sctidy.trajectory.monocle2_preprocessing import (
+    prepare_monocle2,
+    select_monocle2_hvgs,
+    calculate_monocle2_n_centers,
+    _parametric_fit,
+)
+from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
 
 
 def fixture_counts(n=30, g=160):
@@ -226,7 +230,10 @@ def test_ncenter_and_missing_automatic_selection():
 
 
 def test_real_counts_to_ddrtree_order_and_plotnine():
-    from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
+    from sctidy.trajectory.monocle_trajectory_plotting import (
+        prepare_monocle_trajectory,
+        plot_monocle_trajectory,
+    )
     frame, meta = fixture_counts()
     original = copy.deepcopy(meta)
     out = fit_monocle2_trajectory(frame, meta.iloc[::-1], ordering_genes=frame.index[10:90],
@@ -250,7 +257,7 @@ def test_real_counts_to_ddrtree_order_and_plotnine():
 
 @pytest.mark.parametrize('blank', ['', ' ', '\t'])
 def test_blank_ids_are_rejected(blank):
-    from sctidy.monocle2_trajectory import _ids as trajectory_ids
+    from sctidy.trajectory.monocle2_trajectory import _ids as trajectory_ids
     frame, meta = fixture_counts(10, 40)
     bad = frame.copy()
     bad.index = [blank] + list(frame.index[1:])

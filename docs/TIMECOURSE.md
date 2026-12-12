@@ -1,7 +1,7 @@
 # Fuzzy c-means for ordered time-course data
 
 ```python
-from sctidy.timecourse_analysis import run_mfuzz
+from sctidy.stats.timecourse_analysis import run_mfuzz
 result = run_mfuzz(expression, n_clusters=3, m=None, random_seed=123,
                    min_membership=0.6, memory_budget_mb=512)
 ```

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._r_hclust import HCLUST_METHODS, LINKAGE_METHODS, r_dist, r_hclust, r_linkage_name
+from sctidy._r.hclust import HCLUST_METHODS, LINKAGE_METHODS, r_dist, r_hclust, r_linkage_name
 
 
 def test_linkage_names_map_to_r_hclust():
@@ -33,7 +33,7 @@ def _auc():
 
 
 def test_regulon_modules_accept_ward_reject_r_name():
-    from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
+    from sctidy.regulon.specificity import analyze_pyscenic_modules
     auc, meta = _auc()
     out = analyze_pyscenic_modules(auc, meta, row_hclust_method='ward', row_cluster_k=2)
     assert len(out['df'])
@@ -42,7 +42,7 @@ def test_regulon_modules_accept_ward_reject_r_name():
 
 
 def test_monocle3_alternative_two_sided():
-    from sctidy.monocle3_graph_test import compute_monocle3_spatial_statistic
+    from sctidy.trajectory.monocle3_graph_test import compute_monocle3_spatial_statistic
     rng = np.random.default_rng(5)
     w = rng.uniform(size=(8, 8))
     w = w + w.T
@@ -58,6 +58,6 @@ def test_monocle3_alternative_two_sided():
 
 
 def test_anchor_weight_reduction_rejects_r_name():
-    from sctidy.sc_anchor_transfer import transfer_anchor_labels
+    from sctidy.annotation.anchor_transfer import transfer_anchor_labels
     with pytest.raises(ValueError, match='pcaproject, cca or rpca_ref'):
         transfer_anchor_labels({}, pd.Series(dtype=object), weight_reduction='rpca.ref')

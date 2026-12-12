@@ -11,9 +11,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import sc_sample_density as ssd
-from sctidy._kernel_pls import kernel_pls
-from sctidy._scslide_core import _leverage_score, _scale_rows
+from sctidy.stats import sample_density as ssd
+from sctidy._r.kernel_pls import kernel_pls
+from sctidy.stats._scslide_core import _leverage_score, _scale_rows
 
 
 # ---------------------------------------------------------------------------

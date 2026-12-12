@@ -3,8 +3,11 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.monocle2_beam import (build_monocle2_branch_dataset, run_monocle2_branch_test,
-                           identify_monocle2_branch_genes)
+from sctidy.trajectory.monocle2_beam import (
+    build_monocle2_branch_dataset,
+    run_monocle2_branch_test,
+    identify_monocle2_branch_genes,
+)
 
 
 def fixture():

@@ -5,8 +5,8 @@ import importlib.util
 import pytest
 from scipy import sparse
 
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.ucell_scoring import add_ucell_score
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.pp.ucell_scoring import add_ucell_score
 
 needs_pyucell = pytest.mark.skipif(importlib.util.find_spec('pyucell') is None, reason='optional upstream pyucell (oracle) not installed')
 

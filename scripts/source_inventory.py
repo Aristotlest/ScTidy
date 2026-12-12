@@ -1,4 +1,4 @@
-"""Root-only AST inventory; no scientific imports or recursive source discovery.
+"""AST inventory of the sctidy package modules; no scientific imports.
 
 No arguments retains the historical module-keyed JSON stdout contract. Markdown
 and the JSON manifest are generated from the same AST scan, never from imports.
@@ -19,63 +19,63 @@ R_ROOT_ENV = 'SCTIDY_R_SCRIPTS_DIR'
 # Plot entries map each R plotting script to its native plotting module; remaining entries identify
 # the related native module, with scientific differences called out below.
 R_MODULES = {
-    'add_enrichment_gene_symbols': ('overrepresentation',),
-    'add_ucell_score': ('ucell_scoring',),
-    'aggregate_seurat_pseudobulk': ('sample_analysis',),
-    'analyze_pyscenic_conditions': ('sc_regulon_conditions',),
-    'analyze_pyscenic_modules': ('sc_regulon_specificity',),
-    'analyze_pyscenic_pseudotime': ('sc_regulon_pseudotime',),
-    'annotate_pyscenic_regulons': ('sc_regulon_annotation',),
-    'annotate_clusters': ('sc_annotation',),
-    'as_expression_matrix': ('bulk_limma',),
-    'build_trajectory_input_from_seurat': ('sc_trajectory_input',),
-    'calculate_seurat_gene_score_correlation': ('gene_score_correlation',),
-    'compare_monocle2_groups': ('monocle2_differential', 'monocle2_beam', 'monocle2_volcano_plotting'),
-    'convert_gene_ids_to_symbol': ('gene_annotation_db',),
-    'export_seurat_for_cellphonedb': ('sc_cellphonedb',),
-    'find_10x_sample_paths': ('object_io',),
-    'load_10x_samples': ('object_io',),
-    'subtract_cells_from_sample_list': ('sc_sample_split',),
-    'find_all_cluster_markers': ('sc_markers',),
-    'integrate_pyscenic_evidence': ('sc_regulon_evidence',),
-    'load_rdata': ('r_object_bridge', 'object_io'),
-    'load_visium_spatial': ('object_io', 'spatial_io'),
+    'add_enrichment_gene_symbols': ('stats.overrepresentation',),
+    'add_ucell_score': ('pp.ucell_scoring',),
+    'aggregate_seurat_pseudobulk': ('stats.sample_analysis',),
+    'analyze_pyscenic_conditions': ('regulon.conditions',),
+    'analyze_pyscenic_modules': ('regulon.specificity',),
+    'analyze_pyscenic_pseudotime': ('regulon.pseudotime',),
+    'annotate_pyscenic_regulons': ('regulon.annotation',),
+    'annotate_clusters': ('annotation.manual_labels',),
+    'as_expression_matrix': ('stats.bulk_limma',),
+    'build_trajectory_input_from_seurat': ('trajectory.inputs',),
+    'calculate_seurat_gene_score_correlation': ('stats.gene_score_correlation',),
+    'compare_monocle2_groups': ('trajectory.monocle2_differential', 'trajectory.monocle2_beam', 'trajectory.monocle2_volcano_plotting'),
+    'convert_gene_ids_to_symbol': ('core.gene_annotation_db',),
+    'export_seurat_for_cellphonedb': ('communication.cellphonedb',),
+    'find_10x_sample_paths': ('io.object_io',),
+    'load_10x_samples': ('io.object_io',),
+    'subtract_cells_from_sample_list': ('qc.sample_split',),
+    'find_all_cluster_markers': ('annotation.markers',),
+    'integrate_pyscenic_evidence': ('regulon.evidence',),
+    'load_rdata': ('io.r_object_bridge', 'io.object_io'),
+    'load_visium_spatial': ('io.object_io', 'io.spatial_io'),
     'load_scripts_to_env': (),
-    'map_seurat_subcluster_annotations': ('sc_annotation_transfer',),
-    'plot_expression_violin': ('expression_violin',),
-    'plot_monocle2_gene_trends': ('monocle2_plotting',),
-    'plot_preranked_gsea_gene': ('gsea_plotting',),
-    'plot_pyscenic_auc_ggplot': ('sc_regulon_auc_plotting',),
-    'plot_pyscenic_modules_ggplot': ('sc_regulon_module_plotting',),
-    'plot_pyscenic_sample_diagnostics': ('sc_regulon_plotting',),
-    'plot_cell_type_percentage': ('sc_composition_plotting',),
-    'plot_cellchat_communication_dotplot': ('sc_cellchat_plotting',),
-    'plot_clustree_overlay': ('sc_clustree_plotting',),
-    'plot_dotplot': ('sc_dotplot',),
-    'plot_spatial': ('sc_spatial_plotting',),
-    'plot_umap': ('sc_embedding_plotting',),
-    'read_pyscenic_regulon_activity': ('sc_regulon_io', 'sc_aucell_thresholds', 'sc_regulon_group_plotting'),
-    'remove_ambient_rna_soupx': ('sc_ambient_rna', 'sc_ambient_workflow'),
-    'rerun_seurat_umap': ('sc_workflow', 'sc_snn_clustering', 'dimensionality'),
-    'run_bulk_deseq2': ('bulk_deseq2',),
-    'run_bulk_limma': ('bulk_limma',),
-    'run_cellchat': ('sc_cellchat',),
-    'run_gsva': ('gsva_analysis',),
-    'run_monocle_trajectory': ('monocle2_trajectory', 'monocle3_trajectory', 'monocle_trajectory_plotting'),
-    'run_overrepresentation_analysis': ('overrepresentation',),
-    'run_preranked_gsea': ('preranked_gsea', 'fgsea_gsea'),
-    'run_rctd': ('spatial_deconvolution',),
-    'run_seurat_clustering': ('sc_workflow', 'sc_clustering', 'sc_snn_clustering'),
-    'run_seurat_integration': ('sc_workflow', 'sc_integration', 'sc_cell_cycle'),
-    'run_seurat_label_transfer': ('sc_anchor_transfer', 'sc_label_prediction'),
-    'run_qc_report': ('sc_qc', 'sc_qc_flags', 'sc_qc_filter', 'sc_qc_plotting'),
-    'run_seurat_subcluster_workflow': ('sc_subcluster',),
-    'run_singler_annotation': ('sc_singler',),
-    'select_monocle2_composition_bins': ('sc_pseudotime_composition',),
-    'run_spatial_sctransform': ('sc_sctransform',),
-    'select_pyscenic_elastic_net': ('sc_regulon_elastic_net',),
-    'set_seurat_group_order': ('verbs',),
-    'split_seurat_by_ident': ('sc_sample_split',),
+    'map_seurat_subcluster_annotations': ('annotation.label_transfer',),
+    'plot_expression_violin': ('plotting.expression_violin',),
+    'plot_monocle2_gene_trends': ('trajectory.monocle2_plotting',),
+    'plot_preranked_gsea_gene': ('stats.gsea_plotting',),
+    'plot_pyscenic_auc_ggplot': ('regulon.auc_plotting',),
+    'plot_pyscenic_modules_ggplot': ('regulon.module_plotting',),
+    'plot_pyscenic_sample_diagnostics': ('regulon.plotting',),
+    'plot_cell_type_percentage': ('stats.composition_plotting',),
+    'plot_cellchat_communication_dotplot': ('communication.cellchat_plotting',),
+    'plot_clustree_overlay': ('clustering.clustree_plotting',),
+    'plot_dotplot': ('plotting.dotplot',),
+    'plot_spatial': ('spatial.spatial_plots',),
+    'plot_umap': ('plotting.embedding_plotting',),
+    'read_pyscenic_regulon_activity': ('regulon.regulon_io', 'annotation.aucell_thresholds', 'regulon.group_plotting'),
+    'remove_ambient_rna_soupx': ('qc.ambient_rna', 'workflows.ambient_workflow'),
+    'rerun_seurat_umap': ('workflows.samples_workflow', 'pp.snn_graph', 'pp.dimensionality'),
+    'run_bulk_deseq2': ('stats.bulk_deseq2',),
+    'run_bulk_limma': ('stats.bulk_limma',),
+    'run_cellchat': ('communication.cellchat',),
+    'run_gsva': ('stats.gsva_analysis',),
+    'run_monocle_trajectory': ('trajectory.monocle2_trajectory', 'trajectory.monocle3_trajectory', 'trajectory.monocle_trajectory_plotting'),
+    'run_overrepresentation_analysis': ('stats.overrepresentation',),
+    'run_preranked_gsea': ('stats.preranked_gsea', 'stats.fgsea_gsea'),
+    'run_rctd': ('spatial.deconvolution',),
+    'run_seurat_clustering': ('workflows.samples_workflow', 'clustering.scanpy_clustering', 'pp.snn_graph'),
+    'run_seurat_integration': ('workflows.samples_workflow', 'integration.harmony', 'pp.cell_cycle'),
+    'run_seurat_label_transfer': ('annotation.anchor_transfer', 'annotation.label_prediction'),
+    'run_qc_report': ('qc.metrics', 'qc.flags', 'qc.filtering', 'qc.plotting'),
+    'run_seurat_subcluster_workflow': ('clustering.subcluster',),
+    'run_singler_annotation': ('annotation.singler',),
+    'select_monocle2_composition_bins': ('trajectory.pseudotime_composition',),
+    'run_spatial_sctransform': ('pp.sctransform',),
+    'select_pyscenic_elastic_net': ('regulon.elastic_net',),
+    'set_seurat_group_order': ('core.verbs',),
+    'split_seurat_by_ident': ('qc.sample_split',),
     'write_pyscenic_loom': (),
 }
 # R files with nothing to port (see R_NOTES): R infrastructure, a Seurat->h5ad
@@ -150,8 +150,11 @@ def _signature(node):
 
 
 def inventory(root=PACKAGE):
-    modules = {p.stem: p for p in Path(root).glob('*.py')
-               if p.is_file() and p.name != '__init__.py'}
+    # Modules are keyed by their dotted path below ``sctidy`` (e.g. ``pp.dimensionality``);
+    # package ``__init__`` files and the vendored ``_vendor`` sources are not listed.
+    modules = {'.'.join(p.relative_to(root).with_suffix('').parts): p for p in sorted(Path(root).rglob('*.py'))
+               if p.is_file() and p.name != '__init__.py' and '_vendor' not in p.relative_to(root).parts
+               and '__pycache__' not in p.parts}
     result = {}
     for name, path in sorted(modules.items()):
         tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
@@ -204,7 +207,7 @@ def inventory(root=PACKAGE):
                 del unresolved[alias]
         for node in ast.walk(tree):
             # Walk is used solely for dependency information, not API discovery.
-            # Intra-package imports are keyed by module stem (``sctidy.x`` -> ``x``).
+            # Intra-package imports are keyed by dotted module path (``sctidy.pp.x`` -> ``pp.x``).
             module = (node.module or '').removeprefix(PACKAGE_PREFIX) if isinstance(node, ast.ImportFrom) else None
             if module in modules and not node.level:
                 imports.setdefault(module, []).extend(alias.name for alias in node.names)
@@ -227,7 +230,8 @@ def r_inventory(r_root, modules):
         if not path.is_file() or any(word in path.stem.casefold()
                                      for word in ('haven’t_revised', "haven't_revised", 'havent_revised')):
             continue
-        candidates = R_MODULES.get(path.stem, (path.stem,))
+        candidates = R_MODULES.get(path.stem) or tuple(name for name in modules
+                                                       if name.rsplit('.', 1)[-1] == path.stem)
         existing = [name for name in candidates if name in modules]
         result.append(dict(file=path.name, modules=existing,
                            status='not applicable' if path.stem in NOT_APPLICABLE else
@@ -237,13 +241,22 @@ def r_inventory(r_root, modules):
     return result
 
 
+def _path(name):
+    return name.replace('.', '/') + '.py'
+
+
+def _private(name):
+    """A module is private if its name or its package name starts with an underscore."""
+    return any(part.startswith('_') for part in name.split('.'))
+
+
 def markdown(modules, r_files, r_root):
     count = sum(len(entry['top_level_functions']) for entry in modules.values())
     lines = [
         '# Python / R API inventory', '',
         '> Generated by `scripts/source_inventory.py`; edit the generator, not the signatures by hand.', '',
         '## Scope and how to regenerate', '',
-        f'- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **{len(modules)}** modules and **{count}** top-level function definitions without a leading underscore.',
+        f'- Python: `*.py` files in the `sctidy/` package and its subpackages (excluding `__init__.py` and `_vendor`): **{len(modules)}** modules and **{count}** top-level function definitions without a leading underscore.',
         '- build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.',
         '- Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.',
         '- Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.',
@@ -262,7 +275,7 @@ def markdown(modules, r_files, r_root):
         '| --- | --- | --- | --- |',
     ]
     for item in r_files:
-        links = ', '.join(f'[{name}.py](../sctidy/{name}.py)' for name in item['modules']) or '—'
+        links = ', '.join(f'[{name}.py](../sctidy/{_path(name)})' for name in item['modules']) or '—'
         lines.append(f"| `{item['file']}` | {links} | {item['status']} | {item['note']} |")
     lines += ['', '## Five most recent R files', '',
               '“Most recent” uses the file-system mtime at scan time (not the Git commit time); equal mtimes are sorted by file name.', '',
@@ -273,8 +286,8 @@ def markdown(modules, r_files, r_root):
         lines.append(f"| `{item['file']}` | {timestamp} | {names} |")
     lines += ['', '## All Python modules, top-level functions and signatures', '']
     for name, entry in modules.items():
-        lines += [f'### `{name}.py`', '', f'Source: [{name}.py](../sctidy/{name}.py); '
-                  + ('private module (internal implementation).' if name.startswith('_') else 'package module.'), '']
+        lines += [f'### `{name}.py`', '', f'Source: [{name}.py](../sctidy/{_path(name)}); '
+                  + ('private module (internal implementation).' if _private(name) else 'package module.'), '']
         if entry['top_level_functions']:
             lines += ['```python', *entry['top_level_functions'].values(), '```', '']
         else:

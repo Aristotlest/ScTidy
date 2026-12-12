@@ -12,9 +12,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_trajectory_input import downsample_cells, build_trajectory_input, prepare_trajectory_input
-from sctidy.pipeline import exec_pipeline
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.trajectory.inputs import downsample_cells, build_trajectory_input, prepare_trajectory_input
+from sctidy.core.pipeline import exec_pipeline
 
 
 def fixture(groups=None):

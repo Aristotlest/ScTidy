@@ -5,7 +5,7 @@ import pandas as pd
 import anndata as ad
 from scipy import sparse
 import pytest
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():
@@ -25,7 +25,7 @@ def fixture():
 
 
 def split(a, **kw):
-    from sctidy.sc_sample_split import split_by_sample
+    from sctidy.qc.sample_split import split_by_sample
     return split_by_sample(a, sample_column='sample', **kw)
 
 
@@ -80,7 +80,7 @@ def test_invalid_labels_atomic(bad):
 
 
 def test_invalid_arguments_empty_view_backed(monkeypatch):
-    from sctidy.sc_sample_split import split_by_sample
+    from sctidy.qc.sample_split import split_by_sample
     a=fixture()
     for column in ['absent', None, ['sample']]:
         with pytest.raises(ValueError): split_by_sample(a,sample_column=column)
@@ -94,7 +94,7 @@ def test_invalid_arguments_empty_view_backed(monkeypatch):
 
 
 def test_alias_and_wrapper_list():
-    from sctidy.sc_sample_split import split_by_sample
+    from sctidy.qc.sample_split import split_by_sample
     obj=sctidy_object(fixture())
     children=obj.split_by_sample(sample_column='sample')
     assert type(children) is list and all(type(c) is sctidy_object for c in children)

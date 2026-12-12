@@ -41,12 +41,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_auc_plotting import plot_pyscenic_auc, prepare_pyscenic_auc
+from sctidy.regulon.auc_plotting import plot_pyscenic_auc, prepare_pyscenic_auc
 
 AUC_PLOT = ('legend_limits', 'color_palette', 'show_row_names', 'row_name_size', 'group_label_size')
-from sctidy.sc_regulon_module_plotting import plot_pyscenic_modules, prepare_pyscenic_modules_heatmap
-from sctidy.sc_regulon_plotting import R_SHAPE_PCH, _PCH_MARKER, plot_pyscenic_sample_diagnostics
-from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
+from sctidy.regulon.module_plotting import plot_pyscenic_modules, prepare_pyscenic_modules_heatmap
+from sctidy.regulon.plotting import R_SHAPE_PCH, _PCH_MARKER, plot_pyscenic_sample_diagnostics
+from sctidy.regulon.specificity import summarize_pyscenic_auc
 
 RSCRIPT = _paths.RSCRIPT
 R_DIR = _paths.R_SCRIPTS_DIR
@@ -410,7 +410,7 @@ _MARKER = {19: 'o', **_PCH_MARKER}
 
 
 def _r_colour(v):
-    from sctidy._rplot_scales import r_col2hex
+    from sctidy.plotting._rplot_scales import r_col2hex
     return r_col2hex(v)
 
 
@@ -693,7 +693,7 @@ def test_shape_palette_matches_r_pch():
 
 # ---------------------------------------------------------------- palettes
 def test_hcl_palettes_and_colour_names_match_r(tmp_path):
-    from sctidy._rplot_scales import R_COLOURS_HEX, R_HCL_PALS, r_col2hex, r_hcl_pal_colors
+    from sctidy.plotting._rplot_scales import R_COLOURS_HEX, R_HCL_PALS, r_col2hex, r_hcl_pal_colors
     script = r'''suppressPackageStartupMessages(library(jsonlite))
 pals <- grDevices::hcl.pals()
 out <- list(pals = pals, cols = lapply(pals, function(p) grDevices::hcl.colors(11L, palette = p)),

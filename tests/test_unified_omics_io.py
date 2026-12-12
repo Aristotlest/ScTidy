@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pytest
-from sctidy.object_io import read_sc_object
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.io.object_io import read_sc_object
+from sctidy.core.tidy_object import sctidy_object
 from test_spatial_io import fixture_10x, gem, gef, snapshot
 
 

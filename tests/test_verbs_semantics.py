@@ -11,8 +11,8 @@ import pytest
 from scipy import sparse
 
 import _paths
-from sctidy import verbs as tv
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import verbs as tv
+from sctidy.core.tidy_object import sctidy_object
 
 THRESHOLD = 2.0     # module global used by the @name ambiguity test
 
@@ -257,7 +257,7 @@ def test_subset_restores_category_colours_and_warns_at_call_site():
 
 
 def test_tables_path_does_not_import_anndata_or_scipy():
-    code = ('import sys\nimport pandas as pd\nfrom sctidy import verbs\n'
+    code = ('import sys\nimport pandas as pd\nfrom sctidy.core import verbs\n'
             'f = pd.DataFrame({"x": [1, None], "s": ["a", None]})\n'
             'verbs.filter(f, "x != 2"); verbs.select(f, "x"); verbs.mutate(f, y="x + 1")\n'
             'verbs.count(f, "s"); verbs.group_by(f, "s").summarise(n=("x", "size"))\n'
@@ -371,9 +371,9 @@ def test_col_errors_name_the_expression():
 
 
 def test_col_in_pipeline():
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     source = '''
-from sctidy import verbs as tv
+from sctidy.core import verbs as tv
 for col in ["unrelated"]:          # a loop variable does not shadow tv.col
     pass
 result = frame >>> tv.filter(tv.col.score > 2) >>> tv.count("sample")
@@ -445,7 +445,7 @@ def test_arrange_object_reorders_cells_and_matrices():
     assert tv.arrange(adata, tv.desc('score')).meta.index.tolist() == order  # AnnData input
     same = obj.arrange('sample', inplace=True)
     assert same is obj and obj._adata is not adata and obj.meta.index.tolist() == obs.index.tolist()
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     ns = exec_pipeline('result = obj >>> tv.arrange(tv.desc(tv.col.score))', {'obj': obj, 'tv': tv},
                        'tidy_arrange.pyp')
     assert ns['result'].meta.index.tolist() == order

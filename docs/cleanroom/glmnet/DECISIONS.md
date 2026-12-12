@@ -20,7 +20,7 @@ Adopt 0.5 if gate (a) passes with it. If both pass, still adopt 0.5, because it 
 
 ## Path driver (maintainer, 2026-12-05)
 
-The lambda-path driver and cross-validation in `_glmnet_binomial.py` were re-implemented in a second clean room. The documents for that work are:
+The lambda-path driver and cross-validation in `_r/glmnet_binomial.py` were re-implemented in a second clean room. The documents for that work are:
 
 - interface: `DRIVER_INTERFACE.md`;
 - specification: `DRIVER_SPEC.md`;

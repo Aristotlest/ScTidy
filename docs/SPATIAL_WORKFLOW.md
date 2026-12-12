@@ -2,7 +2,7 @@
 
 ## Unified input entry
 
-`from sctidy.object_io import read_sc_object` provides one entry returning one
+`from sctidy.io.object_io import read_sc_object` provides one entry returning one
 `sctidy_object` for single-cell, spatial and bulk inputs. Its default is
 `platform='auto'`, which recognizes the spatial platforms below by directory signature
 or extension and reads everything else as `'10x_chromium'`. It delegates to the
@@ -70,8 +70,8 @@ version, sequencing type, reference and an explicit `memory_gb >= 70`. For Visiu
 `reader_options={'matrix_file': ..., 'positions_file': ..., 'load_images': True}`
 controls post-run object import only.
 
-`spatial_fastq.py` is an independent adapter layer; it does not alter
-`fastq_workflow.py` or `starsolo_workflow.py`, and it never writes during planning.
+`fastq/spatial_fastq.py` is an independent adapter layer; it does not alter
+`fastq/omics_workflow.py` or `fastq/starsolo_workflow.py`, and it never writes during planning.
 
 - `plan_visium_workflow` / `run_visium_workflow` support only explicitly declared
   Visium fresh-frozen polyA input. Slide, area, transcriptome, microscope image,
@@ -244,7 +244,7 @@ one library and one resolution; use distinct `sample_id` values across samples.
 not reusing sample IDs for distinct libraries.
 
 ```python
-from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
+from sctidy.io.spatial_io import read_visium, read_visium_hd, read_stereoseq
 v = read_visium('/path/to/outs', sample_id='sample_a', tissue_only=False)
 h = read_visium_hd('/path/to/outs', sample_id='sample_b', bin_size=8)
 s = read_stereoseq('/path/to/CHIP.tissue.gef', sample_id='sample_c', bin_size=100)
@@ -370,7 +370,7 @@ For width W and height H, recorded full-resolution pixel-edge extent is
 No physical calibration or spot diameter is invented.
 
 ```python
-from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
 v = read_visium('/path/to/outs', sample_id='a', load_images=True)
 entry = v.uns['spatial']['a']
 prepared = prepare_spatial(v, coordinate_key='spatial',
@@ -430,13 +430,13 @@ python -B examples/spatial_platforms.py
 
 ## Spatial-native downstream (third batch)
 
-`spatial_analysis.py` accepts native AnnData and `sctidy_object` through the same
+`spatial/analysis.py` accepts native AnnData and `sctidy_object` through the same
 implementation. Graph construction returns the same container type and copies
 by default; `inplace=True` returns the input. Table functions are read-only.
 No additional wrapper pipeline or implicit default expression source is created.
 
 ```python
-from sctidy.spatial_analysis import (
+from sctidy.spatial.analysis import (
     build_spatial_neighbors, spatial_autocorrelation,
     summarize_spatial_neighborhoods,
 )
@@ -523,7 +523,7 @@ reference (`obs['cell_type']` complete, at least two labels), shared **exact gen
 IDs**, and genuinely matching expression scales on reference and query:
 
 ```python
-from sctidy.sc_label_prediction import fit_reference_mapping, map_query_labels
+from sctidy.annotation.label_prediction import fit_reference_mapping, map_query_labels
 model = fit_reference_mapping(
     reference, label_column='cell_type', source='layer:lognorm', genes=shared_gene_ids,
     expression_scale='log1p', n_components=10, random_seed=7,

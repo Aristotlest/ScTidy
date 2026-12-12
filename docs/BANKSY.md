@@ -37,9 +37,10 @@ Constant features give zero columns (upstream 0/0 z-score with `nan_to_num`). Al
 Upstream PCA, UMAP, Leiden/mclust and plotting are not vendored. Use:
 
 ```python
-from sctidy.spatial_banksy import build_banksy_matrix
-from sctidy.dimensionality import run_pca, build_neighbors, find_clusters
-from sctidy.sc_annotation_transfer import transfer_cell_labels
+from sctidy.spatial.banksy import build_banksy_matrix
+from sctidy.pp.dimensionality import run_pca, build_neighbors
+from sctidy.clustering.graph_clusters import find_clusters
+from sctidy.annotation.label_transfer import transfer_cell_labels
 
 b = build_banksy_matrix(hvg, source='X', coordinate_key='spatial', lambda_value=0.8)
 b = run_pca(b, source='X', n_comps=20)

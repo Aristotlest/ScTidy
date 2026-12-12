@@ -7,8 +7,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy import dimensionality as dim
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.pp import dimensionality as dim
+from sctidy.clustering import graph_clusters as gc
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():
@@ -41,7 +42,7 @@ def fixture():
 
 
 def api():
-    from sctidy import sc_subcluster
+    from sctidy.clustering import subcluster as sc_subcluster
     return sc_subcluster
 
 
@@ -61,10 +62,10 @@ def rerun(a, **kw):
 
 class RouteTests(unittest.TestCase):
     def test_public_routes_exist(self):
-        self.assertIsNotNone(importlib.util.find_spec('sctidy.sc_subcluster'), '7.1 routes missing')
+        self.assertIsNotNone(importlib.util.find_spec('sctidy.clustering.subcluster'), '7.1 routes missing')
 
     def test_direct_exact_induced_no_neighbors_no_umap(self):
-        from sctidy.single_cell import subset
+        from sctidy.core.single_cell import subset
         a=fixture(); before=pickle.dumps(a)
         with patch.object(dim,'build_neighbors',side_effect=AssertionError('rebuilt')), \
              patch.object(dim,'run_scanpy_umap',side_effect=AssertionError('new UMAP')):
@@ -83,7 +84,7 @@ class RouteTests(unittest.TestCase):
         # oracle: the selected labels are find_clusters on the induced subgraph
         with self.assertWarns(UserWarning):
             child=subset(a,obs_ids=sel)
-        ref=dim.find_clusters(child,route='scanpy',graph_key='given',resolutions=[.3],cluster_prefix='x')
+        ref=gc.find_clusters(child,route='scanpy',graph_key='given',resolutions=[.3],cluster_prefix='x')
         self.assertEqual(b.obs.loc[sel,'subcluster_scanpy_leiden_res_0_3'].astype(str).tolist(),
                          ['A_'+v for v in ref.obs['x_scanpy_leiden_res_0_3'].astype(str)])
         # The isolated c6 must not acquire a fabricated edge or join connected c0.
@@ -98,14 +99,14 @@ class RouteTests(unittest.TestCase):
         self.assert_isolated(a,b,np.arange(96),before)
 
     def test_direct_seurat_route_is_findsubcluster(self):
-        from sctidy.single_cell import subset
+        from sctidy.core.single_cell import subset
         a=fixture()
         a=dim.build_neighbors(a,route='seurat',reduction='history',dims=4,n_neighbors=10)
         b=direct(a,route='seurat',graph_key=None,cluster_method='louvain',resolutions=[.5])
         sel=a.obs_names[a.obs['main']=='A']
         with self.assertWarns(UserWarning):
             child=subset(a,obs_ids=sel)
-        ref=dim.find_clusters(child,route='seurat',cluster_method='louvain',resolutions=[.5],cluster_prefix='x')
+        ref=gc.find_clusters(child,route='seurat',cluster_method='louvain',resolutions=[.5],cluster_prefix='x')
         col=b.obs['subcluster_seurat_louvain_res_0_5']
         self.assertEqual(col[sel].astype(str).tolist(),['A_'+v for v in ref.obs['x_seurat_louvain_res_0_5'].astype(str)])
         self.assertTrue((col[a.obs['main']!='A'].astype(str)==a.obs.loc[a.obs['main']!='A','main']).all())
@@ -257,7 +258,7 @@ class RouteTests(unittest.TestCase):
         self.assertIsInstance(sub,sctidy_object); self.assertEqual(sub.adata.n_obs,48)
 
     def test_rerun_labels_map_back_with_transfer_cell_labels(self):
-        from sctidy.sc_annotation_transfer import transfer_cell_labels
+        from sctidy.annotation.label_transfer import transfer_cell_labels
         a=fixture(); sub=rerun(a,resolutions=[.3])
         out=transfer_cell_labels(a,sub,columns=['local_scanpy_leiden_res_0_3'],
                                  output_column='A_sub',fallback_column='main')

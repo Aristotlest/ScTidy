@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_conditions import analyze_pyscenic_conditions
+from sctidy.regulon.conditions import analyze_pyscenic_conditions
 
 RSCRIPT = _paths.RSCRIPT
 R_DIR = _paths.R_SCRIPTS_DIR

@@ -3,9 +3,13 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from scipy.cluster.hierarchy import cut_tree
-from sctidy.monocle2_heatmap import (_prepare, prepare_monocle2_pseudotime_heatmap,
-    prepare_monocle2_branched_heatmap, plot_monocle2_heatmap)
-from sctidy.monocle2_smooth import fit_monocle2_gene_trends
+from sctidy.trajectory.monocle2_heatmap import (
+    _prepare,
+    prepare_monocle2_pseudotime_heatmap,
+    prepare_monocle2_branched_heatmap,
+    plot_monocle2_heatmap,
+)
+from sctidy.trajectory.monocle2_smooth import fit_monocle2_gene_trends
 
 
 def fixture():

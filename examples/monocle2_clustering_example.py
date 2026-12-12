@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 from plotnine import ggplot, aes, geom_point, theme_bw
 import matplotlib.pyplot as plt
-from sctidy.monocle2_reduction import prepare_monocle2_expression, reduce_monocle2_dimension
-from sctidy.monocle2_clustering import prepare_monocle2_knn_graph, cluster_monocle2_cells
+from sctidy.trajectory.monocle2_reduction import prepare_monocle2_expression, reduce_monocle2_dimension
+from sctidy.trajectory.monocle2_clustering import prepare_monocle2_knn_graph, cluster_monocle2_cells
 
 
 def run_example():

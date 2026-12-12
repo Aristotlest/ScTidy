@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.object_io import read_sc_object, read_sc_objects
+from sctidy.io.object_io import read_sc_object, read_sc_objects
 from test_seurat_import import fixtures as source_fixtures, R
 
 
@@ -169,7 +169,7 @@ def test_cleanup_and_input_hashes(batch):
         tmp = original(*args,**kwargs)
         paths.append(Path(tmp.name))
         return tmp
-    with patch('sctidy.r_object_bridge.tempfile.TemporaryDirectory',side_effect=tracked):
+    with patch('sctidy.io.r_object_bridge.tempfile.TemporaryDirectory',side_effect=tracked):
         read(batch/'named.rds')
         with pytest.raises(RuntimeError):
             read_sc_objects(batch/'mixed.rds',rscript=R)
@@ -219,7 +219,7 @@ def test_batch_misaligned_umap_error_context(batch):
 
 def test_timeout_during_conversion_cleanup(batch):
     # The process is real: only the per-conversion timeout is shortened after cataloging.
-    from sctidy import r_object_bridge as bridge
+    from sctidy.io import r_object_bridge as bridge
     original = bridge._read_r_adata
     def bounded(*args,**kwargs):
         if kwargs.get('batch_object') is not None:

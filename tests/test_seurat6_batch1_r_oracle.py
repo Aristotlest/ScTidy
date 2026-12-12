@@ -20,9 +20,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import dimensionality
-from sctidy import sc_sample_density
-from sctidy import trajectory_differential_expression as tde
+from sctidy.pp import dimensionality
+from sctidy.stats import sample_density as sc_sample_density
+from sctidy.trajectory import differential_expression as tde
 
 RSCRIPT = _paths.RSCRIPT
 
@@ -532,7 +532,7 @@ def heatmap_oracle(tmp_path_factory):
 
 @pytest.mark.parametrize('case', list(HEATMAP_CASES))
 def test_annotated_heatmap_matches_complexheatmap(heatmap_oracle, case):
-    from sctidy import sc_annotated_heatmap as sah
+    from sctidy.annotation import annotated_heatmap as sah
     directory, adata = heatmap_oracle
     ref = json.loads((directory / f'{case}.json').read_text())
     body = pd.read_csv(directory / f'{case}_body.csv', index_col=0)
@@ -556,7 +556,7 @@ def test_annotated_heatmap_matches_complexheatmap(heatmap_oracle, case):
 def test_annotated_heatmap_figure_pixels_match_helper(heatmap_oracle, case):
     import matplotlib
     import matplotlib.pyplot as plt
-    from sctidy import sc_annotated_heatmap as sah
+    from sctidy.annotation import annotated_heatmap as sah
     directory, adata = heatmap_oracle
     kwargs = HEATMAP_CASES[case]
     with warnings.catch_warnings():

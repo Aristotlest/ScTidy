@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_cellphonedb import run_cellphonedb_statistical
+from sctidy.communication.cellphonedb import run_cellphonedb_statistical
 
 DB = Path(_paths.setting('SCTIDY_CELLPHONEDB_ZIP') or _paths.MISSING_DIR)
 
@@ -88,14 +88,14 @@ def test_native_smoke_repeat_input_rng_and_cleanup(tmp_path, monkeypatch):
     assert not list(tmp_path.iterdir())
     provenance = first['provenance'].iloc[0]
     assert provenance['cellphonedb_version'] == '5.0.1'
-    assert provenance['backend'].startswith('sctidy._cellphonedb_native')
+    assert provenance['backend'].startswith('sctidy.communication._cellphonedb_native')
     assert provenance['n_jobs'] == 1 and 'threads' not in provenance
 
 
 def test_no_cellphonedb_runtime_import():
     import subprocess
     import sys
-    code = ('import sys, sctidy.sc_cellphonedb, sctidy._cellphonedb_native; '
+    code = ('import sys, sctidy.communication.cellphonedb, sctidy.communication._cellphonedb_native; '
             'bad = [m for m in sys.modules if m.split(".")[0] in {"cellphonedb", "geosketch", "ktplotspy", '
             '"numpy_groupies", "pycirclize", "Bio"}]; assert not bad, bad')
     subprocess.run([sys.executable, '-B', '-c', code], check=True)
@@ -153,8 +153,8 @@ def test_invalid_expression(bad):
 
 
 def test_raw_axis_and_layer_and_wrapper(monkeypatch):
-    from sctidy import _cellphonedb_native as method
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.communication import _cellphonedb_native as method
+    from sctidy.core.tidy_object import sctidy_object
     a = synthetic(); full = a.copy(); a.raw = full
     a = a[:, :1].copy()
     a.uns['sctidy']['sources']['raw'] = {'kind': 'log1p_normalized'}
@@ -183,7 +183,7 @@ def test_categorical_group_native():
 
 
 def test_backend_key_collision_cleanup(tmp_path, monkeypatch):
-    from sctidy import _cellphonedb_native as method
+    from sctidy.communication import _cellphonedb_native as method
     monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
     monkeypatch.setattr(method, 'call', lambda **kw: {'provenance': pd.DataFrame()})
     with pytest.raises(RuntimeError, match='collides'):
@@ -192,7 +192,7 @@ def test_backend_key_collision_cleanup(tmp_path, monkeypatch):
 
 
 def test_backend_mutation_failure_isolation(tmp_path, monkeypatch):
-    from sctidy import _cellphonedb_native as method
+    from sctidy.communication import _cellphonedb_native as method
     monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
     def stub(**kw):
         kw['counts'].X.data[:] = 999
@@ -225,7 +225,7 @@ def test_axes_groups_matching(which):
 @pytest.mark.parametrize('seed', [0, 1, 2, 7, 42, 123, 2026, 2**32 - 1])
 def test_native_shuffle_categorical_integrity_and_object_control(counts, seed):
     from collections import Counter
-    from sctidy import _cellphonedb_native as helper
+    from sctidy.communication import _cellphonedb_native as helper
     labels = [f'group_{i}' for i, n in enumerate(counts) for _ in range(n)]
     outputs = []
     rng = np.random.get_state()
@@ -252,8 +252,8 @@ def test_native_shuffle_categorical_integrity_and_object_control(counts, seed):
 
 @pytest.mark.parametrize('dense', [False, True])
 def test_memory_mib_boundary_and_prescan_trap(dense, monkeypatch):
-    from sctidy import sc_cellphonedb as adapter
-    from sctidy import _cellphonedb_native as method
+    from sctidy.communication import cellphonedb as adapter
+    from sctidy.communication import _cellphonedb_native as method
     a = synthetic()
     if dense:
         a.X = a.X.toarray()

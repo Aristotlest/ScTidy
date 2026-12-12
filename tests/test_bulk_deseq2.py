@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 import _paths
-from sctidy.bulk_deseq2 import run_bulk_deseq2
+from sctidy.stats.bulk_deseq2 import run_bulk_deseq2
 
 R_SCRIPT = Path(_paths.R_SCRIPTS_DIR) / 'run_bulk_deseq2.R'
 HAVE_R = os.path.exists(_paths.RSCRIPT) and R_SCRIPT.is_file()

@@ -7,7 +7,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sample_differential_abundance import run_sample_differential_abundance
+from sctidy.stats.sample_differential_abundance import run_sample_differential_abundance
 
 samples = pd.DataFrame({
     'sample_id': [f's{i}' for i in range(8)],

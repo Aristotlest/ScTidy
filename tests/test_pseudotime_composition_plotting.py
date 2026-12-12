@@ -2,9 +2,9 @@ import tempfile
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory
-from sctidy.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
-from sctidy.sc_pseudotime_composition import select_pseudotime_composition_bins
+from sctidy.trajectory.monocle_trajectory_plotting import prepare_monocle_trajectory
+from sctidy.trajectory.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
+from sctidy.trajectory.pseudotime_composition import select_pseudotime_composition_bins
 
 def test_breakpoint_plot_replays_saved_bins_and_renders():
     ids=[f'c{i}' for i in range(20)]

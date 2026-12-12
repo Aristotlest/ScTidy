@@ -8,9 +8,9 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.spatial_sct import sctransform_v2
+from sctidy.spatial.sct import sctransform_v2
 from test_spatial_sct_v2 import fixture
-from sctidy._sct_glmgampoi_pipeline import _derive_options
+from sctidy._kernels.sct_glmgampoi_pipeline import _derive_options
 import r_oracle_switch
 
 
@@ -65,13 +65,13 @@ def test_independent_floor_arithmetic(fitted, floor):
     dict(res_clip_range=(2, 1)), dict(res_clip_range=(np.nan, 2)),
     dict(res_clip_range=(False, 2)), dict(scale_factor=0), dict(scale_factor=True)])
 def test_invalid_options_fail_before_fit(options):
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('must not fit')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('must not fit')):
         with pytest.raises(ValueError):
             call(fixture(), **options)
 
 
 def test_free_design_options_with_actual_sampling():
-    from sctidy.spatial_sct import sctransform_glmgampoi
+    from sctidy.spatial.sct import sctransform_glmgampoi
     a = fixture()
     out = sctransform_glmgampoi(a, source='X', library_column=None, predictors=[],
         covariates=[], random_seed=812, n_cells=14, n_genes=15,
@@ -88,8 +88,8 @@ def test_free_design_options_with_actual_sampling():
 
 def test_v2_floor_override(fitted):
     # Upstream v2 only replaces the -Inf sentinel, preserving explicit numeric floors.
-    from sctidy.spatial_sct import _sctransform
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_v2', side_effect=ValueError('reached fit')):
+    from sctidy.spatial.sct import _sctransform
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_v2', side_effect=ValueError('reached fit')):
         with pytest.raises(ValueError, match='reached fit'):
             call(fixture(), min_variance=-np.inf)
 

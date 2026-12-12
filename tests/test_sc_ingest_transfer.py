@@ -16,11 +16,13 @@ pytest.importorskip('scanpy')
 pynndescent = pytest.importorskip('pynndescent')
 import scanpy as sc  # noqa: E402
 
-from sctidy import dimensionality as d  # noqa: E402
-from sctidy.history import get_history, methods_text  # noqa: E402
-from sctidy.sc_ingest_transfer import (_pynndescent_search_trees,  # noqa: E402
-                                       run_scanpy_label_transfer)
-from sctidy.sc_tidy_object import sctidy_object  # noqa: E402
+from sctidy.pp import dimensionality as d  # noqa: E402
+from sctidy.core.history import get_history, methods_text  # noqa: E402
+from sctidy.annotation.ingest_transfer import (  # noqa: E402
+    _pynndescent_search_trees,
+    run_scanpy_label_transfer,
+)
+from sctidy.core.tidy_object import sctidy_object  # noqa: E402
 
 ORACLE = np.load(Path(__file__).parent / 'fixtures' / 'scanpy_ingest' / 'oracle.npz')
 

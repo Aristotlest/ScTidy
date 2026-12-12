@@ -18,7 +18,7 @@ if AVAILABLE:
     import numpy as np
     import pandas as pd
     from scipy import sparse
-    from sctidy import single_cell as st
+    from sctidy.core import single_cell as st
 
 
 def fixture():
@@ -553,7 +553,7 @@ builtins.__import__ = guarded
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy import single_cell as st
+from sctidy.core import single_cell as st
 a = ad.AnnData(np.ones((2, 1)), obs=pd.DataFrame({'x': [1, 2]}, index=['a', 'b']))
 t = st.get_metadata(a)
 assert isinstance(t, pd.DataFrame)
@@ -705,8 +705,12 @@ assert a.obs.y.tolist() == [3, 4]
 
     def test_tidy_pipeline_id_aligned_metadata_roundtrip(self):
         from IPython.core.interactiveshell import InteractiveShell
-        from sctidy.pipeline_interactive import enable_pipeline, disable_pipeline
-        from sctidy.verbs import filter as filter_rows, mutate as mutate_columns, select as select_columns
+        from sctidy.core.pipeline_interactive import enable_pipeline, disable_pipeline
+        from sctidy.core.verbs import (
+            filter as filter_rows,
+            mutate as mutate_columns,
+            select as select_columns,
+        )
         shell = InteractiveShell()
         shell.user_ns.update({'adata': self.a, 'get_metadata': st.get_metadata,
                               'filter_rows': filter_rows, 'mutate_columns': mutate_columns,
@@ -739,7 +743,7 @@ assert a.obs.y.tolist() == [3, 4]
     @unittest.skipUnless(importlib.util.find_spec('IPython'), 'IPython is not installed')
     def test_real_shell_pipeline_set_subset_and_transfer(self):
         from IPython.core.interactiveshell import InteractiveShell
-        from sctidy.pipeline_interactive import enable_pipeline, disable_pipeline
+        from sctidy.core.pipeline_interactive import enable_pipeline, disable_pipeline
         shell = InteractiveShell()
         shell.user_ns.update({'a': self.a, 'st': st, 'pd': pd})
         enable_pipeline(shell)

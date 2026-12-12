@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.sc_cell_calling import call_droplet_cells, select_droplet_cells
+from sctidy.qc.cell_calling import call_droplet_cells, select_droplet_cells
 
 rng = np.random.default_rng(2026)
 n_genes = 80

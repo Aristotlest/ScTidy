@@ -12,7 +12,7 @@ used; R is only the test oracle (`tests/test_fastmnn_r_oracle.py`). See
 docs/FASTMNN.md.
 
 This port is independent of the Monocle3-derived `reduced_mnn`
-(`_monocle3_mnn.py`, batchelor 1.22.0 via Monocle3 `align_cds`; see
+(`trajectory/_monocle3_mnn.py`, batchelor 1.22.0 via Monocle3 `align_cds`; see
 licenses/monocle3/ALIGNMENT-NOTICE.md), which is unchanged.
 
 ## Upstream sources and licences

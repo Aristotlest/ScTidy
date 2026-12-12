@@ -10,9 +10,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import monocle3_preprocessing, sc_snn_clustering, scanpy_workflow
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.single_cell import _readonly_alias, _shared_copy
+from sctidy.trajectory import monocle3_preprocessing
+from sctidy.pp import snn_graph as sc_snn_clustering, scanpy_workflow
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.core.single_cell import _readonly_alias, _shared_copy
 
 
 def _adata():
@@ -161,7 +162,7 @@ def _assert_shared(result, a):
 
 
 def test_finish_write_shares_matrices():
-    from sctidy.single_cell import _finish_write
+    from sctidy.core.single_cell import _finish_write
     a = _adata()
 
     def write(target):
@@ -173,9 +174,9 @@ def test_finish_write_shares_matrices():
 
 
 @pytest.mark.parametrize('step', [
-    lambda a: __import__('sctidy.sc_qc', fromlist=['x']).calculate_qc(a, source='layer:counts'),
-    lambda a: __import__('sctidy.sc_qc', fromlist=['x']).calculate_gene_qc(a, source='layer:counts'),
-    lambda a: __import__('sctidy.sc_cell_cycle', fromlist=['x']).add_module_score(
+    lambda a: __import__('sctidy.qc.metrics', fromlist=['x']).calculate_qc(a, source='layer:counts'),
+    lambda a: __import__('sctidy.qc.metrics', fromlist=['x']).calculate_gene_qc(a, source='layer:counts'),
+    lambda a: __import__('sctidy.pp.cell_cycle', fromlist=['x']).add_module_score(
         a, source='layer:dense', features={'score': ['G0', 'G1', 'G2']}, n_bins=3, n_ctrl=5),
 ])
 def test_qc_and_scoring_writers_share_matrices(step):
@@ -190,7 +191,7 @@ def test_qc_and_scoring_writers_share_matrices(step):
 
 def _clustered():
     import scanpy as sc
-    from sctidy.dimensionality import find_clusters
+    from sctidy.clustering.graph_clusters import find_clusters
     a = _adata()
     del a.obsp['graph']
     sc.pp.neighbors(a, use_rep='X_pca', n_neighbors=10)
@@ -201,7 +202,7 @@ def _clustered():
 
 
 def test_scanpy_find_clusters_and_subclusters_share_matrices():
-    from sctidy.sc_subcluster import find_subclusters
+    from sctidy.clustering.subcluster import find_subclusters
     a, clustered = _clustered()
     _assert_shared(clustered, a)
     column = clustered.obs.columns[-1]
@@ -213,7 +214,7 @@ def test_scanpy_find_clusters_and_subclusters_share_matrices():
 
 
 def test_find_subclusters_rejects_inplace_on_a_view():
-    from sctidy.sc_subcluster import find_subclusters
+    from sctidy.clustering.subcluster import find_subclusters
     _, clustered = _clustered()
     column = clustered.obs.columns[-1]
     view = clustered[:40]
@@ -226,7 +227,7 @@ def test_find_subclusters_rejects_inplace_on_a_view():
 
 def _qc_ready():
     """_adata() with integer counts, a library column, QC columns and gene symbols."""
-    from sctidy.sc_qc import calculate_qc
+    from sctidy.qc.metrics import calculate_qc
     a = _adata()
     a.obs['library'] = ['L1'] * 30 + ['L2'] * 30
     for key in ('mt', 'ribo', 'hb'):
@@ -235,15 +236,15 @@ def _qc_ready():
 
 
 @pytest.mark.parametrize('name, step', [
-    ('flag_sc_qc', lambda a: __import__('sctidy.sc_qc_flags', fromlist=['x']).flag_sc_qc(
+    ('flag_sc_qc', lambda a: __import__('sctidy.qc.flags', fromlist=['x']).flag_sc_qc(
         a, method='mad', qc_columns=['nCount_RNA', 'nFeature_RNA'])),
-    ('run_scdblfinder', lambda a: __import__('sctidy.sc_doublets', fromlist=['x']).run_scdblfinder(
+    ('run_scdblfinder', lambda a: __import__('sctidy.qc.doublets', fromlist=['x']).run_scdblfinder(
         a, source='layer:counts', library_column='library', n_features=20, n_components=3, min_cells=20)),
-    ('run_scrublet', lambda a: __import__('sctidy.sc_doublets', fromlist=['x']).run_scrublet(
+    ('run_scrublet', lambda a: __import__('sctidy.qc.doublets', fromlist=['x']).run_scrublet(
         a, source='layer:counts', library_column='library', n_prin_comps=3, min_cells=20)),
-    ('score_cell_cycle', lambda a: __import__('sctidy.sc_cell_cycle', fromlist=['x']).score_cell_cycle(
+    ('score_cell_cycle', lambda a: __import__('sctidy.pp.cell_cycle', fromlist=['x']).score_cell_cycle(
         a, source='layer:dense', s_genes=['G0', 'G1', 'G2'], g2m_genes=['G3', 'G4', 'G5'], n_bins=3, n_ctrl=5)),
-    ('add_ucell_score', lambda a: __import__('sctidy.ucell_scoring', fromlist=['x']).add_ucell_score(
+    ('add_ucell_score', lambda a: __import__('sctidy.pp.ucell_scoring', fromlist=['x']).add_ucell_score(
         a, signatures={'sig': ['G0', 'G1', 'G2']}, source='layer:counts', max_rank=20)),
 ])
 def test_qc_doublet_and_scoring_writers_share_matrices(name, step):
@@ -296,15 +297,15 @@ def _barcoded():
 @pytest.mark.parametrize('name, step', [
     ('set_idents', lambda o: o.set_idents('s')),
     ('set_default_source', lambda o: o.set_default_source('layer:counts')),
-    ('set_workflow', lambda o: __import__('sctidy.sc_workflow', fromlist=['x']).set_workflow(
+    ('set_workflow', lambda o: __import__('sctidy.workflows.samples_workflow', fromlist=['x']).set_workflow(
         o, 'seurat_default')),
     ('standardize_column_names', lambda o: __import__(
-        'sctidy.column_names', fromlist=['x']).standardize_column_names(o)),
+        'sctidy.core.column_names', fromlist=['x']).standardize_column_names(o)),
     ('rename_cells_to_barcode', lambda o: __import__(
-        'sctidy.sc_sample_split', fromlist=['x']).rename_cells_to_barcode(o)),
+        'sctidy.qc.sample_split', fromlist=['x']).rename_cells_to_barcode(o)),
 ])
 def test_metadata_steps_share_matrices(name, step):
-    from sctidy.history import get_history
+    from sctidy.core.history import get_history
     obj = sctidy_object(_barcoded())         # not held by this test: its matrices may be shared
     a = obj._adata
     before = a.copy()

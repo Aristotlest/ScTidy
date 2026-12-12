@@ -12,7 +12,7 @@ import importlib.util
 import pytest
 from scipy import sparse
 
-from sctidy.ucell_scoring import add_ucell_score
+from sctidy.pp.ucell_scoring import add_ucell_score
 
 from _ucell_r_reference import r_ucell_scores
 
@@ -88,8 +88,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.ucell_scoring import add_ucell_score, score_ucell_bulk
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.pp.ucell_scoring import add_ucell_score, score_ucell_bulk
+from sctidy.core.tidy_object import sctidy_object
 x = np.array([[4., 4., 0.], [0., 2., 3.], [0., 0., 0.]])
 a = ad.AnnData(sparse.csc_matrix(x), obs=pd.DataFrame(index=['c1','c2','c3']),
                var=pd.DataFrame(index=['A','B','C']))

@@ -39,9 +39,9 @@ Only the real internal annotation database is used as a reference; the expressio
 ```python
 import numpy as np
 import pandas as pd
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
-from sctidy.sc_qc import calculate_qc
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
+from sctidy.qc.metrics import calculate_qc
 
 # TP53 / MT-CYB / an explicitly unknown ID; the counts below are not research data.
 obj = create_sc_object(

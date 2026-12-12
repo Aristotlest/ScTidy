@@ -442,7 +442,7 @@ new default sampling supersedes their old default/seed statements.
 ## Native general numeric-design glmGamPoi fitting
 
 ```python
-from sctidy._sct_glmgampoi_model import fit_glmgampoi
+from sctidy._kernels.sct_glmgampoi_model import fit_glmgampoi
 fit = fit_glmgampoi(counts_genes_by_cells, design_cells_by_coefficients,
                    offset=0., size_factors=False,
                    overdispersion=True, overdispersion_shrinkage=True)
@@ -499,7 +499,7 @@ remain a subsequent batch. Explicit all-data numerical paths are preserved.
 ## Public free-slope and numeric-predictor SCT
 
 ```python
-from sctidy.spatial_sct import sctransform_glmgampoi
+from sctidy.spatial.sct import sctransform_glmgampoi
 result = sctransform_glmgampoi(
     adata, source='layer:counts', library_column='library_id',
     predictors=['numeric_condition', 'binary_indicator'],
@@ -557,7 +557,7 @@ Run `examples/sct_glmgampoi_design.py` for actual public invocations.
 ## Versioned native vst v2 (sctransform 0.4.3)
 
 ```python
-from sctidy.spatial_sct import sctransform_v2
+from sctidy.spatial.sct import sctransform_v2
 result = sctransform_v2(
     adata, source='layer:counts', library_column='library_id',
     covariates=['pct_mt'], random_seed=812, sctransform_version='0.4.3',
@@ -614,7 +614,7 @@ Every `glmGamPoi_offset` path (`sctransform_glmgampoi_offset`, `sctransform_v2`,
 `run_sctransform`, and the fixed-Mu `fix_intercept`/`fix_slope` branch of the
 numeric-design fit) estimates the raw Cox-Reid overdispersion with an exact port of
 glmGamPoi 1.26.0 `overdispersion_mle(y, mean = Mu)` for the intercept design
-(`sctidy/_glmgampoi_overdisp.py`), i.e. `conventional_overdispersion_mle` as called
+(`sctidy/_kernels/glmgampoi_overdisp.py`), i.e. `conventional_overdispersion_mle` as called
 inside `glm_gp(~1, offset, size_factors = FALSE)` and by
 `sctransform:::fit_overdisp_mle`:
 
@@ -628,7 +628,7 @@ inside `glm_gp(~1, offset, size_factors = FALSE)` and by
   chain). The estimate, iteration count and message are R's.
 
 `nlminb` is a literal port of R 4.6.2 (`nlminb.R`, `port.c`, and the PORT routines
-`DRMNHB`/`DRMNGB` with their callees from `portsrc.f`; `sctidy/_r_nlminb.py`). The
+`DRMNHB`/`DRMNGB` with their callees from `portsrc.f`; `sctidy/_r/nlminb.py`). The
 three likelihood functions keep the C++ summation order; `make_table_if_small`
 reproduces the libstdc++ `unordered_map` iteration order; the special functions are
 R nmath `digamma`/`trigamma`/`lgammafn` and the C library `lgamma`. The kernels run
@@ -798,7 +798,7 @@ were bitwise equal to R, and the 78 regularization outliers were the same genes.
 ## Native fixed-offset glmGamPoi-compatible entry
 
 ```python
-from sctidy.spatial_sct import sctransform_glmgampoi_offset
+from sctidy.spatial.sct import sctransform_glmgampoi_offset
 result = sctransform_glmgampoi_offset(
     adata, source='layer:counts', library_column='library_id',
     covariates=['pct_mt'], random_seed=812, min_cells=5,
@@ -882,7 +882,7 @@ not establish optimizer parity, boundary-case agreement or real-data validity.
 ## Existing explicit nb_offset entry
 
 ```python
-from sctidy.spatial_sct import sctransform_nb_offset
+from sctidy.spatial.sct import sctransform_nb_offset
 result = sctransform_nb_offset(
     adata, source='layer:counts', library_column='library_id',
     covariates=['pct_mt'], random_seed=812,

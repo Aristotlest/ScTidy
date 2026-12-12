@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.spatial_deconvolution import run_rctd
+from sctidy.spatial.deconvolution import run_rctd
 from sctidy._vendor.rctd import likelihood
 
 

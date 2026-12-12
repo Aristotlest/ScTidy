@@ -16,11 +16,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons_go_kegg as annotate
+from sctidy.regulon.annotation import annotate_pyscenic_regulons_go_kegg as annotate
 
 ROOT = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures'
 FIX = ROOT / 'regulon_ora' / 'fixture'
-from sctidy._ora_stats import PUBLIC_COLUMNS
+from sctidy.stats._ora_stats import PUBLIC_COLUMNS
 R_NAMES = {new: old for old, new in PUBLIC_COLUMNS.items()}  # scTidy -> clusterProfiler
 # Summary table: R wrapper columns GeneRatio/BgRatio are scTidy gene_ratio/bg_ratio.
 SUMMARY_R_NAMES = {'gene_ratio': 'GeneRatio', 'bg_ratio': 'BgRatio'}
@@ -47,8 +47,8 @@ def _regulons(name):
 @pytest.fixture
 def synthetic_kegg(monkeypatch):
     """Synthetic mmu pathway table over the mouse regulons' Entrez IDs (no KEGG data)."""
-    from sctidy import _ora_data
-    from sctidy.sc_regulon_annotation import _cp_key_maps
+    from sctidy.stats import _ora_data
+    from sctidy.regulon.annotation import _cp_key_maps
     to_entrez = _cp_key_maps('mmu', 'SYMBOL')[0]
     entrez = {r: [e for g in genes for e in to_entrez.get(g, ())]
               for r, genes in _regulons('mouse_regulons.tsv').items()}

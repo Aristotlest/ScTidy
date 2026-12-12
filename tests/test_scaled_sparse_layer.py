@@ -17,11 +17,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.dimensionality import _numeric, run_pca
-from sctidy.sc_cell_cycle import add_module_score
-from sctidy.sc_sample_density import run_pls
-from sctidy.scanpy_workflow import (_csr_selected, _selected_csr_columns,
-                                    _selected_csr_dense, scale_data)
+from sctidy.pp.dimensionality import _numeric, run_pca
+from sctidy.pp.cell_cycle import add_module_score
+from sctidy.stats.sample_density import run_pls
+from sctidy.pp.scanpy_workflow import _csr_selected, _selected_csr_columns, _selected_csr_dense, scale_data
 
 
 def _bits(x):

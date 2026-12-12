@@ -26,7 +26,7 @@ MANIFEST = json.loads((ROOT / 'docs/api_manifest.json').read_text())
 def _public_functions():
     found = []
     for module, entry in MANIFEST.items():
-        if module.startswith('_'):
+        if any(part.startswith('_') for part in module.split('.')):
             continue
         loaded = importlib.import_module('sctidy.' + module)
         for name in entry['public']:
@@ -56,7 +56,7 @@ def test_type_checking_block_mirrors_lazy_exports():
 # Typical session: every call is valid, and each result is a sctidy_object.
 SESSION = '''
 import sctidy as st
-from sctidy.sc_qc import calculate_qc
+from sctidy.qc.metrics import calculate_qc
 
 obj = st.read_visium('outs', sample_id='s1')
 obj = calculate_qc(obj, source='counts')

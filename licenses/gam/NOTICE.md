@@ -1,6 +1,6 @@
 # Gaussian cs + REML provenance and license boundary
 
-`_gam_cs.py` implements the natural cardinal cubic-spline curvature construction and cubic-shrinkage penalty described by mgcv's cr/cs smooth constructors. The curvature operation order follows `getFS` in mgcv; the numerical adapter was developed through source inspection and reference comparison. Conservatively this adapter is distributed under GPL-3.0-only, compatible with mgcv's GPL-2.0-or-later terms. Full GPLv3 text is in COPYING. This notice does not relicense unrelated scTidy files.
+`_r/gam_cs.py` implements the natural cardinal cubic-spline curvature construction and cubic-shrinkage penalty described by mgcv's cr/cs smooth constructors. The curvature operation order follows `getFS` in mgcv; the numerical adapter was developed through source inspection and reference comparison. Conservatively this adapter is distributed under GPL-3.0-only, compatible with mgcv's GPL-2.0-or-later terms. Full GPLv3 text is in COPYING. This notice does not relicense unrelated scTidy files.
 
 Reference source: mgcv 1.9-4, CRAN source tarball https://cran.r-project.org/src/contrib/Archive/mgcv/mgcv_1.9-4.tar.gz (SHA-256 a98159698afb269e06a46cac1f945bf2b3427a2dd587c6f2efd67ede90089372), the version used by the frozen GAM references until 2026-11-30, when they were refit with R 4.6.2/mgcv 1.9-5. The port was first inspected at GitHub commit cran/mgcv b04bb43dd857c56e44b0473fae3937e7e7544f25 (mgcv 1.9-5); the followed functions are identical in 1.9-4 and 1.9-5: src/mgcv.c getFS and crspl; R/smooth.r cr/cs constructors, place.knots and Predict.matrix.cr.smooth; R/gam.fit3.r totalPenaltySpace and newton; R/mgcv.r estimate.gam.
 Relevant files: R/smooth.r (cr/cs constructors) and src/mgcv.c (getFS/crspl). Upstream mgcv copyright and attribution remain with Simon N. Wood and contributors. No C oracle/shared library or R runtime is shipped with this adapter.
@@ -19,11 +19,11 @@ No per-dimension eigenvector exchange or penalty change is used. Installed
 SciPy LAPACK handles reflectors, tridiagonal eigensolution and backtransform.
 OpenBLAS/LAPACK BSD notices and the DSYR2 University of Texas notice are
 retained in OPENBLAS-LAPACK-contract.txt, OPENBLAS-DSYMV.txt and
-OPENBLAS-DSYR2.txt, and embedded in _gam_cs.py for packaged redistribution.
+OPENBLAS-DSYR2.txt, and embedded in _r/gam_cs.py for packaged redistribution.
 The bounded validation against original mgcv full fits and the remaining
 limitations are summarised in docs/VALIDATION.md.
 
-2026-11-12 arithmetic increment: `_gam_cs.py` now includes bounded long DDOT
+2026-11-12 arithmetic increment: `_r/gam_cs.py` now includes bounded long DDOT
 (n<=160), DGEMV, DLATRD, DSYR2K and blocked DSYTRD (n<=99, NB=28/32,
 NX=32), derived from retained OpenBLAS v0.3.33 source and the original R
 library's SkylakeX binary. Public fitting remains k=3..30 because the high-k

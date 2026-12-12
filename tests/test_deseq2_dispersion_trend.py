@@ -2,7 +2,7 @@
 
 R oracles (DESeq2 1.54.0, r46 Rscript --vanilla, shared harness ``_oracle``):
 
-(rng)   sctidy._deseq2_dispersion R nmath variates after set.seed(2): norm_rand
+(rng)   sctidy.stats._deseq2_dispersion R nmath variates after set.seed(2): norm_rand
         (Inversion), exp_rand, rgamma (a < 1, a = 1, a > 1) and the
         rchisq/rnorm pattern of estimateDispersionsPriorVar -- bitwise, both
         backends.
@@ -10,7 +10,7 @@ R oracles (DESeq2 1.54.0, r46 Rscript --vanilla, shared harness ``_oracle``):
         is installed) falls back to the mean trend while DESeq2 stays
         parametric: coefficients and dispFit of the native port's trend
         (``sctidy._vendor.deseq2._core._fit_trend_r``), varLogDispEsts and
-        dispPriorVar (``sctidy._deseq2_dispersion``) equal R on DESeq2's own
+        dispPriorVar (``sctidy.stats._deseq2_dispersion``) equal R on DESeq2's own
         gene-wise estimates (rtol 1e-10; observed bitwise, but the last bits
         are CPU-dependent).
 (b)     datasets where DESeq2's parametric fit fails and DESeq2 substitutes
@@ -48,7 +48,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import _deseq2_dispersion as D
+from sctidy.stats import _deseq2_dispersion as D
 from sctidy._vendor import deseq2
 from sctidy._vendor.deseq2 import _core
 
@@ -184,7 +184,7 @@ def _capture_native():
 
 
 def _route(pb):
-    from sctidy.differential_expression import run_pseudobulk_de
+    from sctidy.stats.differential_expression import run_pseudobulk_de
     seen, spy = _capture_native()
     with spy, warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
@@ -194,7 +194,7 @@ def _route(pb):
 
 
 def _design_route(pb, with_batch):
-    from sctidy.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
+    from sctidy.stats.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
     refs = {'condition': 'control', 'batch': 'b1'} if with_batch else {'condition': 'control'}
     built = build_pseudobulk_design(pb.obs, condition='condition', biological_unit='donor',
                                     design_mode='independent', categorical_references=refs)
@@ -468,7 +468,7 @@ def test_route_run_pseudobulk_design_de_vs_r(tmp_path):
     # Statistics: R DESeq(full = <the route's design matrix>) -- the builder orders the columns intercept,
     # condition, batch while ~ batch + condition gives intercept, batch, condition, and the IRLS result
     # depends on the column order at the 1e-10 level.
-    from sctidy.pseudobulk_design import build_pseudobulk_design
+    from sctidy.stats.pseudobulk_design import build_pseudobulk_design
     design = build_pseudobulk_design(pb.obs, condition='condition', biological_unit='donor',
                                      design_mode='independent',
                                      categorical_references={'condition': 'control', 'batch': 'b1'})['design_matrix']

@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.bulk_limma import as_expression_matrix
+from sctidy.stats.bulk_limma import as_expression_matrix
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('as_expression_matrix.R')

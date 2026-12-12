@@ -23,8 +23,8 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_qc_filter import filter_qc_mad, preview_qc_mad, run_qc_report
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.qc.filtering import filter_qc_mad, preview_qc_mad, run_qc_report
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('run_qc_report.R')

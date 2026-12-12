@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.expression_violin import plot_bulk_violin, prepare_bulk_violin
+from sctidy.plotting.expression_violin import plot_bulk_violin, prepare_bulk_violin
 
 
 def violin(*args, **kwargs):

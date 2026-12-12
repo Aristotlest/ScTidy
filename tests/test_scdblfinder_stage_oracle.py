@@ -21,7 +21,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy._scdblfinder import _cxds
+from sctidy.qc._scdblfinder import _cxds
 
 FIX = Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' / 'scdblfinder' / 'stage-oracle' / 'fixture'
 
@@ -97,7 +97,7 @@ def _grid_row(grid, th):
 def test_product_threshold_equals_r_brent(case_index):
     # Drive the product _threshold with the fixture inputs: it must return R's
     # optimize() minimum bitwise, with FNR/FPR/cost equal to R's at that point.
-    from sctidy._scdblfinder import THRESHOLD_SEARCH, _threshold
+    from sctidy.qc._scdblfinder import THRESHOLD_SEARCH, _threshold
     ts = json.loads((FIX / 'threshold_score.json').read_text())
     case = ts['cases'][case_index]
     score = np.asarray(ts['score'], float)
@@ -132,8 +132,8 @@ def test_product_homotypic_allowance_matches_r(case_index):
     # Multi-cluster table with rDbl.* (allowance-eligible) and dbl.* rows: the
     # product expected_fn and the product _threshold must return R's optimize()
     # threshold, with FNR/FPR/cost equal to R .optimThreshold at that point.
-    from sctidy._scdblfinder import _threshold
-    from sctidy._scdblfinder_cluster import expected_fn
+    from sctidy.qc._scdblfinder import _threshold
+    from sctidy.qc._scdblfinder_cluster import expected_fn
     ts = json.loads(EFN.read_text())
     assert ts['scDblFinder_version'] == '1.28.0'
     score = np.asarray(ts['score'], float)

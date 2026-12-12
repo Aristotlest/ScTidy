@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from plotnine import ggplot, aes, geom_point, theme_bw
-from sctidy.monocle2_reduction import prepare_monocle2_expression, reduce_monocle2_dimension
-from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+from sctidy.trajectory.monocle2_reduction import prepare_monocle2_expression, reduce_monocle2_dimension
+from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
 
 
 def run_example():
@@ -41,7 +41,10 @@ def run_example():
         plot = ggplot(frame,aes('x','y',color='batch'))+geom_point()+theme_bw()
         plt.close(plot.draw())
         plots[method] = plot
-    from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
+    from sctidy.trajectory.monocle_trajectory_plotting import (
+        prepare_monocle_trajectory,
+        plot_monocle_trajectory,
+    )
     frame = trajectory['cells']
     obj = prepare_monocle_trajectory(frame[['x','y']],frame.drop(columns=['x','y','cell_id']),
                                      nodes=trajectory['nodes'],edges=trajectory['edges'])

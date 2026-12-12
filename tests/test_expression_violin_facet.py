@@ -8,8 +8,12 @@ from anndata import AnnData
 from pandas.testing import assert_frame_equal
 from scipy.stats import mannwhitneyu
 
-from sctidy.expression_violin import (plot_expression_violin as violin, prepare_bulk_violin,
-                               prepare_sc_violin, compare_sc_violin_groups)
+from sctidy.plotting.expression_violin import (
+    plot_expression_violin as violin,
+    prepare_bulk_violin,
+    prepare_sc_violin,
+    compare_sc_violin_groups,
+)
 
 PAIRS = [('A', 'B'), ('B', 'C')]
 

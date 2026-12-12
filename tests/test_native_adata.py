@@ -1,4 +1,4 @@
-"""Native AnnData/Scanpy work through ``obj.adata`` and ``obj.native`` (sctidy._native).
+"""Native AnnData/Scanpy work through ``obj.adata`` and ``obj.native`` (sctidy.core._native).
 
 ``obj.adata`` from user code unshares read-only slots (zero-copy when no other object holds the
 buffer, a copy otherwise), edits stay in the object and are recorded at the next scTidy step as an
@@ -13,9 +13,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import _native
-from sctidy.history import get_history, methods_text, set_history_recording
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import _native
+from sctidy.core.history import get_history, methods_text, set_history_recording
+from sctidy.core.tidy_object import sctidy_object
 
 sc = pytest.importorskip('scanpy')
 
@@ -265,7 +265,7 @@ def test_native_accepts_functions_returning_an_anndata_and_inplace_calls():
 
 def test_native_rejects_scTidy_functions_and_non_anndata_results():
     obj = _lognorm()
-    from sctidy.single_cell import subset
+    from sctidy.core.single_cell import subset
     with pytest.raises(ValueError, match='call scTidy functions directly'):
         obj.native(subset, obs_ids=['c0'])
     with pytest.raises(TypeError, match='returned DataFrame'):

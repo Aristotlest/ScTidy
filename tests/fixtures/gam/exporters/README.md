@@ -26,7 +26,7 @@ each with the same Rscript:
 - `tests/data/gam_cs_native_r_reference.json`:
   `internal/docs-history/docs/validation/gam/reproduce_native_reml.py --output DIR
   --rscript WRAPPER` (copy the script to `X/a/b/c/gam/` and link
-  `sctidy/_gam_cs.py` to `X/a/_gam_cs.py`, since it resolves the repository root
+  `sctidy/_r/gam_cs.py` to `X/a/_gam_cs.py`, since it resolves the repository root
   as `parents[3]`; `WRAPPER` runs `Rscript --vanilla "$@"`; `PYTHONPATH` set to the
   repository root); copy `DIR/native-reml-reference.json`.
 - `tests/fixtures/gam/run-20261112-weighted-isolation/reference.csv`:

@@ -27,9 +27,9 @@ import pytest
 from scipy import io as spio
 from scipy import sparse
 
-from sctidy import sc_sample_density as ssd
-from sctidy._r_random import _RUnif, _sample_prob
-from sctidy._scslide_core import _leverage_score, _scale_rows
+from sctidy.stats import sample_density as ssd
+from sctidy._r.random import _RUnif, _sample_prob
+from sctidy.stats._scslide_core import _leverage_score, _scale_rows
 
 RSCRIPT = _paths.RSCRIPT
 
@@ -349,7 +349,7 @@ def test_sketch_uniform_matches_r_exactly(oracle):
     # discriminating power: a plain sample.int draw (no prob walk) or a seed
     # without the group/layer offsets picks different cells
     pos = np.flatnonzero(a.obs['donor'].to_numpy() == 'D_1')
-    from sctidy._r_random import _r_sample
+    from sctidy._r.random import _r_sample
     naive = sorted(a.obs_names[pos[_r_sample(len(pos), 40, 124)]])
     r_d1 = [c for c in _lines(oracle, 'sk_int.txt') if a.obs.loc[c, 'donor'] == 'D_1']
     assert naive != sorted(r_d1)

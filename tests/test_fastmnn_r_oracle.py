@@ -25,8 +25,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import _fastmnn_core as core
-from sctidy.sc_fastmnn import run_fastmnn
+from sctidy.integration import _fastmnn_core as core
+from sctidy.integration.fastmnn import run_fastmnn
 
 R = _paths.RSCRIPT
 R_ENV = _paths.r_env()

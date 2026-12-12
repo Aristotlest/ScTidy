@@ -2,8 +2,11 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.monocle2_reduction import (variance_stabilize_monocle2_expression as vst,
-    prepare_monocle2_expression as prep, reduce_monocle2_dimension as reduce)
+from sctidy.trajectory.monocle2_reduction import (
+    variance_stabilize_monocle2_expression as vst,
+    prepare_monocle2_expression as prep,
+    reduce_monocle2_dimension as reduce,
+)
 
 
 def fixture(n=90):
@@ -127,7 +130,7 @@ def test_nonconvergence_and_unsupported():
 
 @pytest.mark.parametrize('as_sparse', [False, True])
 def test_legacy_entry_vst_residual(as_sparse):
-    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+    from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
     c, m, sf = fixture()
     x = sparse.csr_matrix(c.to_numpy()) if as_sparse else c
     ids = dict(gene_ids=c.index, cell_ids=c.columns) if as_sparse else {}

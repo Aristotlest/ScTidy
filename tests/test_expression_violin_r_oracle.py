@@ -26,8 +26,8 @@ import pandas as pd
 import pytest
 from anndata import AnnData
 
-from sctidy import expression_violin as ev
-from sctidy._rplot_scales import r_color_ramp_palette, r_hcl_colors, r_hue_pal
+from sctidy.plotting import expression_violin as ev
+from sctidy.plotting._rplot_scales import r_color_ramp_palette, r_hcl_colors, r_hue_pal
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('plot_expression_violin.R')

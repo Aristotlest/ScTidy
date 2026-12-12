@@ -1,9 +1,14 @@
 import numpy as np
 import pytest
 
-from sctidy._sct_glmgampoi_shrinkage import (
-    _fit_variance_prior, _loc_median_fit, _overdispersion_shrinkage,
-    _natural_design, _spline_objective, _posterior_ql, _prior_objective,
+from sctidy._kernels.sct_glmgampoi_shrinkage import (
+    _fit_variance_prior,
+    _loc_median_fit,
+    _overdispersion_shrinkage,
+    _natural_design,
+    _spline_objective,
+    _posterior_ql,
+    _prior_objective,
 )
 
 
@@ -178,7 +183,7 @@ def test_prior_df_ridge_is_decided_by_score_not_by_stop_position(monkeypatch):
     # anywhere on the ridge depending on last-bit rounding. Moving the reported
     # stop point must not change the outcome, and the limit scale is the
     # scaled chi-square MLE (arithmetic mean), not a log-scale mean.
-    from sctidy import _sct_glmgampoi_shrinkage as module
+    from sctidy._kernels import sct_glmgampoi_shrinkage as module
     s2=np.random.default_rng(1).chisquare(12,400)/12
     real=module.minimize
     for shift in (-1.2,0.,1.4):
@@ -230,7 +235,7 @@ def test_tiny_covariate_keeps_initial_scale_and_final_shared_df():
 
 
 def test_explicit_failure_not_silent_global_fallback(monkeypatch):
-    from sctidy import _sct_glmgampoi_shrinkage as module
+    from sctidy._kernels import sct_glmgampoi_shrinkage as module
     from types import SimpleNamespace
     real=module.minimize
     def broken(fun,x,*args,**kwargs):
@@ -261,8 +266,8 @@ def test_raw_model_to_private_shrinkage_chain():
     # its own gradient check (an 8e-8 relative alpha change flipped it), so the
     # chain is exercised on a better-determined 8-gene fixture.
     from scipy import sparse
-    from sctidy._sct_glmgampoi_model import _fit_fixed_alpha_intercept
-    from sctidy._sct_glmgampoi_pipeline import _fit_depth_offset_model
+    from sctidy._kernels.sct_glmgampoi_model import _fit_fixed_alpha_intercept
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fit_depth_offset_model
     rng=np.random.default_rng(11)
     offset=np.linspace(-.5,.5,24)
     mus=np.exp(np.array([0.,.5,1.,1.5,2.,.3,.8,1.2])[:,None]+offset)

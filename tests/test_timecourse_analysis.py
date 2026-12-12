@@ -11,7 +11,7 @@ try:  # upstream scikit-fuzzy is an optional oracle only
 except ModuleNotFoundError:
     cmeans = None
 
-from sctidy.timecourse_analysis import run_mfuzz
+from sctidy.stats.timecourse_analysis import run_mfuzz
 
 
 def fixture():

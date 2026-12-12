@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 
 import _paths
-from sctidy import verbs as tv
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import verbs as tv
+from sctidy.core.tidy_object import sctidy_object
 
 
 def labels():

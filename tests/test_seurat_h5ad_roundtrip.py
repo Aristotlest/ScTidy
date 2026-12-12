@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.object_io import read_sc_object, read_sc_objects
+from sctidy.io.object_io import read_sc_object, read_sc_objects
 from test_seurat_import import fixtures as source_fixtures, R
 
 

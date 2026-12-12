@@ -1,7 +1,7 @@
 # Native Monocle3 alignment / residual / reducedMNN
 
 ```python
-from sctidy.monocle3_alignment import align_monocle3_cds
+from sctidy.trajectory.monocle3_alignment import align_monocle3_cds
 out = align_monocle3_cds(adata, reduction='monocle3_pca',
     alignment_group='batch', alignment_k=20,
     residual_model_formula_str='~ Q("bg.300.loading") + qc',

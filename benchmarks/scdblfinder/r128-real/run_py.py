@@ -5,7 +5,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import io
-from sctidy.sc_doublets import run_scdblfinder
+from sctidy.qc.doublets import run_scdblfinder
 
 
 def main(data_dir, seed, out):

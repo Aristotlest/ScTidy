@@ -26,7 +26,7 @@ import pytest
 from scipy import sparse
 
 from test_milo_vendor import _adata
-from sctidy.sc_milo import build_milo_nhoods, run_milo_da
+from sctidy.stats.milo import build_milo_nhoods, run_milo_da
 
 RSCRIPT = _paths.RSCRIPT
 HAS_R = os.path.exists(RSCRIPT)
@@ -168,7 +168,7 @@ def test_milo_edger_result_columns_and_methods(nhoods):
     assert result['results'].columns.tolist() == [
         'index_cell', 'kth_distance', 'log_fc', 'log_cpm', 'f_statistic', 'p_value', 'fdr',
         'spatial_fdr']
-    from sctidy.history import methods_text
+    from sctidy.core.history import methods_text
     body, references = methods_text(result['counts']).split('\nReferences\n')
     assert 'edgeR 5.0.0' in body and 'miloR 2.10.0' in body and 'PyDESeq2' not in body
     assert "solver='edger'" in body

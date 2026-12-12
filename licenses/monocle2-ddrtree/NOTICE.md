@@ -8,7 +8,7 @@ upstream R functions used as references (for example `order_cells.R`:
 `extract_ddrtree_ordering`, `select_root_cell`, `orderCells`, `project2MST`;
 `normalize_expr_data`, `vstExprs`, `reduceDimension`). `sctidy/_monocle2_ext_common.py`
 and the `monocle2_ext_*.py` modules are scTidy extensions, not Monocle behaviour.
-`ddrtree.py` does not claim bitwise reproduction of DDRTree; see `docs/DDRTREE.md`.
+`trajectory/ddrtree.py` does not claim bitwise reproduction of DDRTree; see `docs/DDRTREE.md`.
 No R runtime is used.
 
 - monocle 2.34.0, Bioconductor 3.20 (git_last_commit `ecfc0d1`), author and
@@ -19,7 +19,7 @@ No R runtime is used.
 - Validation reference: monocle 2.42.0, VGAM 1.1.14, mgcv 1.9.5 and DDRTree 0.1.6 in
   the R 4.6.2 environment (see `docs/VALIDATION.md`); these versions declare the same
   licences.
-- VGAM 1.1-14 (CRAN, `License: GPL-3`): `monocle2_smooth.py` reimplements the
+- VGAM 1.1-14 (CRAN, `License: GPL-3`): `trajectory/monocle2_smooth.py` reimplements the
   `sm.ns` natural-spline basis and `negbinomial.size` behaviour Monocle 2 calls; the
   GPL version 3 text is the scTidy `LICENSE`.
 

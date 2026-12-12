@@ -1,6 +1,6 @@
 # emptyDrops-based multinomial implementation
 
-`sc_cell_calling.py` is an algorithmic Python adaptation of DropletUtils
+`qc/cell_calling.py` is an algorithmic Python adaptation of DropletUtils
 emptyDrops/testEmptyDrops/ambientProfileEmpty and edgeR Simple Good-Turing.
 The adapted module is distributed under GPL-3.0-or-later; see COPYING.
 Other scTidy modules retain their existing licensing.

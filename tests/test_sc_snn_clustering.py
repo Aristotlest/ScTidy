@@ -5,8 +5,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import _seurat_louvain as core
-from sctidy.dimensionality import build_neighbors, find_clusters
+from sctidy._kernels import seurat_louvain as core
+from sctidy.pp.dimensionality import build_neighbors
+from sctidy.clustering.graph_clusters import find_clusters
 
 
 def _java_next_int_reference(seed, n, count):

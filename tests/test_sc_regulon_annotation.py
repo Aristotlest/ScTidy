@@ -11,7 +11,7 @@ import unittest
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-from sctidy.sc_regulon_annotation import read_pyscenic_regulons, annotate_pyscenic_regulons
+from sctidy.regulon.annotation import read_pyscenic_regulons, annotate_pyscenic_regulons
 
 
 class RegulonAnnotationTests(unittest.TestCase):
@@ -301,7 +301,7 @@ class RegulonAnnotationTests(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec('gseapy'), 'optional gseapy backend not installed')
     def test_pipeline_direct_equivalence(self):
-        from sctidy.pipeline import exec_pipeline
+        from sctidy.core.pipeline import exec_pipeline
         namespace = dict(targets=self.targets, gene_sets=self.sets, background=self.background,
                          annotate_pyscenic_regulons=annotate_pyscenic_regulons)
         exec_pipeline("result = targets >>> annotate_pyscenic_regulons(gene_sets=gene_sets, background=background, min_target_genes=1, min_gene_set_size=2, max_gene_set_size=2)", namespace)

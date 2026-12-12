@@ -1,4 +1,4 @@
-"""R oracle for the multinomial emptyDrops subset (sctidy.sc_cell_calling).
+"""R oracle for the multinomial emptyDrops subset (sctidy.qc.cell_calling).
 
 Reference: DropletUtils 1.34.0 and edgeR 5.0.0 (Bioconductor 3.24, R 4.6.2; the port
 follows the 1.26.0 / 4.4.2 sources, see docs/DROPLET_CELL_CALLING.md), run through ``Rscript --vanilla`` with ``_paths.r_env()``.
@@ -52,8 +52,8 @@ import pytest
 from scipy import io as spio
 from scipy import sparse
 
-from sctidy._r_stats import p_adjust_bh
-from sctidy.sc_cell_calling import _good_turing, call_droplet_cells, select_droplet_cells
+from sctidy._r.stats import p_adjust_bh
+from sctidy.qc.cell_calling import _good_turing, call_droplet_cells, select_droplet_cells
 
 RSCRIPT = _paths.RSCRIPT
 pytestmark = pytest.mark.skipif(not os.path.exists(RSCRIPT), reason='reference Rscript missing')

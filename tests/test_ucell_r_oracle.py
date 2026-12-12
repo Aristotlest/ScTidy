@@ -17,8 +17,8 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.gene_score_correlation import calculate_gene_score_correlation
-from sctidy.ucell_scoring import add_ucell_score
+from sctidy.stats.gene_score_correlation import calculate_gene_score_correlation
+from sctidy.pp.ucell_scoring import add_ucell_score
 
 RSCRIPT = _paths.RSCRIPT
 RDIR = _paths.R_SCRIPTS_DIR

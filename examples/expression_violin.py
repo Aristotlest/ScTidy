@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 from anndata import AnnData
-from sctidy.expression_violin import plot_expression_violin
+from sctidy.plotting.expression_violin import plot_expression_violin
 
 expression = pd.DataFrame(
     [[1, 2, 4, 7, 4, 9, 12, 13, 20], [0]*9],

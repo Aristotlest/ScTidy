@@ -3,8 +3,11 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.monocle2_models import (fit_monocle2_models, predict_monocle2_models,
-                             run_monocle2_model_tests)
+from sctidy.trajectory.monocle2_models import (
+    fit_monocle2_models,
+    predict_monocle2_models,
+    run_monocle2_model_tests,
+)
 
 
 @pytest.fixture
@@ -284,7 +287,7 @@ def test_zero_hint_boundary_isolated_and_no_fake_parameters(storage, family):
 @pytest.mark.parametrize('failure', [ValueError, ZeroDivisionError, OverflowError, FloatingPointError,
                                      np.nan, np.inf, 0., -1., True, 1+2j, [0.2], 1e-320])
 def test_hint_numeric_failures_are_gene_local_with_complete_bh(failure):
-    from sctidy._r_stats import p_adjust_bh
+    from sctidy._r.stats import p_adjust_bh
     expr = pd.DataFrame([[1, 2, 1, 4, 2, 4, 3, 5], [2]*8,
                          [2, 4, 1, 3, 6, 2, 4, 7]], index=['good1', 'bad', 'good2'])
     expr.index = expr.index.map(str)

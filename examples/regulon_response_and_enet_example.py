@@ -6,9 +6,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.sc_regulon_conditions import analyze_pyscenic_conditions
-from sctidy.sc_regulon_elastic_net import select_pyscenic_elastic_net
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
+from sctidy.regulon.conditions import analyze_pyscenic_conditions
+from sctidy.regulon.elastic_net import select_pyscenic_elastic_net
+from sctidy.regulon.specificity import analyze_pyscenic_modules
 
 # Replace these two barcode-indexed tables with existing raw continuous AUC
 # and annotated metadata. The two tables must have exactly the same cell IDs.

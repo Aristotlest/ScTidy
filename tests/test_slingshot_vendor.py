@@ -33,9 +33,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.history import get_history, methods_text
-from sctidy.sc_slingshot import run_slingshot
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.history import get_history, methods_text
+from sctidy.trajectory.slingshot import run_slingshot
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = {'slingshot': ROOT / 'sctidy' / '_vendor' / 'slingshot',
@@ -297,7 +297,7 @@ def test_runtime_closure_imports_no_upstream(tmp_path):
         import warnings
         warnings.simplefilter('error')
         import numpy as np, pandas as pd, anndata as ad
-        from sctidy.sc_slingshot import run_slingshot
+        from sctidy.trajectory.slingshot import run_slingshot
         rng = np.random.default_rng(3)
         centres = np.array([[0, 0], [2, 0], [4, 0], [6, 1.5], [6, -1.5]])
         lab = np.repeat(np.arange(5), 30)

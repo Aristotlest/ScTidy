@@ -8,10 +8,15 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_cell_calling import (call_droplet_cells, select_droplet_cells,
-                             _good_turing, _monte_carlo, _log_likelihood)
-from sctidy._r_stats import p_adjust_bh
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.cell_calling import (
+    call_droplet_cells,
+    select_droplet_cells,
+    _good_turing,
+    _monte_carlo,
+    _log_likelihood,
+)
+from sctidy._r.stats import p_adjust_bh
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():

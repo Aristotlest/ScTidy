@@ -31,8 +31,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import sc_spatial_plotting as ssp
-from sctidy.sc_spatial_plotting import plot_spatial, prepare_spatial
+from sctidy.spatial import spatial_plots as ssp
+from sctidy.spatial.spatial_plots import plot_spatial, prepare_spatial
 
 RSCRIPT = _paths.RSCRIPT
 R_SCRIPT = _paths.r_script('plot_spatial.R')

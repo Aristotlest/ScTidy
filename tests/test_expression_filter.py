@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from sctidy._vendor.expression_filter import filter_by_expr
 from sctidy._vendor.tmm import filter_by_cpm
-from sctidy.bulk_limma import run_bulk_limma
+from sctidy.stats.bulk_limma import run_bulk_limma
 
 
 def test_frozen_edger_masks():

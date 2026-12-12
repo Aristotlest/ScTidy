@@ -12,9 +12,9 @@ There are no online updates, cron jobs or automatic downloads. The current datab
 import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
-from sctidy.gene_annotation_db import build_gene_annotation_db, convert_gene_ids
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
+from sctidy.core.gene_annotation_db import build_gene_annotation_db, convert_gene_ids
 
 with TemporaryDirectory() as directory:
     source = Path(directory) / 'fixture.sqlite'
@@ -59,7 +59,7 @@ The legacy R environment remains unchanged at R 4.4.3, Bioconductor 3.20, with O
 
 ```text
 from pathlib import Path
-from sctidy.gene_annotation_db import build_gene_annotation_db
+from sctidy.core.gene_annotation_db import build_gene_annotation_db
 
 Path("annotations").mkdir(exist_ok=True)
 build_gene_annotation_db('<R library>/org.Hs.eg.db/extdata/org.Hs.eg.sqlite', 'annotations/hsa.sqlite', species='human', source_version='3.20.0')
@@ -73,7 +73,7 @@ Everyday calls do not give a path: `annotate_sc_features(obj, species='human')` 
 ## `map_gene_ids`: converting between SYMBOL / ENSEMBL / ENTREZID / UNIPROT
 
 ```python
-from sctidy.gene_annotation_db import map_gene_ids
+from sctidy.core.gene_annotation_db import map_gene_ids
 
 m = map_gene_ids(['TP53', 'EGFR'], from_type='SYMBOL', to_type='UNIPROT', species='human')
 ```

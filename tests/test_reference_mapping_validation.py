@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import reference_mapping_validation as v
+from sctidy.annotation import reference_mapping_validation as v
 
 
 def data():
@@ -215,7 +215,7 @@ def test_raw_axes_colliding_metadata_and_gene_order():
 
 
 def test_map_rule_equivalence_and_row_ties():
-    from sctidy.sc_label_prediction import fit_reference_mapping, map_query_labels
+    from sctidy.annotation.label_prediction import fit_reference_mapping, map_query_labels
     a = data(); train = a[a.obs.donor.isin(['t0','t1']) & ~a.obs.label.eq(2)]
     model = fit_reference_mapping(train, label_column='label', source='X', genes=['g0','g1'],
                                   expression_scale='log_normalized', n_components=1)

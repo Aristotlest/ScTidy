@@ -8,8 +8,8 @@ from sctidy._vendor import pyucell as backend
 import pytest
 from scipy import sparse
 
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.ucell_scoring import add_ucell_score, score_ucell_bulk
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.pp.ucell_scoring import add_ucell_score, score_ucell_bulk
 
 from _ucell_r_reference import r_rank_matrix, r_ucell_scores
 

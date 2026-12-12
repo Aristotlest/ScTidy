@@ -4,8 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
-from sctidy.sc_regulon_group_plotting import prepare_pyscenic_auc_by_group as prep_auc, plot_pyscenic_auc_by_group as plot_auc
-from sctidy.monocle2_volcano_plotting import prepare_monocle2_branch_volcano as prep_v, plot_monocle2_branch_volcano as plot_v
+from sctidy.regulon.group_plotting import (
+    prepare_pyscenic_auc_by_group as prep_auc,
+    plot_pyscenic_auc_by_group as plot_auc,
+)
+from sctidy.trajectory.monocle2_volcano_plotting import (
+    prepare_monocle2_branch_volcano as prep_v,
+    plot_monocle2_branch_volcano as plot_v,
+)
 
 
 def test_auc_alignment_order_support_narrow_and_no_threshold_estimation():

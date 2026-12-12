@@ -2,17 +2,17 @@
 import numpy as np
 import pytest
 
-from sctidy import _checks
-import sctidy.fgsea_gsea as fgsea_gsea
-import sctidy.gsva_analysis as gsva_analysis
-import sctidy.preranked_gsea as preranked_gsea
-import sctidy.sc_cnv as sc_cnv
-import sctidy.sc_input as sc_input
-import sctidy.sc_qc as sc_qc
-import sctidy.sc_regulon_auc_plotting as sc_regulon_auc_plotting
-import sctidy.sc_sctransform as sc_sctransform
-import sctidy.spatial_banksy as spatial_banksy
-import sctidy.ucell_scoring as ucell_scoring
+from sctidy._utils import checks as _checks
+import sctidy.stats.fgsea_gsea as fgsea_gsea
+import sctidy.stats.gsva_analysis as gsva_analysis
+import sctidy.stats.preranked_gsea as preranked_gsea
+import sctidy.annotation.cnv as sc_cnv
+import sctidy.io.input_checks as sc_input
+import sctidy.qc.metrics as sc_qc
+import sctidy.regulon.auc_plotting as sc_regulon_auc_plotting
+import sctidy.pp.sctransform as sc_sctransform
+import sctidy.spatial.banksy as spatial_banksy
+import sctidy.pp.ucell_scoring as ucell_scoring
 
 ODD = [True, False, np.bool_(True), 0, 1, 3, -1, np.int64(2), 2.0, 2.5, np.nan, np.inf, 'X', 'raw',
        'layer:', 'layer: ', 'layer:counts', 'obsm:x', None, [1]]

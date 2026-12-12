@@ -15,8 +15,8 @@ import pytest
 from scipy import sparse
 
 import sctidy as st
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'sctidy' / '_vendor' / 'decontx'

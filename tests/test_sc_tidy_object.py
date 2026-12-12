@@ -2,7 +2,7 @@ import unittest
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_object import sctidy_object
 
 def fixture():
     return ad.AnnData(np.eye(3), obs=pd.DataFrame({'group':pd.Categorical(['b',None,'b'],categories=['a','b','unused'],ordered=True),'label':['x',None,'y']}, index=['c1','c2','c3']), var=pd.DataFrame(index=['g1','g2','g3']))

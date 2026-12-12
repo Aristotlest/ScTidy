@@ -12,8 +12,8 @@ import pandas as pd
 import pytest
 from scipy import io, sparse
 
-from sctidy import scanpy_workflow as w
-from sctidy import sc_subcluster as sub
+from sctidy.pp import scanpy_workflow as w
+from sctidy.clustering import subcluster as sub
 
 ROOT = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures'
 SRC = ROOT / 'seurat_cell_cycle' / 'fixture'

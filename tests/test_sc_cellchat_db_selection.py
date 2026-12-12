@@ -14,8 +14,8 @@ import anndata as ad
 import pytest
 from scipy import sparse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy import sc_cellchat as cc
-from sctidy._cellchat_native import SOURCE_SHA, _wilcoxon
+from sctidy.communication import cellchat as cc
+from sctidy.communication._cellchat_native import SOURCE_SHA, _wilcoxon
 
 ART = Path(_paths.setting('SCTIDY_CELLCHAT_DB_ARTIFACTS') or _paths.MISSING_DIR)
 if not (ART / 'oracle-expression.tsv').is_file():

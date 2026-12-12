@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.differential_expression import run_pseudobulk_de
-from sctidy.sample_analysis import check_sample_design
+from sctidy.stats.differential_expression import run_pseudobulk_de
+from sctidy.stats.sample_analysis import check_sample_design
 
 import _deseq2_r
 import _oracle  # noqa: F401  (R oracle module: conftest marks it r_oracle)
@@ -204,7 +204,7 @@ def blocked(name, *args, **kwargs):
         raise ImportError('deliberately absent')
     return original(name, *args, **kwargs)
 builtins.__import__ = blocked
-from sctidy import differential_expression
+from sctidy.stats import differential_expression
 from test_differential_expression import fixture, run
 import sys
 result = run(fixture())
@@ -358,7 +358,7 @@ class MethodAliasTests(unittest.TestCase):
         self._check(lambda **kw: run(pb, **kw))
 
     def test_run_pseudobulk_design_de_alias(self):
-        from sctidy.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
+        from sctidy.stats.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
         pb = fixture()
         design = build_pseudobulk_design(pb.obs, condition='condition', biological_unit='donor',
                                          design_mode='independent',
@@ -378,7 +378,7 @@ class MethodAliasTests(unittest.TestCase):
             run(fixture(), method='DESeq2')
 
     def test_history_and_methods_text_record_canonical(self):
-        from sctidy.history import clear_session_history, methods_text, session_history
+        from sctidy.core.history import clear_session_history, methods_text, session_history
         pb = fixture()
         clear_session_history()
         try:

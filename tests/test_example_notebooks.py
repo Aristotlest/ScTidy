@@ -20,7 +20,7 @@ def _public_functions():
     manifest = json.loads((ROOT / 'docs/api_manifest.json').read_text())
     functions = {}
     for module, entry in manifest.items():
-        if module.startswith('_'):
+        if any(part.startswith('_') for part in module.split('.')):
             continue
         loaded = importlib.import_module('sctidy.' + module)
         for name in entry['public']:

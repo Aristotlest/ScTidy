@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._gam_cs import fit_cs
+from sctidy._r.gam_cs import fit_cs
 
 ORACLE = Path(__file__).resolve().parents[1] / 'tests/fixtures/gam/run-20261112-k-range/oracle'
 

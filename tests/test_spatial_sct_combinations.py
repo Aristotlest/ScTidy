@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from anndata import AnnData
 from scipy import sparse
-from sctidy import spatial_sct as sct
+from sctidy.spatial import sct
 
 
 CASES = ('factor_given', 'sampled_given', 'factor_glm')
@@ -275,7 +275,7 @@ run('tight');if(estimated)run('orthogonal-tight',TRUE)
 
 
 def test_sampled_axes_rng_and_dense(tmp_path):
-    from sctidy._sct_sampling import _select, _library_rng
+    from sctidy._kernels.sct_sampling import _select, _library_rng
     a = fixture()
     np.random.seed(713)
     state = np.random.get_state()
@@ -316,8 +316,8 @@ def test_full_axis_permutation_and_theta_keys():
 
 @pytest.mark.parametrize('bad', ['median_factor', 'fix_intercept', 'fix_slope', 'sample_batch', 'sample_factor'])
 def test_rejected_before_fit(bad, monkeypatch):
-    from sctidy import _sct_glmgampoi_pipeline as pipe
-    from sctidy._sct_sampling import _select, _library_rng
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels.sct_sampling import _select, _library_rng
     a = fixture()
     extra = {}
     if bad == 'median_factor':

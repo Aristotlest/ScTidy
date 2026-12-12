@@ -8,9 +8,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
-from sctidy.sc_regulon_auc_plotting import plot_pyscenic_auc, prepare_pyscenic_auc
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.clustering.clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
+from sctidy.regulon.auc_plotting import plot_pyscenic_auc, prepare_pyscenic_auc
+from sctidy.core.tidy_object import sctidy_object
 
 
 def main():

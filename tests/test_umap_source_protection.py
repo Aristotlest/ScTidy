@@ -22,7 +22,7 @@ class UmapSourceProtectionTests(unittest.TestCase):
             importlib.import_module('pandas')
         except ImportError as exc:
             raise unittest.SkipTest(f'Optional UMAP dependencies unavailable: {exc}') from exc
-        cls.dim = importlib.import_module('sctidy.dimensionality')
+        cls.dim = importlib.import_module('sctidy.pp.dimensionality')
         cls.graphs = {}
         for native in (False, True):
             for neighbors_key in ('neighbors', 'custom_knn'):

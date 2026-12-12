@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 from scipy import linalg, sparse
 from scipy.sparse.csgraph import connected_components
-from sctidy import ddrtree as module
-from sctidy.ddrtree import ddrtree, _sqdist, _assign, _update, _tree, _memory_estimate
+from sctidy.trajectory import ddrtree as module
+from sctidy.trajectory.ddrtree import ddrtree, _sqdist, _assign, _update, _tree, _memory_estimate
 
 
 def test_offset_distances_and_assignments():

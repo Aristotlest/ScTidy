@@ -12,9 +12,13 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.spatial_sct import (sctransform_glmgampoi, sctransform_glmgampoi_offset,
-                         sctransform_v2, sctransform_nb_theta_given)
-from sctidy._sct_glmgampoi_pipeline import _fixed_intercept, _fit_library_design
+from sctidy.spatial.sct import (
+    sctransform_glmgampoi,
+    sctransform_glmgampoi_offset,
+    sctransform_v2,
+    sctransform_nb_theta_given,
+)
+from sctidy._kernels.sct_glmgampoi_pipeline import _fixed_intercept, _fit_library_design
 
 
 def fixture(n=12, p=8):
@@ -103,7 +107,7 @@ def test_fixed_theta_score_likelihood_outputs(sampled):
                                pd.Series([2,3,4,np.nan],index=['g0','g1','g2','g3']),
                                pd.Series([2,3,4,-np.inf],index=['g0','g1','g2','g3'])])
 def test_theta_preflight(bad):
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_design', side_effect=AssertionError('fit called')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_design', side_effect=AssertionError('fit called')):
         with pytest.raises(ValueError,match='theta_given'):
             call(fixture(p=4),'given',theta_given=bad,do_regularize=False)
 
@@ -248,7 +252,7 @@ def test_actual_pinned_r(kind,fi,fs,geo,regularize,sampled,tmp_path):
     dict(use_geometric_mean_offset=True),dict(fix_intercept=True,predictors=['z'])])
 def test_fixed_preflight(opts):
     a=fixture();a.obs['z']=np.sin(np.arange(a.n_obs))
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_design',side_effect=AssertionError('fit')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_design',side_effect=AssertionError('fit')):
         with pytest.raises(ValueError):call(a,**opts)
 
 

@@ -7,8 +7,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.spatial_neighborhood_statistics import (
-    spatial_neighborhood_enrichment, compare_spatial_neighborhoods,
+from sctidy.spatial.neighborhood_statistics import (
+    spatial_neighborhood_enrichment,
+    compare_spatial_neighborhoods,
 )
 
 # Twelve independent patients, two explicitly declared technical slices each.

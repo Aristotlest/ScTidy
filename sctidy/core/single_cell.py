@@ -1,0 +1,772 @@
+"""Explicit, ID-aligned access to native AnnData (independent P1 script).
+
+No pipeline activation is needed. Scientific dependencies are local to this
+module, not imported by the standard-library pipeline compiler.
+"""
+from collections.abc import Mapping
+import os
+from sctidy._utils.paths import PACKAGE_DIR
+from typing import NamedTuple, Any
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+from sctidy._utils.tidy_table import _copy_metadata  # noqa: F401  (shared pandas-only helper)
+from sctidy._utils.tidy_table import _metadata_columns as _columns  # noqa: F401  (shared; re-exported)
+from sctidy.core._threads import single_threaded
+from sctidy.core._boundary import sctidy_io
+
+
+class Expression(NamedTuple):
+    """NamedTuple returned by ``get_expression``: the selected matrix together with its row and column
+    IDs.
+
+    Returns
+    -------
+    the ``Expression`` tuple itself; fields are read by name (``matrix``, ``obs_ids``,
+    ``feature_ids``) or by tuple unpacking.
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import Expression
+    >>> expression = Expression(matrix=adata.layers['lognorm'], obs_ids=adata.obs_names, feature_ids=adata.var_names)
+    """
+    matrix: Any
+    obs_ids: pd.Index
+    feature_ids: pd.Index
+
+
+def _ids(values, label):
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f'{label} must be a sequence, not a string')
+    values = list(values)
+    if any(not isinstance(x, str) or not x.strip() for x in values):
+        raise ValueError(f'{label} must contain nonmissing, nonempty string IDs')
+    result = pd.Index(values)
+    if not result.is_unique:
+        raise ValueError(f'{label} must be unique')
+    return result
+
+
+def _validate(adata):
+    if not isinstance(adata, ad.AnnData):
+        raise TypeError('expected native AnnData')
+    _ids(adata.obs_names, 'obs_names')
+    _ids(adata.var_names, 'var_names')
+    _columns(adata.obs)
+    _columns(adata.var)
+
+
+# Expression source selector shared by analysis, plotting and spatial modules (formerly
+# scanpy_workflow._source; moved unchanged).
+def _source(adata, source):
+    if source == 'X':
+        matrix, var = adata.X, adata.var
+    elif source == 'raw' and adata.raw is not None:
+        matrix, var = adata.raw.X, adata.raw.var
+    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in adata.layers:
+        matrix, var = adata.layers[source[6:]], adata.var
+    else:
+        raise ValueError("source must be 'X', an existing 'layer:<key>', or available 'raw'")
+    _ids(var.index, 'source var_names')
+    _columns(var)
+    return matrix, var
+
+
+def _select(index, requested, label, order='original'):
+    if order not in ('original', 'request'):
+        raise ValueError("order must be 'original' or 'request'")
+    if requested is None:
+        return np.arange(len(index))
+    wanted = _ids(requested, label)
+    if len(wanted) == 0:
+        raise ValueError(f'{label} cannot be empty')
+    if not wanted.isin(index).all():
+        raise ValueError(f'unknown {label}: {wanted[~wanted.isin(index)].tolist()}')
+    return (np.flatnonzero(index.isin(wanted)) if order == 'original'
+            else index.get_indexer(wanted))
+
+
+def _names(columns, available):
+    if columns is None:
+        return list(available)
+    result = _ids(columns, 'columns').tolist()
+    if not pd.Index(result).isin(available).all():
+        raise ValueError('unknown columns')
+    return result
+
+
+def _detach_target_metadata(target):
+    """Detach native-copy metadata, including raw.var, not arbitrary uns objects."""
+    target.var = _copy_metadata(target.var)
+    if target.raw is not None:
+        # Raw.var has no public setter. Replace its detached columns in-place;
+        # do not rebuild Raw or copy/densify its expression matrix again.
+        frame = _copy_metadata(target.raw.var)
+        for name in frame.columns:
+            target.raw.var[name] = frame[name]
+    for key, value in list(target.obsm.items()):
+        if isinstance(value, pd.DataFrame):
+            target.obsm[key] = _copy_metadata(value)
+
+
+def _readonly_alias(value):
+    """A read-only alias of a NumPy array or SciPy CSR/CSC matrix (same memory), else None.
+
+    The alias shares the buffers of ``value`` and cannot be written through, so an in-place
+    write raises instead of changing ``value``; ``value`` itself stays writable and untouched
+    (format checks run on the alias, so no cached flag is added to ``value``). A matrix that
+    is not in canonical format (sorted indices, no duplicates) gives None: scipy may sort
+    such a matrix in place, so it has to be copied.
+    """
+    def frozen(array):
+        out = array.view()
+        out.flags.writeable = False
+        return out
+
+    if type(value) is np.ndarray:
+        return frozen(value)
+    if sparse.issparse(value) and value.format in ('csr', 'csc'):
+        from copy import copy
+        out = copy(value)                      # new matrix object, same buffers and shape
+        out.data, out.indices, out.indptr = (frozen(value.data), frozen(value.indices),
+                                             frozen(value.indptr))
+        return out if out.has_canonical_format else None
+    return None
+
+
+# uns arrays at least this large (e.g. spatial images) are shared read-only; smaller ones are copied.
+_UNS_SHARE_BYTES = 1 << 20
+
+
+def _uns_copy(uns, share):
+    """``deepcopy(uns)``; with ``share``, large numeric NumPy arrays in nested dicts are read-only aliases."""
+    from copy import deepcopy
+    memo = {}
+
+    def walk(mapping):
+        for value in mapping.values():
+            if isinstance(value, Mapping):
+                walk(value)
+            elif (type(value) is np.ndarray and value.dtype != object
+                  and value.nbytes >= _UNS_SHARE_BYTES):
+                memo[id(value)] = _readonly_alias(value)
+
+    if share:
+        walk(uns)
+    return deepcopy(uns, memo)
+
+
+def _shared_copy(adata):
+    """New AnnData that shares the matrices of ``adata`` read-only (slot-level sharing).
+
+    X, layers, obsm, varm, obsp, varp and raw.X arrays (NumPy, CSR, CSC) are read-only
+    aliases of the input's; a function then replaces whole slots instead of copying every
+    matrix. Everything else is copied as ``AnnData.copy`` copies it: obs, var, raw.var and
+    other slot values (e.g. DataFrame obsm entries) with ``.copy()``, uns with
+    ``deepcopy``, except numeric arrays of at least 1 MiB in nested uns dicts (e.g. spatial
+    images), which are read-only aliases as well. A view (whose arrays are subsets) is copied in full. An AnnData handed to user
+    code (``sctidy_object.adata``, see ``sctidy.core._native``) or wrapped from the user's own AnnData
+    (``sctidy_object(adata)``) has every slot copied instead, since the user can still write
+    through it. The native-edit baseline is not carried over.
+    """
+    from sctidy.core._native import is_external, strip
+    if adata.is_view:
+        result = adata.copy()
+        strip(result)
+        return result
+    exposed = is_external(adata)
+
+    def share(value):
+        alias = None if exposed else _readonly_alias(value)
+        return value.copy() if alias is None else alias
+
+    def slots(mapping):
+        return {key: share(value) for key, value in mapping.items()}
+
+    result = ad.AnnData(
+        X=None if adata.X is None else share(adata.X), obs=adata.obs.copy(), var=adata.var.copy(),
+        uns=_uns_copy(adata.uns, not exposed), obsm=slots(adata.obsm), varm=slots(adata.varm),
+        obsp=slots(adata.obsp), varp=slots(adata.varp), layers=slots(adata.layers))
+    if adata.raw is not None:
+        raw = adata.raw
+        result.raw = ad.AnnData(X=share(raw.X), var=raw.var.copy(), varm=slots(raw.varm),
+                                obs=pd.DataFrame(index=adata.obs_names))
+    strip(result)
+    return result
+
+
+def _table(frame):
+    """Return detached native pandas metadata."""
+    _columns(frame)
+    return _copy_metadata(frame)
+
+
+def _check_format(format):
+    if format != 'pandas':
+        raise ValueError("format must be 'pandas'")
+
+
+def _axis_table(adata, axis, columns):
+    _validate(adata)
+    frame, id_name = (adata.obs, 'obs_id') if axis == 'obs' else (adata.var, 'feature_id')
+    if id_name in frame.columns:
+        raise ValueError(f'metadata collides with reserved {id_name}')
+    result = frame.loc[:, _names(columns, frame.columns)].copy(deep=True)
+    result.insert(0, id_name, frame.index.to_numpy(copy=True))
+    return _table(result.reset_index(drop=True))
+
+
+@sctidy_io(wrap='input')
+def get_metadata(adata, *, columns=None):
+    """Returns cell metadata as a detached DataFrame with an ``obs_id`` first column and a default
+    integer index.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``; ``obs`` must not contain a column named ``obs_id``.
+    columns : default None
+        Unique existing obs column names; ``None`` returns all.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``obs_id`` plus the requested columns.
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import get_metadata
+    >>> table = get_metadata(adata, columns=['sample', 'celltype'])
+    """
+    return _axis_table(adata, 'obs', columns)
+
+
+@sctidy_io(wrap='input')
+def get_features(adata, *, columns=None):
+    """Returns feature metadata as a detached DataFrame with a ``feature_id`` first column and a
+    default integer index.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``; ``var`` must not contain a column named ``feature_id``.
+    columns : default None
+        Unique existing var column names; ``None`` returns all.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``feature_id`` plus the requested columns.
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import get_features
+    >>> table = get_features(adata, columns=['highly_variable'])
+    """
+    return _axis_table(adata, 'var', columns)
+
+
+def _embedding(adata, key):
+    if not isinstance(key, str) or key not in adata.obsm:
+        raise ValueError('provide an existing explicit obsm key')
+    value = adata.obsm[key]
+    if isinstance(value, pd.DataFrame):
+        _columns(value)
+        if not value.index.equals(adata.obs_names):
+            raise ValueError('embedding index is not aligned with obs_names')
+        result = _copy_metadata(value)
+    elif isinstance(value, np.ndarray) and value.ndim == 2:
+        result = pd.DataFrame(value.copy(), index=adata.obs_names,
+                              columns=[f'{key}:{i + 1}' for i in range(value.shape[1])])
+    else:
+        raise TypeError('obsm embedding must be a two-dimensional ndarray or pandas DataFrame')
+    if 'obs_id' in result.columns:
+        raise ValueError('embedding column collides with obs_id')
+    return result
+
+
+@sctidy_io(wrap='input')
+def get_embedding(adata, key):
+    """Returns an obsm embedding as a table aligned to obs IDs. ndarray columns are named ``<key>:1``,
+    ``<key>:2``, ...; DataFrame embeddings keep their column names and must be indexed by
+    obs_names.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``.
+    key : required
+        Exact existing obsm key (e.g. ``'X_umap'``) holding a 2-D ndarray or DataFrame.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``obs_id`` followed by the embedding columns.
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import get_embedding
+    >>> table = get_embedding(adata, 'X_umap')
+    """
+    _validate(adata)
+    result = _embedding(adata, key)
+    result.insert(0, 'obs_id', adata.obs_names.to_numpy(copy=True))
+    return _table(result.reset_index(drop=True))
+
+
+@sctidy_io(wrap='input')
+def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
+                   order='original', copy=True):
+    """Return matrix + axes; never infer biological meaning or gene symbols.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``.
+    source : required
+        ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` (uses the raw feature axis).
+    obs_ids : default None
+        Nonempty unique existing obs IDs; ``None`` selects all.
+    feature_ids : default None
+        Nonempty unique existing feature IDs of the source; ``None`` selects all.
+    order : default 'original'
+        ``'original'`` (stored axis order) or ``'request'`` (order of the given IDs).
+    copy : default True
+        Copy the selected matrix.
+
+    Returns
+    -------
+    ``Expression(matrix, obs_ids, feature_ids)`` NamedTuple.
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import get_expression
+    >>> expression = get_expression(adata, source='layer:lognorm', feature_ids=['CD3E', 'MS4A1', 'LYZ'], order='request')
+    """
+    _validate(adata)
+    if adata.isbacked:
+        raise ValueError('expression access requires explicit adata.to_memory() for backed data')
+    if source == 'X':
+        matrix, features = adata.X, adata.var_names
+    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in adata.layers:
+        matrix, features = adata.layers[source[6:]], adata.var_names
+    elif source == 'raw':
+        if adata.raw is None:
+            raise ValueError('raw is absent')
+        matrix, features = adata.raw.X, adata.raw.var_names
+    else:
+        raise ValueError("source must be 'X', an existing 'layer:<key>', or 'raw'")
+    if matrix is None:
+        raise ValueError('selected matrix is absent')
+    _ids(features, 'source feature IDs')
+    oi = _select(adata.obs_names, obs_ids, 'obs_ids', order)
+    fi = _select(features, feature_ids, 'feature_ids', order)
+    # Two-axis advanced indexing retains sparse storage, never calls toarray().
+    selected = matrix[np.ix_(oi, fi)]
+    if copy:
+        selected = selected.copy()
+    return Expression(selected, adata.obs_names[oi].copy(), features[fi].copy())
+
+
+@sctidy_io(wrap='input')
+@single_threaded
+def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
+               embeddings=None, max_values=1000000, format='pandas'):
+    """Combine explicitly requested columns; obs_columns=None selects no metadata.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``.
+    obs_columns : default None
+        Obs columns to include as ``obs:<name>``; ``None`` includes no metadata.
+    feature_ids : default None
+        Nonempty unique feature IDs to include as ``gene:<id>``; requires ``source``.
+    source : default None
+        Expression source for ``feature_ids`` (``'X'``, ``'layer:<key>'`` or ``'raw'``).
+    embeddings : default None
+        Unique obsm keys whose columns are added.
+    max_values : default 1000000
+        Nonnegative integer; raises if ``n_obs * len(feature_ids)`` exceeds it, before
+        densification.
+    format : default 'pandas'
+        Only ``'pandas'`` is accepted.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``obs_id`` followed by the requested columns.
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import fetch_data
+    >>> table = fetch_data(adata, obs_columns=['celltype'], feature_ids=['CD3E', 'MS4A1'], source='layer:lognorm', embeddings=['X_umap'])
+    """
+    _validate(adata)
+    if 'obs_id' in adata.obs.columns:
+        raise ValueError('metadata collides with reserved obs_id')
+    result = pd.DataFrame({'obs_id': adata.obs_names.to_numpy(copy=True)}, index=adata.obs_names)
+    for name in _names([] if obs_columns is None else obs_columns, adata.obs.columns):
+        result[f'obs:{name}'] = adata.obs[name].copy(deep=True)
+    if feature_ids is not None:
+        wanted = _ids(feature_ids, 'feature_ids')
+        if not len(wanted):
+            raise ValueError('feature_ids cannot be empty')
+        if source is None:
+            raise ValueError('expression requires explicit source')
+        if isinstance(max_values, bool) or not isinstance(max_values, (int, np.integer)) or max_values < 0:
+            raise ValueError('max_values must be a nonnegative integer')
+        if adata.n_obs * len(wanted) > max_values:
+            raise ValueError('expression exceeds max_values before densification')
+        expression = get_expression(adata, source=source, feature_ids=wanted)
+        values = expression.matrix
+        values = values.toarray() if sparse.issparse(values) else np.asarray(values)
+        for i, name in enumerate(expression.feature_ids):
+            result[f'gene:{name}'] = values[:, i]
+    if embeddings is not None:
+        keys = _ids(embeddings, 'embeddings')
+        for key in keys:
+            value = _embedding(adata, key)
+            for i in range(value.shape[1]):
+                # DataFrame fields carry meaning; ndarray names are already
+                # generated by _embedding, so must not be prefixed twice.
+                name = (f'{key}:{value.columns[i]}'
+                        if isinstance(adata.obsm[key], pd.DataFrame) else value.columns[i])
+                if name in result.columns:
+                    raise ValueError(f'output column collision: {name}')
+                result[name] = value.iloc[:, i].copy(deep=True)
+    table = _table(result.reset_index(drop=True))
+    _check_format(format)                 # after column validation, as before
+    return table
+
+
+@sctidy_io(wrap='input')
+@single_threaded
+def subset(adata, *, obs_ids=None, feature_ids=None):
+    """Returns an independent AnnData restricted to the given IDs, keeping complete categorical levels
+    and their colour palettes. Emits a warning that inherited representations, induced graphs and
+    uns results are retained, not recomputed; raw keeps its own feature axis.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``.
+    obs_ids : default None
+        Nonempty unique existing obs IDs; ``None`` keeps all (original order).
+    feature_ids : default None
+        Nonempty unique existing var IDs; ``None`` keeps all (original order).
+
+    Returns
+    -------
+    New object of the input type (``AnnData`` or ``sctidy_object``).
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import subset
+    >>> t_cells = subset(adata, obs_ids=adata.obs_names[adata.obs['celltype'] == 'T cell'])
+    """
+    _validate(adata)
+    oi = _select(adata.obs_names, obs_ids, 'obs_ids')
+    fi = _select(adata.var_names, feature_ids, 'feature_ids')
+    result = adata[oi, fi].copy()
+    # AnnData's slicing can prune unused categories. Retain complete scientific
+    # metadata (levels, ordered flags and nullable dtypes) from the source axes.
+    result.obs = _copy_metadata(adata.obs.iloc[oi])
+    result.var = _copy_metadata(adata.var.iloc[fi])
+    _detach_target_metadata(result)
+    _restore_category_colors(adata, result)
+    warnings.warn('subset inherits representations and induced graphs; uns results are retained '
+                  'and require reassessment, not recomputed. raw retains its own feature axis.',
+                  UserWarning, skip_file_prefixes=(_PACKAGE_PREFIX,))
+    return result
+
+
+_PACKAGE_PREFIX = PACKAGE_DIR + os.sep
+
+
+def _restore_category_colors(source, result):
+    """Keep ``uns['<col>_colors']`` aligned with the retained (complete) levels.
+
+    AnnData slicing prunes unused categories and trims their colour lists;
+    subset restores the full levels, so the source palette is restored for
+    every categorical obs column whose palette matched its level count.
+    """
+    for name in source.obs.columns:
+        key = f'{name}_colors'
+        if key not in source.uns or not isinstance(source.obs[name].dtype, pd.CategoricalDtype):
+            continue
+        colors = source.uns[key]
+        try:
+            n_colors = len(colors)
+        except TypeError:
+            continue
+        if n_colors == len(source.obs[name].cat.categories):
+            result.uns[key] = (colors.copy() if isinstance(colors, np.ndarray) else list(colors))
+
+
+def _input_table(table):
+    if not isinstance(table, pd.DataFrame):
+        raise TypeError('table must be a pandas.DataFrame; explicitly convert other table types')
+    result = _copy_metadata(table)
+    _columns(result)
+    return result
+
+
+def _writable(adata, copy):
+    _validate(adata)
+    if adata.isbacked:
+        raise ValueError('backed writes rejected; explicitly call to_memory() first')
+    if adata.is_view and not copy:
+        raise ValueError('view writes require copy=True')
+
+
+def _updated_column(old, incoming, index):
+    """Build a detached complete column, preserving target categorical semantics."""
+    if old is not None and isinstance(old.dtype, pd.CategoricalDtype):
+        categories = old.cat.categories.tolist()
+        additions = (incoming.cat.categories.tolist() if isinstance(incoming.dtype, pd.CategoricalDtype)
+                     else incoming.dropna().tolist())
+        for value in additions:
+            if value not in categories:
+                categories.append(value)
+        result = old.cat.set_categories(categories).copy(deep=True)
+        incoming = pd.Series(pd.Categorical(incoming, categories=categories,
+                                            ordered=old.cat.ordered), index=incoming.index)
+        result.loc[incoming.index] = incoming
+        return result
+    if old is None:
+        return incoming.reindex(index)
+    if isinstance(incoming.dtype, pd.CategoricalDtype):
+        if len(incoming) == len(index):
+            # Full coverage: incoming levels (including unused) and ordered
+            # flag are authoritative, regardless of the old non-cat dtype.
+            return incoming.reindex(index)
+        categories = incoming.cat.categories.tolist()
+        for value in old.loc[~old.index.isin(incoming.index)].dropna():
+            if value not in categories:
+                categories.append(value)
+        values = old.astype(object).copy(deep=True)
+        values.loc[incoming.index] = incoming.astype(object)
+        return pd.Series(pd.Categorical(values, categories=categories,
+                                        ordered=incoming.cat.ordered), index=index)
+    result = old.copy(deep=True)
+    result.loc[incoming.index] = incoming
+    return result
+
+
+@sctidy_io(wrap='input')
+@single_threaded
+def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False,
+                 allow_partial=False, inplace=False):
+    """Validate every column, then commit one new obs frame (ID-aligned, atomic).
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object`` (backed objects rejected; views require ``inplace=False``).
+    table : required
+        ``pandas.DataFrame`` containing ``id_column`` with unique IDs that all exist in obs_names.
+    columns : default None
+        Table columns to write; ``None`` writes all except ``id_column``.
+    id_column : default 'obs_id'
+        Nonempty name of the ID column in ``table``; must not be an obs column.
+    overwrite : default False
+        Allow replacing existing obs columns.
+    allow_partial : default False
+        Allow a table covering only some cells; uncovered cells keep old values or get missing
+        values.
+    inplace : default False
+        Modify ``adata`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type (``AnnData`` or ``sctidy_object``) with updated ``obs`` (a copy unless
+    ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import set_metadata
+    >>> adata = set_metadata(adata, annotation_table, columns=['cell_label'], id_column='obs_id')
+    """
+    if not isinstance(inplace, (bool, np.bool_)):
+        raise TypeError('inplace must be bool')
+    copy = not inplace
+    _writable(adata, copy)
+    if not isinstance(id_column, str) or not id_column:
+        raise ValueError('id_column must be a nonempty string')
+    if id_column in adata.obs.columns:
+        raise ValueError(f'metadata collides with ID column {id_column}')
+    frame = _input_table(table)
+    if id_column not in frame:
+        raise ValueError('missing ID column')
+    ids = _ids(frame[id_column], id_column)
+    if not len(ids):
+        raise ValueError('ID table cannot be empty')
+    if not ids.isin(adata.obs_names).all():
+        raise ValueError('table contains extra IDs')
+    if not allow_partial and (len(ids) != adata.n_obs):
+        raise ValueError('full ID coverage required unless allow_partial=True')
+    names = _names(columns, frame.columns.drop(id_column))
+    if not overwrite and any(name in adata.obs for name in names):
+        raise ValueError('existing columns require overwrite=True')
+    frame.index = ids
+    candidate = _copy_metadata(adata.obs)
+    for name in names:
+        candidate[name] = _updated_column(candidate[name] if name in candidate else None,
+                                          frame[name], candidate.index)
+    # No mutation of adata (including copy=False) occurs before this point.
+    target = adata.copy() if copy else adata
+    if copy:
+        _detach_target_metadata(target)
+    target.obs = candidate
+    return target
+
+
+@sctidy_io(wrap='input')
+@single_threaded
+def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
+                    unmapped='error', inplace=False):
+    """Maps group labels (e.g. cluster IDs) to annotations through a dict and writes them to a new obs
+    column via ``set_metadata``.
+
+    Parameters
+    ----------
+    adata : required
+        AnnData or ``sctidy_object``.
+    groupby : required
+        Existing obs column whose values are looked up.
+    mapping : required
+        Mapping from group value to annotation; missing-value (NA) keys are not allowed (groups
+        absent from the mapping follow ``unmapped``).
+    column : required
+        Nonempty output obs column name other than ``obs_id``.
+    overwrite : default False
+        Allow replacing an existing column.
+    unmapped : default 'error'
+        Policy for unmapped or missing groups: ``'error'``, ``'na'`` (missing value) or ``'keep'``
+        (keep the original value; missing stays missing).
+    inplace : default False
+        Modify ``adata`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type (``AnnData`` or ``sctidy_object``) with the annotation column (a copy
+    unless ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import map_annotations
+    >>> adata = map_annotations(adata, groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual', unmapped='na')
+    """
+    if not isinstance(inplace, (bool, np.bool_)):
+        raise TypeError('inplace must be bool')
+    copy = not inplace
+    _writable(adata, copy)
+    if not isinstance(groupby, str) or groupby not in adata.obs:
+        raise ValueError('unknown groupby column')
+    if not isinstance(column, str) or not column or column == 'obs_id':
+        raise ValueError('annotation column must be a nonempty non-ID name')
+    if not isinstance(mapping, Mapping):
+        raise TypeError('mapping must be a mapping')
+    if unmapped not in ('error', 'na', 'keep'):
+        raise ValueError("unmapped must be 'error', 'na', or 'keep'")
+    if any(pd.isna(k) for k in mapping):
+        raise ValueError('missing mapping keys are not supported; use unmapped policy')
+    values = []
+    for value in adata.obs[groupby]:
+        if not pd.isna(value) and value in mapping:
+            values.append(mapping[value])
+        elif unmapped == 'error':
+            raise ValueError('unmapped or missing group')
+        else:
+            values.append(pd.NA if unmapped == 'na' or pd.isna(value) else value)
+    return set_metadata(adata, pd.DataFrame({'obs_id': adata.obs_names, column: values}),
+                        columns=[column], overwrite=overwrite, inplace=not (copy))
+
+
+@sctidy_io(wrap='input')
+@single_threaded
+def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False):
+    """Copies obs columns from a child (e.g. a subset) back to the parent by cell ID; parent cells
+    absent from the child are handled as in ``set_metadata(allow_partial=True)``.
+
+    Parameters
+    ----------
+    parent : required
+        AnnData or ``sctidy_object`` receiving the columns.
+    child : required
+        AnnData or ``sctidy_object`` whose obs IDs are a subset of the parent's.
+    columns : required
+        Unique existing child obs columns to transfer.
+    overwrite : default False
+        Allow replacing existing parent columns.
+    inplace : default False
+        Modify ``parent`` instead of returning a copy.
+
+    Returns
+    -------
+    Parent of the input type (``AnnData`` or ``sctidy_object``) with the transferred columns (a
+    copy unless ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.core.single_cell import transfer_annotations
+    >>> adata = transfer_annotations(adata, t_cells, columns=['subcluster_scanpy_leiden_res_0_5'])
+    """
+    if not isinstance(inplace, (bool, np.bool_)):
+        raise TypeError('inplace must be bool')
+    copy = not inplace
+    _validate(child)
+    names = _names(columns, child.obs.columns)
+    table = get_metadata(child, columns=names)
+    return set_metadata(parent, table, columns=names, overwrite=overwrite,
+                        allow_partial=True, inplace=not (copy))
+
+
+def _writable_object(data, inplace):
+    from sctidy.core.tidy_object import sctidy_object
+    if type(inplace) is not bool:
+        raise TypeError('inplace must be Python bool')
+    wrapped = isinstance(data, sctidy_object)
+    a = data.adata if wrapped else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or sctidy_object')
+    _validate(a)
+    if a.isbacked:
+        raise ValueError('backed writes rejected; explicitly call to_memory() first')
+    if inplace and a.is_view:
+        raise ValueError('view inplace writes rejected')
+    return a, wrapped
+
+
+def _finish_write(data, a, wrapped, inplace, write):
+    """Write results into the input (inplace) or a detached same-type copy."""
+    from sctidy.core.tidy_object import sctidy_object
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
+    if not inplace:
+        _detach_target_metadata(target)
+        target.obs = _copy_metadata(a.obs)
+    write(target)
+    if wrapped:
+        return data if inplace else sctidy_object(target, validate=False)
+    return target
+
+
+def _csr_index_dtype(nnz, n_cols):
+    """CSR index dtype for ``nnz`` stored entries over ``n_cols`` columns (scipy's rule)."""
+    return np.int32 if max(int(nnz), int(n_cols)) <= np.iinfo(np.int32).max else np.int64
+
+
+def _csr_selected(block, columns, n_cols):
+    """CSR over ``n_cols`` columns storing ``block`` (cells x selected) at ``columns``.
+
+    Every value of ``block`` is stored, exact zeros and -0.0 included, so
+    ``toarray()`` reproduces a dense matrix holding ``block`` at ``columns`` and
+    +0.0 elsewhere bit for bit; unselected columns have no stored entries.
+    """
+    n_obs, k = block.shape
+    dtype = _csr_index_dtype(n_obs * k, n_cols)
+    data = np.ascontiguousarray(block, dtype=np.float64).reshape(-1)
+    indices = np.tile(np.asarray(columns, dtype=dtype), n_obs)
+    indptr = np.arange(n_obs + 1, dtype=dtype) * dtype(k)
+    return sparse.csr_matrix((data, indices, indptr), shape=(n_obs, n_cols), copy=False)

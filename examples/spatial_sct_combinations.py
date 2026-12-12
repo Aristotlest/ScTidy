@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from anndata import AnnData
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_nb_theta_given
+from sctidy.spatial.sct import sctransform_nb_theta_given
 
 
 def main():

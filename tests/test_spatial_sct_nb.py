@@ -15,8 +15,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.spatial_sct import sctransform_nb
-from sctidy._sct_kernels import _nb, _fit_library
+from sctidy.spatial.sct import sctransform_nb
+from sctidy._kernels.sct_kernels import _nb, _fit_library
 from test_spatial_sct import fixture
 import r_oracle_switch
 

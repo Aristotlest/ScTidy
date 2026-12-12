@@ -7,7 +7,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_nb_theta_given
+from sctidy.spatial.sct import sctransform_nb_theta_given
 
 rng = np.random.default_rng(421)
 a = ad.AnnData(sparse.csr_matrix(rng.negative_binomial(2, .3, (24, 5)) + 1))

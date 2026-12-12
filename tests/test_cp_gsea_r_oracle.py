@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import _fgsea_core as core
-from sctidy.fgsea_gsea import GSEA_PUBLIC_COLUMNS, run_fgsea_gsea
+from sctidy.stats import _fgsea_core as core
+from sctidy.stats.fgsea_gsea import GSEA_PUBLIC_COLUMNS, run_fgsea_gsea
 
 FIX = Path(__file__).resolve().parent / 'fixtures' / 'cp_gsea' / 'fixture'
 RTOL = 1e-10

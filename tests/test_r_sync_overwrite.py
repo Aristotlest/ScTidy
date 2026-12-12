@@ -20,12 +20,12 @@ def data():
 
 
 def calls(tmp_path):
-    from sctidy.ucell_scoring import add_ucell_score
-    from sctidy.sc_annotation import annotate_cells_manual
-    from sctidy.sc_annotation_transfer import transfer_cell_labels
-    from sctidy.monocle2_differential import add_monocle2_custom_group
-    from sctidy.monocle3_trajectory import map_umap_to_monocle3
-    from sctidy.sc_qc import add_qc_metrics
+    from sctidy.pp.ucell_scoring import add_ucell_score
+    from sctidy.annotation.manual_labels import annotate_cells_manual
+    from sctidy.annotation.label_transfer import transfer_cell_labels
+    from sctidy.trajectory.monocle2_differential import add_monocle2_custom_group
+    from sctidy.trajectory.monocle3_trajectory import map_umap_to_monocle3
+    from sctidy.qc.metrics import add_qc_metrics
     csv = tmp_path / 'umap.csv'
     pd.DataFrame({'cell_id': ['c3', 'c1', 'c2'], 'UMAP_1': [3, 1, 2],
                   'UMAP_2': [6, 4, 5]}).to_csv(csv, index=False)
@@ -74,7 +74,7 @@ def test_result_overwrite_copy_and_strict_bool(tmp_path, index):
 
 
 def test_qc_preserved_mitochondrial_and_patterns():
-    from sctidy.sc_qc import add_qc_metrics
+    from sctidy.qc.metrics import add_qc_metrics
     a = data(); a.obs['pct_mt'] = 87.
     out = add_qc_metrics(a, source='X', overwrite=False,
                                 preserve_existing_mitochondrial=True)
@@ -87,7 +87,7 @@ def test_qc_preserved_mitochondrial_and_patterns():
 
 
 def test_custom_trajectory_dict_preserves_other_entries():
-    from sctidy.monocle2_differential import add_monocle2_custom_group
+    from sctidy.trajectory.monocle2_differential import add_monocle2_custom_group
     tr = {'cds': data(), 'other': {'keep': [1]}}
     out = add_monocle2_custom_group(tr, {'1': 'A'})
     assert out['cds'].obs.custom_group.tolist() == ['A', 'A', '2']
@@ -98,7 +98,7 @@ def test_custom_trajectory_dict_preserves_other_entries():
 
 def test_rctd_exact_owned_fields_and_copy(monkeypatch):
     from test_spatial_deconvolution import fixture, run
-    from sctidy import spatial_deconvolution as module
+    from sctidy.spatial import deconvolution as module
     r, a = fixture()
     prefix = 'R.+_'
     for c in ['first_type', 'second_weight', 'weight_A']:
@@ -128,7 +128,7 @@ def test_rctd_exact_owned_fields_and_copy(monkeypatch):
 
 
 def test_label_transfer_cleanup_rejection_and_raw_output(monkeypatch):
-    from sctidy import sc_anchor_transfer as module
+    from sctidy.annotation import anchor_transfer as module
     a = data(); a.obs['label'] = ['A', 'B', 'C']
     b = data(); prefix = 'T.+_'
     for c in ['predicted_id', 'prediction_score_old', 'predicted_label', 'prediction_rejected']:
@@ -171,7 +171,7 @@ def test_label_transfer_cleanup_rejection_and_raw_output(monkeypatch):
 
 
 def test_split_r_entry_has_no_overwrite_result_target():
-    from sctidy.sc_sample_split import split_by_sample
+    from sctidy.qc.sample_split import split_by_sample
     a = data(); before = a.obs.copy(deep=True)
     with pytest.warns(UserWarning):
         children = split_by_sample(a, sample_column='cluster')

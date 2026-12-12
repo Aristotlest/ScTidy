@@ -4,7 +4,7 @@ Literal ports of ``stirlerr.c`` (``stirlerr``), ``bd0.c`` (``bd0``), ``pgamma.c`
 ``log1pmx``, ``lgamma1p``), ``dbinom.c`` (``dbinom_raw``, log scale), ``dnbinom.c`` (``dnbinom_mu``,
 log scale, finite size), ``dnorm.c`` (``dnorm4``, log scale) and ``pnorm.c`` (``pnorm_both``, Cody's
 algorithm, non-log upper tail).  ``lgammafn``, ``digamma`` and ``trigamma`` are R's nmath versions
-already ported in :mod:`sctidy._glmgampoi_overdisp`; ``lgamma`` (C library, used by ``stirlerr``) is
+already ported in :mod:`sctidy._kernels.glmgampoi_overdisp`; ``lgamma`` (C library, used by ``stirlerr``) is
 glibc's ``lgamma`` called through ctypes, as in that module.
 
 The functions are built twice from one source: plain Python and ``numba.njit`` (see :func:`build`).

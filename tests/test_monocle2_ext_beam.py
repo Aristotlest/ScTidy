@@ -3,10 +3,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import sctidy.monocle2_beam as beam_module
-from sctidy._r_stats import p_adjust_bh
-from sctidy.monocle2_beam import build_monocle2_branch_dataset, run_monocle2_branch_test
-from sctidy.monocle2_ext_beam import run_monocle2_beam_all_branch_points
+import sctidy.trajectory.monocle2_beam as beam_module
+from sctidy._r.stats import p_adjust_bh
+from sctidy.trajectory.monocle2_beam import build_monocle2_branch_dataset, run_monocle2_branch_test
+from sctidy.trajectory.monocle2_ext_beam import run_monocle2_beam_all_branch_points
 
 from _monocle2_ext_synthetic import clean_trajectory, dispersion
 

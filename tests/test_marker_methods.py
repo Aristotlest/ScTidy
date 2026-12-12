@@ -104,7 +104,7 @@ def _assert_column_equal(got, want, column):
 
 
 def test_both_methods_match_pre_merge_reference():
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.annotation.markers import find_all_markers
     import warnings
     reference = json.loads(REFERENCE.read_text(encoding='utf-8'))
     assert set(reference) == set(CASES)
@@ -138,7 +138,7 @@ def test_both_methods_match_pre_merge_reference():
 
 def test_method_validation_and_method_specific_parameters():
     import pytest
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.annotation.markers import find_all_markers
     a = fixture()
     with pytest.raises(ValueError, match="route must be 'seurat' or 'scanpy'"):
         find_all_markers(a, source='layer:lognorm', groupby='g', route='wilcox')
@@ -154,7 +154,7 @@ def test_method_validation_and_method_specific_parameters():
 
 
 def test_explicit_defaults_equal_resolved_defaults():
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.annotation.markers import find_all_markers
     import warnings
     a = fixture()
     pairs = (('seurat', dict(min_pct=0.01, random_seed=1, min_diff_pct=-np.inf, only_pos=False,
@@ -172,7 +172,7 @@ def test_explicit_defaults_equal_resolved_defaults():
 
 
 def test_seurat_sample_support_and_symbols_do_not_change_the_test():
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.annotation.markers import find_all_markers
     import warnings
     a = fixture()
     a.obs['sample'] = ['s1'] * 30 + ['s1', 's2'] * 15 + ['s3'] * 30      # A: 1, B: 2, C: 1 sample
@@ -193,7 +193,7 @@ def test_seurat_sample_support_and_symbols_do_not_change_the_test():
 
 def test_filter_all_markers_rejects_scanpy_output_and_consistency_accepts_both():
     import pytest
-    from sctidy.sc_markers import filter_all_markers, find_all_markers, summarize_marker_consistency
+    from sctidy.annotation.markers import filter_all_markers, find_all_markers, summarize_marker_consistency
     import warnings
     a = fixture()
     scanpy_table = find_all_markers(a, source='layer:lognorm', groupby='g', route='scanpy')
@@ -213,8 +213,8 @@ def test_filter_all_markers_rejects_scanpy_output_and_consistency_accepts_both()
 
 
 def test_facade_forwards_method():
-    from sctidy.sc_markers import find_all_markers
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.annotation.markers import find_all_markers
+    from sctidy.core.tidy_object import sctidy_object
     a = fixture()
     obj = sctidy_object(a)
     pd.testing.assert_frame_equal(
@@ -226,7 +226,7 @@ if __name__ == '__main__':          # pragma: no cover - reference generator
     # Run once with the pre-merge package first on sys.path to (re)write REFERENCE.
     import sys
     import warnings
-    from sctidy import sc_markers
+    from sctidy.annotation import markers as sc_markers
     out = {}
     a = fixture()
     for case, (method, options) in CASES.items():
@@ -246,7 +246,7 @@ if __name__ == '__main__':          # pragma: no cover - reference generator
 
 def test_filter_all_markers_converts_natural_log_avg_logfc_to_log2():
     import warnings
-    from sctidy.sc_markers import filter_all_markers, find_all_markers
+    from sctidy.annotation.markers import filter_all_markers, find_all_markers
     a = fixture()
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)

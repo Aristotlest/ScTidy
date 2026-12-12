@@ -11,7 +11,7 @@ full expression copies or embeddings are retained in evaluation results.
 ## Explicit partition API
 
 ```python
-from sctidy.reference_mapping_validation import evaluate_reference_mapping
+from sctidy.annotation.reference_mapping_validation import evaluate_reference_mapping
 
 result = evaluate_reference_mapping(
     data, donor_column='donor', label_column='cell_type',
@@ -105,8 +105,8 @@ fold tables. Successful folds report `ok` and explicit row counts.
 ## Separate rule application
 
 ```python
-from sctidy.reference_mapping_validation import apply_reference_mapping_rule
-from sctidy.sc_label_prediction import map_query_labels
+from sctidy.annotation.reference_mapping_validation import apply_reference_mapping_rule
+from sctidy.annotation.label_prediction import map_query_labels
 
 # Check availability before application; infeasible rules must not be applied.
 if result['rule']['status'] == 'ok':

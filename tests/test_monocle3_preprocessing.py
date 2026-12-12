@@ -3,9 +3,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 import anndata as ad
-from sctidy.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
-from sctidy.monocle3_clustering import cluster_monocle3_cells, compute_monocle3_partitions
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.trajectory.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
+from sctidy.trajectory.monocle3_clustering import cluster_monocle3_cells, compute_monocle3_partitions
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture(sparse_input=False):
@@ -136,7 +136,7 @@ def test_partition_holm_counts_isolated_cluster_entries_as_r():
 
 
 def test_umap_learn_order_plot():
-    from sctidy.monocle3_trajectory import plot_monocle3_graph
+    from sctidy.trajectory.monocle3_trajectory import plot_monocle3_graph
     a, _ = fixture(True)
     obj = sctidy_object(a).preprocess_monocle3_cds(source='layer:counts', n_dims=5)
     reduced = obj.reduce_monocle3_dimension(reduction='monocle3_pca', n_neighbors=7)

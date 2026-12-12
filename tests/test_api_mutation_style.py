@@ -3,11 +3,12 @@ import inspect
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy import single_cell as s
-from sctidy import scanpy_workflow as w
-from sctidy import dimensionality as d
+from sctidy.core import single_cell as s
+from sctidy.pp import scanpy_workflow as w
+from sctidy.pp import dimensionality as d
+from sctidy.clustering import graph_clusters as gc
 from test_scanpy_workflow import fixture
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_object import sctidy_object
 
 CASES = [
     (s.set_metadata, lambda a: dict(table=pd.DataFrame({'obs_id': a.obs_names, 'new': 1}))),
@@ -20,8 +21,8 @@ CASES = [
     (d.run_pca, lambda a: dict(source='layer:counts', n_comps=2)),
     (d.build_neighbors, lambda a: dict(route='scanpy', reduction='rep', n_neighbors=3, key_added='contract_neighbors')),
     (d.run_scanpy_umap, lambda a: dict(neighbors_key='neighbors')),
-    (d._cluster_leiden, lambda a: dict(neighbors_key='neighbors')),
-    (d.find_clusters, lambda a: dict(route='scanpy', graph_key='neighbors', resolutions=[0.5, 1.])),
+    (gc._cluster_leiden, lambda a: dict(neighbors_key='neighbors')),
+    (gc.find_clusters, lambda a: dict(route='scanpy', graph_key='neighbors', resolutions=[0.5, 1.])),
 ]
 
 

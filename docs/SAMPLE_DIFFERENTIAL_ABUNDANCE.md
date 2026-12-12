@@ -13,7 +13,7 @@ Observed zero support is a valid zero; an empty denominator is undefined, exclud
 `result.attrs['analysis']['excluded_samples']`. No pseudocount is used.
 
 ```python
-from sctidy.sample_differential_abundance import run_sample_differential_abundance
+from sctidy.stats.sample_differential_abundance import run_sample_differential_abundance
 result = run_sample_differential_abundance(
     adata, sample_column="sample", groupby="cell_type", samples=sample_metadata,
     condition="condition", biological_unit="donor", reference="control",

@@ -4,7 +4,7 @@ import pytest
 from scipy.optimize import brentq
 from scipy.stats import nbinom, poisson
 
-from sctidy._sct_glmgampoi_model import _fit_fixed_alpha_intercept
+from sctidy._kernels.sct_glmgampoi_model import _fit_fixed_alpha_intercept
 
 
 @pytest.mark.parametrize('alpha', [0., 1e-8, .2, 3., 100.])

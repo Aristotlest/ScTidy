@@ -8,7 +8,7 @@ from anndata import AnnData
 import statsmodels.api as sm
 from statsmodels.stats.sandwich_covariance import cov_cluster
 from statsmodels.stats.multitest import multipletests
-from sctidy.trajectory_sample_statistics import trajectory_sample_statistics as analyze
+from sctidy.trajectory.sample_statistics import trajectory_sample_statistics as analyze
 
 
 def fixture(donors=16, points=18):

@@ -2,7 +2,7 @@
 
 ## Scope
 
-`ddrtree.py::ddrtree` implements the DDRTree joint optimization,
+`trajectory/ddrtree.py::ddrtree` implements the DDRTree joint optimization,
 not a frozen PCA embedding followed by a minimum spanning tree. Runtime uses
 NumPy, SciPy and scikit-learn (initial KMeans only); no R or C++ build is needed.
 
@@ -119,7 +119,7 @@ systems, or gamma > 1e12 fail explicitly, without diagonal jitter, fallback or
 pretending convergence. Extreme positive parameters may therefore be rejected.
 
 The core produces no pseudotime, State, branch labels, root inference or p-values.
-The earlier `monocle2_trajectory.py` prototype has NOT been silently relabeled or
+The earlier `trajectory/monocle2_trajectory.py` prototype has NOT been silently relabeled or
 wired to this backend; its old projection/State semantics require separate work.
 Thus completion of this primitive does not establish Monocle2 business equivalence.
 

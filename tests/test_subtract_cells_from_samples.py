@@ -16,7 +16,7 @@ import pytest
 from scipy import sparse
 
 import _paths
-from sctidy.sc_sample_split import subtract_cells_from_samples
+from sctidy.qc.sample_split import subtract_cells_from_samples
 
 R_SCRIPT = Path(_paths.R_SCRIPTS_DIR) / 'subtract_cells_from_sample_list.R'
 HAVE_R = os.path.exists(_paths.RSCRIPT) and R_SCRIPT.is_file()

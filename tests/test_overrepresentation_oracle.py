@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.overrepresentation import run_overrepresentation_analysis
+from sctidy.stats.overrepresentation import run_overrepresentation_analysis
 
 FIXTURE = Path(__file__).resolve().parents[1]/'tests'/'fixtures'/'ora'/'fixture'
 MARKERS = pd.read_csv(FIXTURE.parent/'markers.tsv',sep='\t').rename(
@@ -27,7 +27,7 @@ def test_fixture_versions():
                      'qvalue 2.46.0', 'org.Hs.eg.db 3.24.6', 'org.Mm.eg.db 3.24.6', 'GO.db 3.24.0']
 
 
-from sctidy._ora_stats import PUBLIC_COLUMNS
+from sctidy.stats._ora_stats import PUBLIC_COLUMNS
 R_NAMES = {new: old for old, new in PUBLIC_COLUMNS.items()}  # scTidy -> clusterProfiler
 
 
@@ -64,8 +64,8 @@ def test_against_r_fixture(organism,database,mode):
 
 
 def test_wang_matches_r_matrix():
-    from sctidy._ora_data import _go_data
-    from sctidy._ora_go import _semantic_values, _wang
+    from sctidy.stats._ora_data import _go_data
+    from sctidy.stats._ora_go import _semantic_values, _wang
     matrix=pd.read_csv(FIXTURE/'wang.tsv.gz',sep='\t',index_col=0)
     _,_,graph,_=_go_data('hsa','BP')
     values={t:_semantic_values(t,graph) for t in matrix.index}

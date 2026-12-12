@@ -72,7 +72,7 @@ def kernels(clip, calls):
 
     stack = ExitStack()
     stack.enter_context(patch('sctidy._vendor.rctd.likelihood', inner_lik))
-    for module in ('sctidy.spatial_deconvolution', 'sctidy._vendor.rctd.modes'):
+    for module in ('sctidy.spatial.deconvolution', 'sctidy._vendor.rctd.modes'):
         stack.enter_context(patch(f'{module}.fit', wrap_fit))
         stack.enter_context(patch(f'{module}.likelihood', wrap_lik))
     return stack

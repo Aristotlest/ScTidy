@@ -7,8 +7,8 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss
 from sklearn.preprocessing import StandardScaler
-from sctidy import sc_regulon_elastic_net as mod
-from sctidy.sc_regulon_elastic_net import select_pyscenic_elastic_net
+from sctidy.regulon import elastic_net as mod
+from sctidy.regulon.elastic_net import select_pyscenic_elastic_net
 
 
 def fixture(n_samples=6):
@@ -194,7 +194,7 @@ def test_frequency_zero_not_selected_even_at_zero_threshold():
 
 
 def test_multiclass_one_vs_rest_and_pipeline_entry():
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     a,m=fixture();m['celltype']=m.celltype.astype(str)
     m.loc[m.index[::3],'celltype']='C'
     ns=exec_pipeline("r = auc >>> select_pyscenic_elastic_net(metadata, n_repeats=1, cs=[0.5], tol=1e-4)",

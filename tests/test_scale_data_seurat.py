@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.scanpy_workflow import scale_data
+from sctidy.pp.scanpy_workflow import scale_data
 
 ROOT = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures'
 CC = ROOT / 'seurat_cell_cycle' / 'fixture'

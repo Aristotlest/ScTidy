@@ -57,18 +57,18 @@ if(fmt=='rds'){if(nzchar(objname))f('object_name applies only to RData/rda input
 }
 manifest<-list(format=fmt,object_name=nm,class=cls(x),assay='',orientation='',obs=list(),var=list(),layers=list(),reductions=list(),warnings=character(),dropped=character())
 matout<-function(m,file){if(is.null(rownames(m))||is.null(colnames(m))||anyNA(rownames(m))||anyNA(colnames(m))||any(!nzchar(rownames(m)))||any(!nzchar(colnames(m)))||anyDuplicated(rownames(m))||anyDuplicated(colnames(m)))f('Matrix axis IDs must be unique, nonempty and nonmissing');if(!(is.numeric(m)||inherits(m,'dMatrix')||inherits(m,'iMatrix')))f('Expression matrix must be numeric');if(!inherits(m,'sparseMatrix'))m<-Matrix(m,sparse=T);csc_out(m,file);list(rows=rownames(m),cols=colnames(m))}
-# Binary CSC transfer (read by _read_csc in r_object_bridge.py): little-endian int32 header
+# Binary CSC transfer (read by _read_csc in io/r_object_bridge.py): little-endian int32 header
 # (nrow, ncol, nnz), int32 column pointers, int32 row indices, float64 values. Every sparse class
 # (symmetric, triangular, diagonal, triplet, integer) is first expanded to a general dgCMatrix, so
 # stored entries, explicit zeros and NA/NaN/Inf bit patterns are transferred exactly.
 csc_out<-function(m,file){m<-as(as(as(m,'dMatrix'),'generalMatrix'),'CsparseMatrix');if(!is(m,'dgCMatrix'))f('Matrix could not be converted to dgCMatrix');con<-file(file,'wb');on.exit(close(con));writeBin(c(nrow(m),ncol(m),length(m@x)),con,size=4L,endian='little');writeBin(m@p,con,size=4L,endian='little');writeBin(m@i,con,size=4L,endian='little');writeBin(as.double(m@x),con,size=8L,endian='little');invisible(NULL)}
-# Dense float64 transfer (read by _read_dense in r_object_bridge.py): little-endian int32 header
+# Dense float64 transfer (read by _read_dense in io/r_object_bridge.py): little-endian int32 header
 # (nrow, ncol), then the column-major values. Keeps every value including -0 and NA/NaN payloads.
 dense_out<-function(m,file){m<-as.matrix(m);if(!is.numeric(m))f('Dense matrix must be numeric');storage.mode(m)<-'double';con<-file(file,'wb');on.exit(close(con));writeBin(c(nrow(m),ncol(m)),con,size=4L,endian='little');writeBin(as.vector(m),con,size=8L,endian='little');invisible(NULL)}
 # Double columns also carry the 0-based positions of +Inf/-Inf (posinf/neginf): jsonlite writes
 # infinities as null, which would otherwise read back as NaN.
 # Atomic vectors, not as.list(): jsonlite serialises a list of length-1 elements ~100x slower,
-# and the JSON differs only in the per-value [ ] wrapper that _one() in r_object_bridge.py removes.
+# and the JSON differs only in the per-value [ ] wrapper that _one() in io/r_object_bridge.py removes.
 metaout<-function(d,ids,prefix){if(is.null(d))return(list()); d<-as.data.frame(d,check.names=F); rn<-rownames(d);if(is.null(rn)||anyNA(rn)||any(!nzchar(rn))||anyDuplicated(rn)||!all(ids%in%rn))f(paste(prefix,'metadata IDs do not align'));d<-d[match(ids,rn),,drop=F];res<-list();for(i in seq_along(d)){v<-d[[i]];n<-names(d)[i];if(is.list(v)&&!is.factor(v))f(paste('Unsupported list metadata column',n));ty<-if(is.factor(v))'factor'else if(is.logical(v))'logical'else if(is.integer(v))'integer'else if(inherits(v,'Date')||inherits(v,'POSIXt'))'string'else if(is.numeric(v))'double'else if(is.character(v))'character'else f(paste('Unsupported metadata type',n));if(ty=='string'){manifest$warnings<<-c(manifest$warnings,paste('Converted temporal metadata to string:',prefix,n));manifest$dropped<<-c(manifest$dropped,paste('Temporal class/timezone:',prefix,n))};vals<-if(is.factor(v)||ty=='string')ifelse(is.na(v),NA_character_,as.character(v))else v;z<-list(name=n,type=ty,values=unname(vals));if(is.factor(v)){z$levels<-levels(v);z$ordered<-is.ordered(v)};if(ty=='double'){z$posinf<-which(v==Inf)-1L;z$neginf<-which(v==-Inf)-1L};res[[n]]<-z};res}
 # Seurat objects always use the Seurat branch; generic mode is SCE or matrix only.
 if (seurat_mode) {

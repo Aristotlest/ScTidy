@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-from sctidy import marker_similarity as ms
+from sctidy.annotation import marker_similarity as ms
 
 
 def table(features=('a', 'b', 'c'), fc=(-1., 0., 1.), group='001'):
@@ -215,7 +215,7 @@ class MarkerSimilarityTests(unittest.TestCase):
         before_q, before_r, before_bg = q.copy(deep=True), r.copy(deep=True), bg.copy()
         # The first single-threaded call of a process lets threadpoolctl read /proc/self/maps;
         # make that happen here so the check covers only compare's own IO, in any test order.
-        from sctidy._threads import single_thread
+        from sctidy.core._threads import single_thread
         with single_thread():
             pass
         with patch('builtins.open', side_effect=AssertionError('unexpected IO')), \
@@ -240,14 +240,14 @@ class MarkerSimilarityTests(unittest.TestCase):
     def test_inventory_ast_manifest(self):
         from scripts.source_inventory import inventory
         root = Path(__file__).resolve().parents[1]
-        entry = inventory()['marker_similarity']
+        entry = inventory()['annotation.marker_similarity']
         manifest = json.loads((root / 'docs/api_manifest.json').read_text())
-        self.assertEqual(manifest['marker_similarity'], entry)
+        self.assertEqual(manifest['annotation.marker_similarity'], entry)
         self.assertEqual(set(entry['public']), {'compare_marker_sets'})
 
     def test_inventory_runtime_signature(self):
         from scripts.source_inventory import inventory
-        entry = inventory()['marker_similarity']
+        entry = inventory()['annotation.marker_similarity']
         self.assertEqual(entry['public']['compare_marker_sets'], str(inspect.signature(ms.compare_marker_sets))[1:-1])
 
 

@@ -24,8 +24,13 @@ from scanpy.neighbors import _connectivity  # noqa: E402
 from scanpy.neighbors._common import _get_indices_distances_from_sparse_matrix  # noqa: E402
 from scanpy.tools._utils import _choose_representation  # noqa: E402
 
-from sctidy.dimensionality import (build_neighbors, run_scanpy_umap, _numeric,  # noqa: E402
-                                   _scanpy_knn_transformer, _scanpy_neighbors)
+from sctidy.pp.dimensionality import (  # noqa: E402
+    build_neighbors,
+    run_scanpy_umap,
+    _numeric,
+    _scanpy_knn_transformer,
+    _scanpy_neighbors,
+)
 
 THRESHOLD = 8192
 N_NEIGHBORS, N_PCS, SEED = 30, 30, 1
@@ -198,7 +203,7 @@ def _velocity_fixture(n):
 @pytest.mark.parametrize('n', [THRESHOLD - 1, THRESHOLD])
 def test_run_velocity_neighbors_at_threshold(n):
     pytest.importorskip('scvelo')
-    from sctidy.velocity_analysis import run_velocity
+    from sctidy.trajectory.velocity_analysis import run_velocity
     seed, n_pcs, k = 42, 10, 15
     out = run_velocity(_velocity_fixture(n), min_shared_counts=1, n_top_genes=40, n_pcs=n_pcs,
                        n_neighbors=k, random_seed=seed)

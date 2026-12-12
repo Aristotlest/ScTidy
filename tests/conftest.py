@@ -27,7 +27,7 @@ the KEGG R oracle also the clusterProfiler YuLab server). They are skipped unles
 
 Annotation databases
 --------------------
-The org/GO sqlite files are not shipped (see ``sctidy.gene_annotation_db``).  A test
+The org/GO sqlite files are not shipped (see ``sctidy.core.gene_annotation_db``).  A test
 that fails only because the lookup raised its "scTidy annotation database ... was
 not found" ``FileNotFoundError`` is reported as *skipped*.
 """
@@ -91,12 +91,12 @@ def _guarded_popen_init(self, args, *pargs, **kwargs):
 def _fastq_host_memory_floor(monkeypatch):
     """Plan FASTQ tests as on a >= 64 GiB host, whatever the runner's RAM.
 
-    FASTQ planning refuses hosts below 28 GiB (``sctidy.fastq_resources``); CI
+    FASTQ planning refuses hosts below 28 GiB (``sctidy.fastq.resources``); CI
     runners have ~16 GiB. The real reader still runs (so its error paths stay
     tested) and only its result is raised to the 64 GB tier, which is what the
     development machine reports. Tests that inject their own reader override this.
     """
-    from sctidy import fastq_resources as fr
+    from sctidy.fastq import resources as fr
     reader = fr._physical_memory_gb
     monkeypatch.setattr(fr, '_physical_memory_gb', lambda: max(reader(), 64.0))
 
@@ -107,7 +107,7 @@ def _fastq_host_memory_floor(monkeypatch):
 # and Python's import deadlock avoidance can hand one thread a partially initialised
 # module (CI run 48934726296: INTERNALERROR "partially initialized module 'pandas'").
 _WARNING_MODULES = ('numpy', 'pandas', 'scipy.sparse', 'anndata', 'sklearn.exceptions',
-                    'pyparsing', 'plotnine.exceptions', 'sctidy.column_names')
+                    'pyparsing', 'plotnine.exceptions', 'sctidy.core.column_names')
 
 
 def pytest_configure(config):

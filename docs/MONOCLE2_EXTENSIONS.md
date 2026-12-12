@@ -2,7 +2,7 @@
 
 The five functions on this page are features that scTidy **adds on top of** the Monocle 2 port. They are kept separate from the ported part:
 
-- The code lives in separate `sctidy/monocle2_ext_*.py` modules (shared helpers are in `sctidy/_monocle2_ext_common.py`).
+- The code lives in separate `sctidy/monocle2_ext_*.py` modules (shared helpers are in `sctidy/trajectory/_monocle2_ext_common.py`).
 - They only call ported functions (`fit_monocle2_trajectory`, `build_monocle2_branch_dataset`, `run_monocle2_branch_test`; the sample-level test calls the same edgeR/limma port as `run_bulk_limma`). They do not modify the ported algorithms and do not change the defaults or outputs of the ported functions.
 - They have **no R oracle**: Monocle 2 has no matching feature. Tests use only synthetic data with known truth (`tests/_monocle2_ext_synthetic.py`: a negative binomial count tree with two bifurcations, plus a signal-free noise dataset of the same shape).
 - `diagnostics['extension']` of each result (`uns[key]['extension']` in AnnData) carries the same statement: this is a scTidy extension; the diagnostic values describe only this run and cannot prove that a biological trajectory exists.
@@ -22,8 +22,8 @@ These functions run single-threaded like the rest of this release (see [DESIGN.m
 ## Resampling stability
 
 ```python
-from sctidy.monocle2_trajectory import fit_monocle2_trajectory
-from sctidy.monocle2_ext_stability import assess_monocle2_trajectory_stability
+from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
+from sctidy.trajectory.monocle2_ext_stability import assess_monocle2_trajectory_stability
 
 ref = fit_monocle2_trajectory(counts, metadata, ordering_genes=genes, min_cells=5, dimensions=3,
                               root_state='3')
@@ -53,7 +53,7 @@ On synthetic data (6 resamples, `tests/test_monocle2_ext_stability.py`):
 ## Trajectory QC report
 
 ```python
-from sctidy.monocle2_ext_qc import diagnose_monocle2_trajectory
+from sctidy.trajectory.monocle2_ext_qc import diagnose_monocle2_trajectory
 
 qc = diagnose_monocle2_trajectory(ref, stability=stab, gene_tests={'beam': beam['statistics']})
 qc['checks']; qc['flags']
@@ -77,7 +77,7 @@ All thresholds are adjustable screening thresholds, not calibrated decision line
 ## Explicit write-back to AnnData
 
 ```python
-from sctidy.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
+from sctidy.trajectory.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
 
 adata2 = add_monocle2_trajectory_to_anndata(adata, ref, key_added='monocle2', stability=stab)
 ```
@@ -100,7 +100,7 @@ Behavior:
 ## BEAM at multiple branch points
 
 ```python
-from sctidy.monocle2_ext_beam import run_monocle2_beam_all_branch_points
+from sctidy.trajectory.monocle2_ext_beam import run_monocle2_beam_all_branch_points
 
 beam = run_monocle2_beam_all_branch_points(ref, counts, dispersion_function=disp)
 beam['branch_points']; beam['statistics']
@@ -117,7 +117,7 @@ beam['branch_points']; beam['statistics']
 ## Sample-level pseudotime trend test
 
 ```python
-from sctidy.monocle2_ext_sample import run_monocle2_sample_pseudotime_test
+from sctidy.trajectory.monocle2_ext_sample import run_monocle2_sample_pseudotime_test
 
 res = run_monocle2_sample_pseudotime_test(ref, counts, metadata, sample_column='donor',
                                           states=['1', '3'], n_bins=5, spline_df=3)

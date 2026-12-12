@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
-from sctidy.monocle2_clustering import prepare_monocle2_knn_graph, cluster_monocle2_cells
+from sctidy.trajectory.monocle2_clustering import prepare_monocle2_knn_graph, cluster_monocle2_cells
 
 
 def fixture():

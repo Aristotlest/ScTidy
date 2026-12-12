@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_regulon_auc_plotting import plot_pyscenic_auc, prepare_pyscenic_auc
+from sctidy.regulon.auc_plotting import plot_pyscenic_auc, prepare_pyscenic_auc
 
 # Input: cells x regulons; AnnData obs rows are indexed by the same barcodes.
 auc = pd.DataFrame(

@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.object_io import read_sc_object, read_sc_objects
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.io.object_io import read_sc_object, read_sc_objects
+from sctidy.core.tidy_object import sctidy_object
 
 R = _paths.RSCRIPT
 
@@ -378,7 +378,7 @@ def test_python_errors(fixtures):
 
 
 def test_cleanup_success_failure_timeout(fixtures):
-    from sctidy import r_object_bridge as bridge
+    from sctidy.io import r_object_bridge as bridge
     original = tempfile.TemporaryDirectory
     paths, sessions = [], []
     def tracked(*args, **kwargs):
@@ -391,12 +391,12 @@ def test_cleanup_success_failure_timeout(fixtures):
         session.timeout = timeout
         sessions.append(session)
         return session
-    with patch('sctidy.r_object_bridge.tempfile.TemporaryDirectory', side_effect=tracked):
+    with patch('sctidy.io.r_object_bridge.tempfile.TemporaryDirectory', side_effect=tracked):
         # cache_h5ad=False: these reads must start R even when an earlier test cached the RDS.
         read(fixtures, 'v5.rds', cache_h5ad=False)
         with pytest.raises(RuntimeError):
             read_sc_object(fixtures / 'missing-counts.rds', rscript=R, cache_h5ad=False)
-        with patch('sctidy.r_object_bridge._probe', side_effect=short), \
+        with patch('sctidy.io.r_object_bridge._probe', side_effect=short), \
              pytest.raises(RuntimeError, match='R object import timed out'):
             read_sc_object(fixtures / 'v5.rds', rscript=R, timeout=0.001, cache_h5ad=False)
     assert len(paths) == 3 and all(not p.exists() for p in paths)

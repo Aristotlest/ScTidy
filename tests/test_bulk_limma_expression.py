@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from numpy.testing import assert_allclose
 
-from sctidy import bulk_limma as bl
+from sctidy.stats import bulk_limma as bl
 
 
 class ExpressionLimmaTests(unittest.TestCase):

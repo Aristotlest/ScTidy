@@ -23,10 +23,14 @@ from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.collections import LineCollection, PathCollection  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
-from sctidy.sc_tidy_object import sctidy_object  # noqa: E402
+from sctidy.core.tidy_object import sctidy_object  # noqa: E402
 from test_velocity_analysis import model_fixture, model_run  # noqa: E402
-from sctidy.velocity_analysis import (plot_rna_velocity, plot_velocity_result,  # noqa: E402
-                               run_velocity, run_velocity_batch)
+from sctidy.trajectory.velocity_analysis import (  # noqa: E402
+    plot_rna_velocity,
+    plot_velocity_result,
+    run_velocity,
+    run_velocity_batch,
+)
 
 PY_SCRIPTS = Path(_paths.setting('SCTIDY_PY_SCRIPTS') or _paths.MISSING_DIR)
 

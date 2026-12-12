@@ -1,23 +1,34 @@
 # Module layers
 
-scTidy modules are grouped in five layers. A module may import from its own layer or a lower one; `tests/test_module_layers.py` checks this on the source (AST) and also rejects top-level import cycles.
+scTidy modules live in subpackages of `sctidy`. Each subpackage has a level; a module may import from its own subpackage or from a subpackage of a lower level, so the subpackages form an acyclic graph. `tests/test_module_layers.py` checks this on the source (AST, no imports executed), including imports inside function bodies; imports under `if TYPE_CHECKING:` are not counted. Imports are absolute (`from sctidy.pp.dimensionality import run_pca`).
 
-| Rank | Layer | Contents |
+| Level | Subpackage | Contents |
 | --- | --- | --- |
-| 0 | core | `sctidy_object` / `sctidy_dict`, prepared plot data (`plot_data`), tidy tables and verbs, `single_cell` accessors and checks, private helpers shared by several domains (argument checks `_checks`, AnnData helpers `_adata_utils`, facet and group order `_facets`), object and session IO, history and native AnnData/Scanpy edits (`_native`), workflow profiles (`_workflow`), step records as tables (`records`), parameter tables (`function_params`), type variables for editors (`_typing`) and pipelines, gene annotation, shared R numerics (`_r_stats`, `_r_random`, ...) |
-| 1 | analysis | platform-independent statistics: bulk / pseudobulk DE, GSEA, ORA, GSVA, glmGamPoi and SCTransform models, sample-level analysis |
-| 1 | plotting | platform-independent figures (`visualization`, GSEA and time-course plots, expression violins); may use analysis, not the reverse |
-| 2 | sc | single-cell workflows (every module not listed in another layer) |
-| 3 | spatial | spatial readers, FASTQ, SCT, neighbourhoods, niches, deconvolution and spatial plots |
+| 0 | `_utils` | dependency-free helpers: argument checks, editor type variables, tidy-table helpers, facet order, package paths |
+| 1 | `_r` | Python ports of R numerical routines (`stats`, RNG, `hclust`, `kmeans`, `nlminb`, `smooth.spline`, qvalue, glmnet, kernel PLS, GAM) |
+| 2 | `core` | `sctidy_object` / `sctidy_dict`, tidy verbs, history and methods text, metadata accessors (`single_cell`), step records, plot data, parameter tables, h5ad conversion, workflow profiles, gene annotation |
+| 2 | `_kernels` | shared numerical kernels: glmGamPoi, SCTransform, Seurat Louvain |
+| 3 | `pp` | normalisation, highly variable features, scaling, PCA, neighbours, SNN graph, UMAP, diffusion map, SCTransform, gene-set scores |
+| 3 | `plotting` | general figures: embeddings, dot plots, expression violins, expression and composition summaries |
+| 3 | `integration` | Harmony, fastMNN, Seurat anchor integration |
+| 4 | `qc` | QC metrics, flags and filtering, doublets, ambient RNA, droplet calling, QC plots |
+| 4 | `stats` | bulk and pseudobulk DE, GSEA, ORA, GSVA, Milo, sample-level analysis, time courses |
+| 4 | `clustering` | graph clustering (Leiden/Louvain, Seurat FindClusters), sub-clustering, cluster plots |
+| 4 | `annotation` | markers, label transfer, SingleR, reference mapping, CNV, manual labels |
+| 4 | `trajectory` | Monocle 2/3, PAGA, Slingshot, RNA velocity, CellRank, pseudotime analyses |
+| 4 | `spatial` | spatial neighbourhoods, niches, BANKSY, deconvolution, spatial SCT and plots |
+| 5 | `io` | object import and export, R object bridge, spatial readers, sessions; may compute QC at load time |
+| 5 | `regulon` | pySCENIC GRN, cisTarget and AUCell, regulon specificity and plots |
+| 6 | `fastq` | FASTQ workflows (Cell Ranger, STARsolo, spatial) and resource limits |
+| 6 | `communication` | CellChat, CellPhoneDB, NicheNet |
+| 6 | `workflows` | multi-sample workflows and the ambient RNA workflow |
 
-The module lists live in the test file; a new module is single cell until it is listed elsewhere.
+`_vendor` holds vendored third-party code and is outside the levels. The level table lives in the test file; a new subpackage must be listed there.
 
-## Allowed upward imports
+A module or subpackage whose name starts with an underscore is private (implementation detail, not public API).
 
-Only function-level (lazy) imports may point upward, and only for these dispatchers:
+## The one exception
 
-- `sc_tidy_object`, `sc_tidy_dict`: methods of the object shared by single cell and spatial.
-- `object_io -> sc_qc`, `object_io -> spatial_io`: QC metrics at load time and the unified read entry.
-- `fastq_workflow -> spatial_fastq`, `fastq_workflow -> spatial_io`: the unified FASTQ entry.
+`core.tidy_object` and `core.tidy_dict` define the methods of `sctidy_object` and `sctidy_dict`, which forward to the analysis functions in every subpackage. These two modules may import any subpackage, but only inside a method body (lazily); at module level they import nothing above `core`.
 
-Any other upward use means a helper sits in the wrong layer: move it down verbatim and re-export it from the old module (see "Module layers and shared helpers" in [API_PARAMETER_DECISIONS.md](API_PARAMETER_DECISIONS.md)).
+Any other upward import means code sits in the wrong subpackage: move it down to the lowest level that all its users can import.

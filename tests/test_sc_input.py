@@ -10,9 +10,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.object_io import create_sc_object
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_input import check_sc_input
+from sctidy.io.object_io import create_sc_object
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.io.input_checks import check_sc_input
 
 
 CONTEXT = dict(sample_column='sample', library_column='library', gene_symbol_column='symbol',

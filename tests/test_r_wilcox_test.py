@@ -1,4 +1,4 @@
-"""R 4.6 ``stats::wilcox.test`` two-sample port (sctidy._r_stats.r_wilcox_test_p).
+"""R 4.6 ``stats::wilcox.test`` two-sample port (sctidy._r.stats.r_wilcox_test_p).
 
 Reference values are R 4.6.2 ``wilcox.test(x, y)$p.value`` and
 ``wilcox.test(x, y, exact = FALSE)$p.value`` (printed with %.17g). R >= 4.5 uses
@@ -8,7 +8,7 @@ observations; scipy's exact method does not, so these cases pin that rule.
 import numpy as np
 import pytest
 
-from sctidy._r_stats import r_wilcox_test_p
+from sctidy._r.stats import r_wilcox_test_p
 
 CASES = [
     # x, y, default (exact rule), exact = FALSE

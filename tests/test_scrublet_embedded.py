@@ -14,7 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from test_sc_doublets import synthetic
-from sctidy.sc_doublets import run_scrublet, _library_seed
+from sctidy.qc.doublets import run_scrublet, _library_seed
 from sctidy._vendor.scrublet import Scrublet
 from sctidy._vendor.scrublet import helper_functions as embedded_helpers
 from sctidy._vendor.scrublet import AnnoyIndex as EmbeddedAnnoyIndex

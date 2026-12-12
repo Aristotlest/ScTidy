@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy import spatial_fastq as sf
-from sctidy.spatial_io import read_stereoseq
+from sctidy.fastq import spatial_fastq as sf
+from sctidy.io.spatial_io import read_stereoseq
 from test_spatial_io import fixture_10x, gef, gem_from_rows, STEREO_ROWS, assert_same_stereo
 
 PYTHON = sys.executable
@@ -320,7 +320,7 @@ def test_saw8_synthetic_failures_keep_outputs(tmp_path, mode, match):
 
 def _assert_saw_log_redacted(out, record):
     """stereo_log keeps every line; [environ] values and the echoed fake secret are redacted."""
-    from sctidy import _vendor_env
+    from sctidy._utils import vendor_env as _vendor_env
     log = out / 's' / 'pipeline-logs' / 'stereo_log'
     names = json.loads((out / 's' / 'child_env_names.json').read_text())
     lines = log.read_text().splitlines()
@@ -339,7 +339,7 @@ def _assert_saw_log_redacted(out, record):
 
 
 def test_saw8_minimal_env_and_stereo_log_redaction(tmp_path, monkeypatch):
-    from sctidy import _vendor_env
+    from sctidy._utils import vendor_env as _vendor_env
     kw = synthetic_saw(tmp_path)
     monkeypatch.setenv('SCTIDY_TEST_API_KEY', FAKE_SECRET)
     monkeypatch.setenv('SCTIDY_TEST_UNLISTED', 'synthetic-unlisted')

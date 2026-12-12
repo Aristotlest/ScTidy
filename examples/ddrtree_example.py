@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
-from sctidy.ddrtree import ddrtree
+from sctidy.trajectory.ddrtree import ddrtree
 
 rng = np.random.default_rng(71)
 t = np.linspace(0, 1, 30)

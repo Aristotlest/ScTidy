@@ -22,7 +22,7 @@ def fixture():
 
 class OverlayTests(unittest.TestCase):
     def test_hand_oracle(self):
-        from sctidy import sc_cluster_visualization as v
+        from sctidy.clustering import cluster_plots as v
         a=fixture(); old=a.copy(); t=v.summarize_cluster_transitions(a)
         self.assertEqual(t.nodes.resolution.tolist(), [.1,.1,.2,.2])
         self.assertEqual(t.nodes.n_cells.tolist(), [3,3,3,3])
@@ -34,7 +34,7 @@ class OverlayTests(unittest.TestCase):
         assert_equal(a,old)
 
     def test_unequal_denominators_and_identity(self):
-        from sctidy.sc_cluster_visualization import summarize_cluster_transitions
+        from sctidy.clustering.cluster_plots import summarize_cluster_transitions
         a=fixture(); a.obs['scanpy_leiden_res_0_2'] = [1,1,1,1,'1','1']
         t=summarize_cluster_transitions(a)
         self.assertEqual(t.nodes.n_cells.tolist(),[3,3,4,2])
@@ -45,7 +45,7 @@ class OverlayTests(unittest.TestCase):
         np.testing.assert_allclose(t.edges.outgoing_proportion,[1,1/3,2/3])
 
     def test_invalid_summary_boundaries(self):
-        from sctidy.sc_cluster_visualization import summarize_cluster_transitions as s
+        from sctidy.clustering.cluster_plots import summarize_cluster_transitions as s
         for kw in ({'dims':(0,0)},{'dims':(True,1)},{'dims':(0.,1)},
                    {'dims':(-1,1)},{'dims':(0,2)},{'dims':None},
                    {'prefix':''},{'reduction':'missing'},{'reduction':'X_umap'},{'prefix':2}):
@@ -64,17 +64,17 @@ class OverlayTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises((ValueError,TypeError)): s(a)
 
     def test_wrapper_and_real_task4(self):
-        from sctidy.sc_tidy_object import sctidy_object
-        from sctidy.sc_cluster_visualization import summarize_cluster_transitions
+        from sctidy.core.tidy_object import sctidy_object
+        from sctidy.clustering.cluster_plots import summarize_cluster_transitions
         w=sctidy_object(fixture())
         pd.testing.assert_frame_equal(w.summarize_cluster_transitions().nodes,summarize_cluster_transitions(w.adata).nodes)
         from test_sc_clustering import fixture as clustering_fixture
-        from sctidy.sc_clustering import _run_clustering as run_clustering
+        from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
         b=run_clustering(clustering_fixture(),resolutions=(.2,.6),n_neighbors=5)
         t=summarize_cluster_transitions(b)
         self.assertEqual(t.edges.n_shared.sum(),30)
         # The plotted overlay is the R-parity sc_clustree_plotting version.
-        from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
+        from sctidy.clustering.clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
         prefix=t.nodes.column.iloc[0].rsplit('_res_',1)[0]+'_res_'
         fig=sctidy_object(b).plot_clustree_overlay(prefix=prefix,prop_filter=.1).draw()
         fig.canvas.draw(); plt.close(fig)
@@ -82,7 +82,7 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(len(p.layers),len(sctidy_object(b).plot_clustree_overlay(prefix=prefix,prop_filter=.1).layers))
 
     def test_explicit_axes_selected_dimensions_and_label_keys(self):
-        from sctidy.sc_cluster_visualization import summarize_cluster_transitions as s
+        from sctidy.clustering.cluster_plots import summarize_cluster_transitions as s
         a=fixture()
         a.obsm['X_umap']=pd.DataFrame(np.column_stack((a.obsm['X_umap'], [np.nan]*6)),
             index=a.obs_names, columns=['x','y','ignored'])

@@ -3,16 +3,16 @@
 Currently supported: **counts -> preprocessing -> explicit or automatic NB ordering genes -> true jointly optimized DDRTree -> ordering**,
 and ordering an already fitted DDRTree directly. There is no old PCA + KMeans + MST prototype, no compatibility alias,
 no algorithm fallback and no `business_equivalence=True`. The old DE entry point supports a fixed-size categorical group `~celltype` versus `~1`; a new bounded covariate design entry point is described at the end.
-Arbitrary formulas and full R CellDataSet are not accepted. The separate `monocle2_beam.py` supports BEAM after source-style branch construction (see the end); `monocle2_smooth.py` provides validated fixed-size NB natural spline trend / between-group tests, which are not the existing Gaussian GAM plotting.
-The end-to-end entry point only calls the existing `ddrtree.py` and `order_monocle2_cells()` algorithms and does not modify them.
+Arbitrary formulas and full R CellDataSet are not accepted. The separate `trajectory/monocle2_beam.py` supports BEAM after source-style branch construction (see the end); `trajectory/monocle2_smooth.py` provides validated fixed-size NB natural spline trend / between-group tests, which are not the existing Gaussian GAM plotting.
+The end-to-end entry point only calls the existing `trajectory/ddrtree.py` and `order_monocle2_cells()` algorithms and does not modify them.
 Stability, QC, AnnData write-back, BEAM at multiple branch points and the sample-level pseudotime trend test are scTidy extensions, outside the port scope; see [MONOCLE2_EXTENSIONS.md](MONOCLE2_EXTENSIONS.md).
 
 ## From an AnnData count source: `run_monocle2_trajectory`
 
 ```python
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
+from sctidy.trajectory.monocle2_trajectory import run_monocle2_trajectory
 result = run_monocle2_trajectory(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
-fig = plot_monocle2_trajectory(result, 'State')   # sctidy.monocle_trajectory_plotting
+fig = plot_monocle2_trajectory(result, 'State')   # sctidy.trajectory.monocle_trajectory_plotting
 ```
 
 `run_monocle2_trajectory` joins data preparation and analysis, as R `build_trajectory_input_from_seurat` followed by
@@ -30,7 +30,7 @@ The input is not modified and nothing is saved. Plot functions take the result d
 ## Native end-to-end entry point
 
 ```python
-from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+from sctidy.trajectory.monocle2_trajectory import fit_monocle2_trajectory
 result = fit_monocle2_trajectory(
     counts, metadata, ordering_genes=["gene_a", "gene_b", "gene_c"],
     min_expression=0.1, min_cells=10, root_cell="barcode",
@@ -96,7 +96,7 @@ The behavior for keeping old metadata columns and State is described below.
 ### Explicit HVG tool (not DE; used by the automatic selection layer)
 
 ```python
-from sctidy.monocle2_preprocessing import prepare_monocle2, select_monocle2_hvgs
+from sctidy.trajectory.monocle2_preprocessing import prepare_monocle2, select_monocle2_hvgs
 prepared = prepare_monocle2(counts, metadata, ordering_genes=known_genes)
 hvgs = select_monocle2_hvgs(
     prepared['feature_stats'], mean_expression_cutoff=0.1,
@@ -111,7 +111,7 @@ It does no differential testing itself and gives no p/q values. The automatic se
 ### Categorical group NB DE and automatic selection
 
 ```python
-from sctidy.monocle2_differential import run_monocle2_differential_gene_test, select_monocle2_ordering_genes
+from sctidy.trajectory.monocle2_differential import run_monocle2_differential_gene_test, select_monocle2_ordering_genes
 stats = prepare_monocle2(counts, metadata, ordering_genes=None, min_cells=2)
 selection = select_monocle2_ordering_genes(
     stats, cell_type_column='celltype', mean_expression_cutoff=0.1,
@@ -192,7 +192,7 @@ You can run `examples/monocle2_trajectory_example.py`; no real research data, no
 ## Entry point and input
 
 ```python
-from sctidy.monocle2_trajectory import order_monocle2_cells
+from sctidy.trajectory.monocle2_trajectory import order_monocle2_cells
 result = order_monocle2_cells(
     ddrtree_result, metadata, cell_ids=barcodes_in_Z_column_order,
     root_cell="barcode",  # or root_state=integer State from the first ordering; the two are mutually exclusive
@@ -309,7 +309,7 @@ This module is inside the `sctidy` package (`pip install .`); no packaging or de
 ## Fixed-size NB natural spline trend and group models (new separate module)
 
 ```python
-from sctidy.monocle2_smooth import fit_monocle2_gene_trends, compare_monocle2_smooth_groups
+from sctidy.trajectory.monocle2_smooth import fit_monocle2_gene_trends, compare_monocle2_smooth_groups
 # raw: gene × barcode DataFrame; metadata: barcode index, with pseudotime/group.
 common = dict(size_factors=sf, dispersion_function=dispersion_trend, df=3)
 trends = fit_monocle2_gene_trends(raw, metadata, **common)
@@ -419,7 +419,7 @@ Chi-square and BH are cell-level model inference and are not guaranteed to be ex
 "BEAM is not implemented" in the previous section refers to the smooth batch; this section is the later separate follow-up implementation, which did not modify any smooth, DDRTree, ordering or DE algorithm.
 
 ```python
-from sctidy.monocle2_beam import build_monocle2_branch_dataset, run_monocle2_branch_test
+from sctidy.trajectory.monocle2_beam import build_monocle2_branch_dataset, run_monocle2_branch_test
 # trajectory is an existing order_monocle2_cells or fit_monocle2_trajectory result
 branch_data = build_monocle2_branch_dataset(
     trajectory, counts, size_factors=size_factors,
@@ -494,17 +494,17 @@ Duplication is part of the source model construction, not independent biological
 
 ## Branch descriptors, dynamic heatmaps and hierarchical modules (branch extensions follow-up batch)
 
-The new modules `monocle2_branch_metrics.py` and `monocle2_heatmap.py` use the existing NB models separately;
+The new modules `trajectory/monocle2_branch_metrics.py` and `trajectory/monocle2_heatmap.py` use the existing NB models separately;
 smooth/BEAM/DDRTree/order/DE/GAM were not modified, and S4 or arbitrary formula/family were not extended.
 This section is **descriptors and visualization**, not a new significance test; genes must be given explicitly by the caller,
 and no significant set is chosen from non-existent p values or automatic thresholds. No interface saves files.
 
 ```python
-from sctidy.monocle2_branch_metrics import (
+from sctidy.trajectory.monocle2_branch_metrics import (
     calculate_monocle2_abcs, calculate_monocle2_ilrs,
     detect_monocle2_bifurcation_points,
 )
-from sctidy.monocle2_heatmap import (
+from sctidy.trajectory.monocle2_heatmap import (
     prepare_monocle2_pseudotime_heatmap, prepare_monocle2_branched_heatmap,
     plot_monocle2_heatmap,
 )
@@ -626,12 +626,12 @@ The examples `examples/monocle2_branch_metrics_example.py` and
 
 ## General formula model follow-up batch (separate module; the historical algorithms above are unchanged)
 
-`monocle2_models.py` provides `fit_monocle2_models`, `predict_monocle2_models` and
+`trajectory/monocle2_models.py` provides `fit_monocle2_models`, `predict_monocle2_models` and
 `run_monocle2_model_tests`, instead of dressing up the fixed `~group` interface of the old DE as arbitrary formulas.
 This section extends the scope notes of the earlier batches; it does not change old interfaces, S4, dependencies or the existing plotting algorithms.
 
 ```python
-from sctidy.monocle2_models import fit_monocle2_models, predict_monocle2_models, run_monocle2_model_tests
+from sctidy.trajectory.monocle2_models import fit_monocle2_models, predict_monocle2_models, run_monocle2_model_tests
 fit = fit_monocle2_models(expression, metadata,
     '~ ns(pt,df=3)*branch+batch+nuisance', family='nb_fixed', size=4,
     relative_expression=False)
@@ -704,10 +704,10 @@ model -> predict -> plotnine.draw, without building a new workflow or saving the
 
 ## VST, covariate residualization and non-trajectory representations (reduction batch)
 
-`monocle2_reduction.py` provides three entry points (no R/S4 runtime dependency):
+`trajectory/monocle2_reduction.py` provides three entry points (no R/S4 runtime dependency):
 
 ```python
-from sctidy.monocle2_reduction import (
+from sctidy.trajectory.monocle2_reduction import (
     variance_stabilize_monocle2_expression,
     prepare_monocle2_expression, reduce_monocle2_dimension,
 )
@@ -922,7 +922,7 @@ limitations above remain unresolved and are not hidden by clustering completion.
 ## Bounded covariate design NB LRT (monocle2-design-04)
 
 ```python
-from sctidy.monocle2_smooth import run_monocle2_design_test
+from sctidy.trajectory.monocle2_smooth import run_monocle2_design_test
 common = dict(condition_column='condition', batch_column='batch',
     numeric_covariates=['age'], size_factors=sf, dispersion_function=trend)
 adjusted = run_monocle2_design_test(counts, metadata, test='condition', **common)

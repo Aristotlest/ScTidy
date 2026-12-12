@@ -33,9 +33,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_regulon_evidence import integrate_pyscenic_evidence
-from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_cell
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules, select_pyscenic_candidates
+from sctidy.regulon.evidence import integrate_pyscenic_evidence
+from sctidy.regulon.pseudotime import analyze_pyscenic_pseudotime_by_cell
+from sctidy.regulon.specificity import analyze_pyscenic_modules, select_pyscenic_candidates
 
 RSCRIPT = _paths.RSCRIPT
 R_DIR = _paths.R_SCRIPTS_DIR

@@ -7,11 +7,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import history
-from sctidy._threads import single_threaded
-from sctidy.history import (clear_session_history, get_history, session_history,
-                            set_history_recording)
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core import history
+from sctidy.core._threads import single_threaded
+from sctidy.core.history import clear_session_history, get_history, session_history, set_history_recording
+from sctidy.core.tidy_object import sctidy_object
 
 
 @pytest.fixture(autouse=True)
@@ -139,7 +138,7 @@ def test_facade_records_once_under_facade_name():
     out = obj.normalize_log1p(source='layer:counts')
     table = get_history(out)
     assert list(table['function']) == ['sctidy_object.normalize_log1p']
-    assert table.loc[0, 'module'] == 'sctidy.sc_tidy_object'
+    assert table.loc[0, 'module'] == 'sctidy.core.tidy_object'
     assert table.loc[0, 'params'] == {'source': 'layer:counts'}
     # route=None resolved from the default workflow, recorded with the workflow's name
     assert table.loc[0, 'defaults'] == {'route': 'seurat', 'inplace': False, 'layer': 'lognorm', 'overwrite': False,
@@ -191,8 +190,8 @@ def test_dict_result_objects_get_history_tables_untouched():
 
 
 def test_dataframe_result_of_real_function_attrs_unchanged():
-    from sctidy.sc_markers import find_all_markers
-    from sctidy.scanpy_workflow import normalize_log1p
+    from sctidy.annotation.markers import find_all_markers
+    from sctidy.pp.scanpy_workflow import normalize_log1p
     set_history_recording(False)
     lognorm = normalize_log1p(_adata(), source='layer:counts')
     set_history_recording(True)
@@ -255,7 +254,7 @@ def test_h5ad_round_trip_preserves_history(tmp_path):
     back = ad.read_h5ad(path)
     left, right = get_history(a), get_history(back)
     pd.testing.assert_frame_equal(left, right)
-    from sctidy.object_io import read_sc_object
+    from sctidy.io.object_io import read_sc_object
     loaded = read_sc_object(path)
     assert list(get_history(loaded)['function']) == ['outer_step', 'inner_step', 'read_sc_object']
 

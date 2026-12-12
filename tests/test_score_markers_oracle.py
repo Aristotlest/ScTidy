@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_markers import score_markers, _SCORE_EFFECT_PUBLIC
+from sctidy.annotation.markers import score_markers, _SCORE_EFFECT_PUBLIC
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'score_markers' / 'fixture'
 

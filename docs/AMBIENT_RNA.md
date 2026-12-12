@@ -1,6 +1,6 @@
 # Ambient RNA estimation and correction (clean-room implementation)
 
-`sctidy.sc_ambient_rna` estimates per-capture ambient ("soup") profiles,
+`sctidy.qc.ambient_rna` estimates per-capture ambient ("soup") profiles,
 contamination fractions (known-negative Poisson estimate or an automatic
 marker-based estimate) and subtracts ambient counts. It is an independent
 **clean-room reimplementation** (GPL-3.0-or-later) of the method of Young &
@@ -24,7 +24,7 @@ Numeric integer checks cannot prove biological count provenance: the declaration
 is the user's responsibility. Backed objects require explicit `to_memory()`.
 
 ```python
-from sctidy.sc_ambient_rna import (
+from sctidy.qc.ambient_rna import (
     estimate_ambient_profile, estimate_ambient_contamination,
     correct_ambient_counts,
 )
@@ -52,7 +52,7 @@ hold without renaming. `run_samples_integration` prefixes barcodes with the samp
 when samples are merged.
 
 ```python
-from sctidy.object_io import load_samples
+from sctidy.io.object_io import load_samples
 cells = load_samples({'S1': 'runs/S1'}, platform='10x_chromium')['S1']
 droplets = load_samples({'S1': 'runs/S1'}, platform='10x_chromium', matrix='raw')['S1']
 profile = estimate_ambient_profile(
@@ -105,7 +105,7 @@ this is not SoupX's profile-likelihood interval and not universal inference.
 ## Automatic estimation
 
 ```python
-from sctidy.sc_ambient_rna import auto_estimate_ambient_contamination
+from sctidy.qc.ambient_rna import auto_estimate_ambient_contamination
 estimation = auto_estimate_ambient_contamination(
     cells, profile=profile, source='X', counts_source=True,
     capture_column='capture', cluster_column='cluster',
@@ -286,7 +286,7 @@ allocated by the caller. No performance/scale claims beyond synthetic tests.
 
 ## Per-sample workflow: `remove_ambient_rna`
 
-`sctidy.remove_ambient_rna(data, raw, ...)` (module `sctidy.sc_ambient_workflow`)
+`sctidy.remove_ambient_rna(data, raw, ...)` (module `sctidy.workflows.ambient_workflow`)
 runs the three steps above for every sample of a `sctidy_dict` (or for one
 object), the way the R helper `remove_ambient_rna_soupx.R` and the SoupX
 vignette do: per sample, the profile from its raw droplets, `rho` from

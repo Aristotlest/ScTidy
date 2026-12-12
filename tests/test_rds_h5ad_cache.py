@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import r_object_bridge
-from sctidy.object_io import read_sc_object
+from sctidy.io import r_object_bridge
+from sctidy.io.object_io import read_sc_object
 from test_seurat_import import fixtures as source_fixtures, R  # noqa: F401
 from test_seurat_h5ad_roundtrip import assert_adata_equal
 

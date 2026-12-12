@@ -10,9 +10,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import _fgsea_core as core
-from sctidy._r_stats import p_adjust
-from sctidy.fgsea_gsea import FGSEA_PUBLIC_COLUMNS, _RLecuyer, _prepare_stats, fgsea_multilevel, run_fgsea_gsea
+from sctidy.stats import _fgsea_core as core
+from sctidy._r.stats import p_adjust
+from sctidy.stats.fgsea_gsea import (
+    FGSEA_PUBLIC_COLUMNS,
+    _RLecuyer,
+    _prepare_stats,
+    fgsea_multilevel,
+    run_fgsea_gsea,
+)
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'fgsea_multilevel' / 'fixture'
 RTOL = 1e-10

@@ -10,10 +10,10 @@ from pathlib import Path
 import anndata as ad
 import pandas as pd
 import numpy as np
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_object import sctidy_object
 import pytest
-from sctidy.object_io import read_sc_object
-from sctidy import r_object_bridge as bridge
+from sctidy.io.object_io import read_sc_object
+from sctidy.io import r_object_bridge as bridge
 
 R = _paths.RSCRIPT
 if not Path(R).is_file(): R = shutil.which('Rscript')

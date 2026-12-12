@@ -4,8 +4,8 @@ import anndata as ad
 import pytest
 from scipy import sparse
 
-from sctidy.sc_annotation_transfer import transfer_cell_labels
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.annotation.label_transfer import transfer_cell_labels
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():
@@ -161,7 +161,7 @@ def test_unequal_sizes_nested_attrs_and_matrix_independence(wrapped, dense):
 
 
 def test_second_update_failure_is_atomic(monkeypatch):
-    from sctidy import single_cell
+    from sctidy.core import single_cell
     t, s = fixture()
     before = t.obs
     original = single_cell._updated_column

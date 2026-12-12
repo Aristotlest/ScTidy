@@ -24,7 +24,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_markers import find_all_markers, find_conserved_markers
+from sctidy.annotation.markers import find_all_markers, find_conserved_markers
 
 RSCRIPT = _paths.RSCRIPT
 RTOL = 1e-10

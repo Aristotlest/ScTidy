@@ -19,9 +19,9 @@ import pytest
 from scipy import sparse
 
 import r_oracle_switch
-from sctidy import _glmgampoi_overdisp as od
-from sctidy._r_nlminb import nlminb
-from sctidy._sct_glmgampoi_pipeline import _fit_depth_offset_model
+from sctidy._kernels import glmgampoi_overdisp as od
+from sctidy._r.nlminb import nlminb
+from sctidy._kernels.sct_glmgampoi_pipeline import _fit_depth_offset_model
 
 
 def _rscript(tmp_path, name, code, *args, timeout=600):
@@ -329,7 +329,7 @@ def test_visium_step1_overdispersion_capture():
 
 
 def test_fixed_mu_uses_fused_multiply_add():
-    from sctidy._sct_glmgampoi_pipeline import _fixed_mu
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fixed_mu
     icpt = np.array([-7.123456789012345, -3.5])
     lu = np.array([3.9127, 4.4012345678901])
     l10 = math.log(10)

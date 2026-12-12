@@ -35,7 +35,7 @@ def _run_r(script, source, out):
                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=3600)
     assert proc.returncode == 0, proc.stderr[-3000:]
     # Python downloads afresh right after R, in the same window.
-    from sctidy import _ora_data
+    from sctidy.stats import _ora_data
     _ora_data._kegg_data.cache_clear()
     _ora_data._kegg_categories.cache_clear()
     return out

@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy import gene_annotation_db
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.core import gene_annotation_db
 
 
 @pytest.fixture(autouse=True)

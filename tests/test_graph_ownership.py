@@ -4,8 +4,8 @@ import numpy as np
 import anndata as ad
 from scipy import sparse
 import pytest
-from sctidy import dimensionality as d
-from sctidy.sc_clustering import _run_clustering as run_clustering
+from sctidy.pp import dimensionality as d
+from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
 
 
 def fixture(key, legacy=False, alias=False):

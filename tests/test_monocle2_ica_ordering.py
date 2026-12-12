@@ -2,7 +2,7 @@ import itertools
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.monocle2_ica_ordering import order_monocle2_ica_cells as order
+from sctidy.trajectory.monocle2_ica_ordering import order_monocle2_ica_cells as order
 
 
 def line():
@@ -139,7 +139,7 @@ def test_prespecified_geometric_membership(multiple, paths):
 
 
 def test_q_dp_and_p_permutations_exhaustive_oracle():
-    from sctidy.monocle2_ica_ordering import _orient_levels
+    from sctidy.trajectory.monocle2_ica_ordering import _orient_levels
     rng = np.random.default_rng(73)
     for count in range(2, 6):
         coords = rng.normal(size=(2*count, 3))

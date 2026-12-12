@@ -21,7 +21,7 @@ def run(code):
 class PandasPeekMethodTests(unittest.TestCase):
     def test_same_output_as_function(self):
         import sctidy  # noqa: F401  (pandas already imported -> registered at import)
-        from sctidy.object_display import peek
+        from sctidy.core.object_display import peek
         df = pd.DataFrame({'a': [1, 2, 3], 'b': ['x', 'y', None], 'c': pd.Categorical(['u', 'v', 'u'])})
         for args, kwargs in [((), {}), ((2,), {}), ((), {'n': 1, 'width': 40})]:
             method, function = io.StringIO(), io.StringIO()
@@ -49,7 +49,7 @@ class PandasPeekMethodTests(unittest.TestCase):
                   'print(hasattr(pd.DataFrame, "peek"), hasattr(pd.Series, "peek"), hasattr(pd.DataFrame, "f_filter"))')
         self.assertEqual(out.splitlines(), ['False False', 'True True True'])
         # sctidy_object use registers it too
-        out = run('import pandas as pd\nfrom sctidy.sc_tidy_object import sctidy_object\n'
+        out = run('import pandas as pd\nfrom sctidy.core.tidy_object import sctidy_object\n'
                   'print(hasattr(pd.DataFrame, "peek"))')
         self.assertEqual(out, 'True')
 
@@ -75,7 +75,7 @@ class PandasPeekMethodTests(unittest.TestCase):
 class PeekChainAndNameTests(unittest.TestCase):
     def test_peek_returns_input_and_positional_n(self):
         import sctidy  # noqa: F401
-        from sctidy.object_display import peek
+        from sctidy.core.object_display import peek
         df = pd.DataFrame({'a': [3, 1, 2], 'g': list('xyx')})
         one, two = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(one):
@@ -89,7 +89,7 @@ class PeekChainAndNameTests(unittest.TestCase):
 
     def test_colnames_and_rownames(self):
         import sctidy  # noqa: F401
-        from sctidy import verbs
+        from sctidy.core import verbs
         df = pd.DataFrame({'sample_id': ['s1', 's2'], 'nCount_RNA': [5, 6]}, index=['c1', 'c2'])
         self.assertEqual(df.colnames, ['sample_id', 'nCount_RNA'])
         self.assertEqual(df.rownames, ['c1', 'c2'])
@@ -106,8 +106,8 @@ class PeekChainAndNameTests(unittest.TestCase):
         import anndata as ad
         import numpy as np
         import sctidy  # noqa: F401
-        from sctidy.sc_tidy_dict import sctidy_dict
-        from sctidy.sc_tidy_object import sctidy_object
+        from sctidy.core.tidy_dict import sctidy_dict
+        from sctidy.core.tidy_object import sctidy_object
         a = ad.AnnData(np.ones((3, 2)), obs=pd.DataFrame({'type': ['x', 'y', 'x']}, index=['c1', 'c2', 'c3']))
         obj = sctidy_object(a, validate=False)
         samples = sctidy_dict(S1=obj)
@@ -130,8 +130,8 @@ class PeekChainAndNameTests(unittest.TestCase):
     def test_colnames_through_sc_tidy_dict_metadata(self):
         import anndata as ad
         import numpy as np
-        from sctidy.sc_tidy_dict import sctidy_dict
-        from sctidy.sc_tidy_object import sctidy_object
+        from sctidy.core.tidy_dict import sctidy_dict
+        from sctidy.core.tidy_object import sctidy_object
         a = ad.AnnData(np.ones((2, 1)), obs=pd.DataFrame({'sample_id': ['S1', 'S1']}, index=['c1', 'c2']))
         cleaned = sctidy_dict(CC_1=sctidy_object(a, validate=False))
         self.assertEqual(cleaned.get('CC_1').metadata.colnames, ['sample_id'])
@@ -149,7 +149,7 @@ ip = start_ipython()
 ip.run_cell("import pandas as pd, sctidy; df = pd.DataFrame({'a': [1, 2]})")
 shown = []
 ip.displayhook.write_format_data = lambda data, md=None: shown.append(1)
-cases = ["df.peek()", "from sctidy.object_display import peek\npeek(df, 1)", "df['a'].peek()",
+cases = ["df.peek()", "from sctidy.core.object_display import peek\npeek(df, 1)", "df['a'].peek()",
          "def f(x):\n    return x.peek()\nf(df)", "df.peek()\ndf", "df.peek().mutate(b='a + 1')", "df"]
 for code in cases:
     shown.clear(); out = io.StringIO()
@@ -165,7 +165,7 @@ for code in cases:
         self.assertEqual(rows, ['1 0', '1 0', '1 0', '1 0', '1 1', '1 1', '0 1'])
 
     def test_plain_python_unaffected(self):
-        from sctidy.object_display import peek
+        from sctidy.core.object_display import peek
         df = pd.DataFrame({'a': [1]})
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertIs(peek(df), df)

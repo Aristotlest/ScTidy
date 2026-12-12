@@ -11,11 +11,11 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 import matplotlib.pyplot as plt
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
-from sctidy.sc_qc import calculate_qc
-from sctidy.sc_markers import find_all_markers
-from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
+from sctidy.qc.metrics import calculate_qc
+from sctidy.annotation.markers import find_all_markers
+from sctidy.plotting.dotplot import plot_dotplot, prepare_dotplot
 
 ids = ['ENSG00000141510', 'ENSG00000146648', 'UNMAPPED_ID']
 counts = sparse.csr_matrix(np.tile([[30, 0, 1], [0, 30, 1]], (12, 1)))

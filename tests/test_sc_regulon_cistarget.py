@@ -14,7 +14,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from sctidy import sc_regulon_cistarget as api
+from sctidy.regulon import cistarget as api
 
 
 def synthetic_inputs(directory):
@@ -225,8 +225,8 @@ class Native(unittest.TestCase):
         self.assertEqual(numpy[2:], now[2:])
 
     def test_repeated_frozen_and_actual_aucell(self):
-        from sctidy._pyscenic_native import df2regulons
-        from sctidy.sc_regulon_inference import run_pyscenic_aucell
+        from sctidy.regulon._pyscenic_native import df2regulons
+        from sctidy.regulon.inference import run_pyscenic_aucell
         py, numpy = random.getstate(), np.random.get_state()
         x_before, adj_before = self.x.copy(), self.adj.copy()
         positive = self.call()
@@ -327,7 +327,7 @@ class Native(unittest.TestCase):
 
     def test_coverage_and_unassessable(self):
         real = api._backend()
-        from sctidy._ctxcore_native import Regulon
+        from sctidy.regulon._ctxcore_native import Regulon
         def modules(genes):
             return [Regulon(name='TF_A', transcription_factor='TF_A', gene2weight={g: 1. for g in genes},
                             context=frozenset({'activating'}))]

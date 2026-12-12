@@ -1,6 +1,6 @@
 # scTidy scDblFinder-style derived module notices
 
-The new files `sc_doublets.py`, `_scdblfinder.py`, and their new test
+The new files `qc/doublets.py`, `qc/_scdblfinder.py`, and their new test
 `tests/test_sc_doublets.py` are distributed under **GPL-3.0-or-later**.
 Copyright (C) 2026 scTidy contributors. The full GNU GPL version 3 is in
 [COPYING](COPYING). This notice does not relicense unrelated scTidy files.
@@ -70,7 +70,7 @@ do not establish that an otherwise incompatible combined distribution is allowed
 
 The `.defaultProcessing` size rule (`doNorm <- ncol(e) <= 50000`) is
 translated from the installed scDblFinder 1.28.0 namespace (GPL-3), as above.
-The private threshold search `_brent_fmin` in `_scdblfinder.py` is a Python
+The private threshold search `_brent_fmin` in `qc/_scdblfinder.py` is a Python
 translation of `Brent_fmin` and the `do_fmin` value handling in R 4.6.2
 `src/library/stats/src/optimize.c` (called by `optimize()` in
 `src/library/stats/R/nlm.R`): Copyright (C) 1998--2025 The R Core Team,

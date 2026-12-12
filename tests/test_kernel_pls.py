@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Clean-room kernel PLS (sctidy._kernel_pls): shapes, edge cases and input errors.
+"""Clean-room kernel PLS (sctidy._r.kernel_pls): shapes, edge cases and input errors.
 
 No R needed.  The black-box comparison with R pls 2.9.0 is in
 tests/test_kernel_pls_r_oracle.py; specification and provenance are in
@@ -8,7 +8,7 @@ docs/cleanroom/kernelpls/.
 import numpy as np
 import pytest
 
-from sctidy._kernel_pls import kernel_pls, pls_r2_rmsep
+from sctidy._r.kernel_pls import kernel_pls, pls_r2_rmsep
 
 
 def _gen(rng, n, p, q):

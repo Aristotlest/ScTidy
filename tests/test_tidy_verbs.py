@@ -9,10 +9,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import verbs as tv
-from sctidy.pipeline import exec_pipeline
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.verbs import col_contains, col_ends_with, col_matches, col_starts_with, everything
+from sctidy.core import verbs as tv
+from sctidy.core.pipeline import exec_pipeline
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.core.verbs import col_contains, col_ends_with, col_matches, col_starts_with, everything
 
 ROOT = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.filterwarnings('ignore:subset inherits representations:UserWarning')
@@ -549,7 +549,7 @@ def test_function_and_method_forms_agree(obj):
 def test_pipeline_composition_and_at_variables(obj, a):
     snap = snapshot(a)
     source = '''
-from sctidy.verbs import filter, mutate, count, select, group_by, summarise, fetch, col_starts_with
+from sctidy.core.verbs import filter, mutate, count, select, group_by, summarise, fetch, col_starts_with
 threshold = 150
 result = obj >>> filter("nCount_RNA > @threshold", "celltype in ['T', 'NK']") >>> count("sample")
 mutated = obj >>> mutate(depth="nCount_RNA / 100") >>> select("depth", col_starts_with("s"))
@@ -582,7 +582,7 @@ def test_pipeline_undefined_variable_reports_name(obj):
 def test_module_prefixed_pipeline_keeps_builtins(obj, a):
     snap = snapshot(a)
     source = '''
-from sctidy import verbs as tv
+from sctidy.core import verbs as tv
 threshold = 150
 result = obj >>> tv.filter("nCount_RNA > @threshold") >>> tv.count("sample")
 builtin = list(filter(lambda v: v > 0, [1, -2, 3]))
@@ -597,7 +597,7 @@ builtin = list(filter(lambda v: v > 0, [1, -2, 3]))
 def test_star_import_exports_only_public_names():
     import builtins
     ns = {}
-    exec('from sctidy.verbs import *', ns)
+    exec('from sctidy.core.verbs import *', ns)
     exported = {name for name in ns if name != '__builtins__'}
     assert exported == set(tv.__all__)
     assert not exported & {'np', 'pd', 're', 'sys', 'difflib', 'UndefinedVariableError'}
@@ -606,7 +606,7 @@ def test_star_import_exports_only_public_names():
     assert {name for name in exported if hasattr(builtins, name)} == {'filter'}
     manifest = json.loads((ROOT / 'docs/api_manifest.json').read_text())
     # `col` is a module-level object, not a def/class, so the AST manifest does not list it.
-    assert set(tv.__all__) == set(manifest['verbs']['public']) | {'col'}
+    assert set(tv.__all__) == set(manifest['core.verbs']['public']) | {'col'}
 
 
 # -------------------------------------------------------------- inventory ---
@@ -614,9 +614,9 @@ def test_manifest_records_verbs_and_methods():
     from scripts.source_inventory import inventory
     current = inventory()
     manifest = json.loads((ROOT / 'docs/api_manifest.json').read_text())
-    assert current['verbs'] == manifest['verbs']
-    assert current['sc_tidy_object'] == manifest['sc_tidy_object']
-    public = current['verbs']['public']
+    assert current['core.verbs'] == manifest['core.verbs']
+    assert current['core.tidy_object'] == manifest['core.tidy_object']
+    public = current['core.verbs']['public']
     for name in ('filter', 'arrange', 'desc', 'select', 'select_features', 'mutate', 'subset',
                  'fetch', 'count', 'group_by', 'summarise', 'col_contains', 'col_starts_with', 'col_ends_with', 'col_matches', 'row_contains', 'row_starts_with', 'row_ends_with', 'row_matches',
                  'everything', 'Selector', 'GroupedFrame', 'case_when', 'recode', 'coalesce', 'str_c',
@@ -624,7 +624,7 @@ def test_manifest_records_verbs_and_methods():
                  'bind_rows', 'pivot_longer', 'pivot_wider'):
         assert name in public
     assert 'summarize' not in public
-    methods = current['sc_tidy_object']['public']['sctidy_object']
+    methods = current['core.tidy_object']['public']['sctidy_object']
     assert 'metadata' in methods['props']
     for name in ('filter', 'arrange', 'select', 'select_features', 'mutate', 'subset', 'fetch',
                  'count', 'group_by', 'summarise', 'distinct', 'rename', 'slice_head', 'slice_sample',

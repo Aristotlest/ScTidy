@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+import _package
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / 'scripts/validate.py'
 
@@ -164,7 +166,7 @@ class Missing(unittest.TestCase):
         inventory = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(inventory)
         discovered = inventory.inventory()
-        source_modules = {path.stem for path in (ROOT / 'sctidy').glob('*.py') if path.name != '__init__.py'}
+        source_modules = {_package.module_name(p) for p in _package.source_files() if p.name != '__init__.py'}
         self.assertEqual(set(discovered), source_modules)
         self.assertNotIn('public_api', discovered)
         manifest = json.loads((ROOT / 'docs/api_manifest.json').read_text())
@@ -178,7 +180,7 @@ class Missing(unittest.TestCase):
         self.assertEqual(inventory.inventory(), manifest)
         import ast
         import inspect
-        source_modules = {path.stem for path in (ROOT / 'sctidy').glob('*.py') if path.name != '__init__.py'}
+        source_modules = {_package.module_name(p) for p in _package.source_files() if p.name != '__init__.py'}
         for module_name, info in manifest.items():
             module = importlib.import_module('sctidy.' + module_name)
             for name, parameters in info['public'].items():
@@ -213,12 +215,12 @@ class Missing(unittest.TestCase):
                             continue
                         self.assertEqual(actual.parameters[argument.arg].default, expected_value)
     def test_representative_actual_error_matrix(self):
-        from sctidy.pipeline import compile_pipeline
-        from sctidy.pipeline_interactive import enable_pipeline
+        from sctidy.core.pipeline import compile_pipeline
+        from sctidy.core.pipeline_interactive import enable_pipeline
         with self.assertRaises(TypeError): compile_pipeline(1)
         with self.assertRaises(SyntaxError): compile_pipeline('1 >>> 2')
         with self.assertRaises(RuntimeError): enable_pipeline(object())
-        from sctidy.single_cell import get_metadata, get_expression
+        from sctidy.core.single_cell import get_metadata, get_expression
         import anndata as ad
         import numpy as np
         with self.assertRaises(TypeError): get_metadata(object())

@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.trajectory_sample_statistics import trajectory_sample_statistics
+from sctidy.trajectory.sample_statistics import trajectory_sample_statistics
 
 rng = np.random.default_rng(2025)
 metadata = pd.DataFrame([

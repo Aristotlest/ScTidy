@@ -5,8 +5,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_qc_flags import summarize_cell_retention
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.flags import summarize_cell_retention
+from sctidy.core.tidy_object import sctidy_object
 
 
 def chained(name, n=6):
@@ -45,7 +45,7 @@ def test_scdblfinder_audit_counts_doublets_and_qc_order():
 
 
 def test_merged_object_reads_each_sample_record():
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         merged = sctidy_object(_merge_samples({'A': chained('A'), 'B': chained('B', 8)}, 'sample_id'))
@@ -65,7 +65,7 @@ def test_merged_object_reads_each_sample_record():
 
 
 def test_merged_without_sample_record_is_reported_not_guessed():
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         merged = _merge_samples({'A': chained('A'), 'B': chained('B')}, 'sample_id')

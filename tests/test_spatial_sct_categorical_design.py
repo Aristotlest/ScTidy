@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.spatial_sct import _predictor_matrix
+from sctidy.spatial.sct import _predictor_matrix
 from test_spatial_sct_fixed_controls import fixture, call, meta
 
 
@@ -94,7 +94,7 @@ def test_invalid_before_fit(bad, stage):
     else:
         opts.update(nonreg_predictors=names)
         if bad == 'correction': pytest.skip('nonreg categories have a numeric regularized target; no invalid case')
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_design', side_effect=AssertionError('fit started')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_design', side_effect=AssertionError('fit started')):
         with pytest.raises(ValueError): call(a, 'given', **opts)
 
 
@@ -323,13 +323,13 @@ def test_sampled_missing_level_before_any_model():
     a = data(n=15, p=3)
     a.obs['group'] = pd.Categorical(['B', 'A', 'C']+['B', 'A']*6,
                                      categories=['B', 'A', 'C'])
-    from sctidy._sct_sampling import _select, _library_rng
+    from sctidy._kernels.sct_sampling import _select, _library_rng
     sel = _select(a.X, 5, 10, None, _library_rng(3, 'pooled'),
                   do_regularize=False, exclude_poisson=False,
                   gmean_eps=1, use_geometric_mean=True)
     assert 'C' not in a.obs.group.iloc[sel['cells']].tolist()
     # Actual fixed-seed sampling loses C; the valid global schema is retained.
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_design',
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_design',
                side_effect=AssertionError('model started')) as fit:
         with pytest.raises(ValueError, match='sampled design'):
             call(a, 'given', predictors=['group'], as_is=True, do_regularize=False,

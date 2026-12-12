@@ -7,10 +7,10 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_annotation import annotate_cells_manual
-from sctidy.sc_qc_flags import flag_sc_qc, filter_flagged_cells, summarize_cell_retention
-from sctidy.scanpy_workflow import scale_data, normalize_log1p
-from sctidy.sc_markers import find_all_markers
+from sctidy.annotation.manual_labels import annotate_cells_manual
+from sctidy.qc.flags import flag_sc_qc, filter_flagged_cells, summarize_cell_retention
+from sctidy.pp.scanpy_workflow import scale_data, normalize_log1p
+from sctidy.annotation.markers import find_all_markers
 
 
 class RecoveryTests(unittest.TestCase):
@@ -111,7 +111,7 @@ class RecoveryTests(unittest.TestCase):
         pd.testing.assert_frame_equal(base, explicit)
 
     def test_all_unmapped_features_roundtrip_as_real_na(self):
-        from sctidy.sc_features import annotate_sc_features
+        from sctidy.pp.features import annotate_sc_features
         a = ad.AnnData(np.ones((3, 2)), var=pd.DataFrame(index=['synthetic_unknown1', 'synthetic_unknown2']))
         out = annotate_sc_features(a, species='human', from_type='SYMBOL')
         with tempfile.TemporaryDirectory() as directory:

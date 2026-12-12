@@ -10,8 +10,8 @@ import pytest
 from scipy import sparse
 import warnings
 
-from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
-from sctidy.visualization import plot_feature, _feature_display_labels
+from sctidy.plotting.dotplot import plot_dotplot, prepare_dotplot
+from sctidy.plotting.visualization import plot_feature, _feature_display_labels
 
 
 def dotplot(data, *, source, features, groupby, feature_label=None):
@@ -85,8 +85,8 @@ def test_explicit_column_validation_no_auto_annotation(data):
 
 def test_real_sqlite_duplicate_and_ambiguous_symbols(tmp_path, monkeypatch):
     import sqlite3
-    from sctidy import gene_annotation_db as db
-    from sctidy.sc_features import annotate_sc_features
+    from sctidy.core import gene_annotation_db as db
+    from sctidy.pp.features import annotate_sc_features
     source, target = tmp_path / 'source.sqlite', tmp_path / 'annotation.sqlite'
     with sqlite3.connect(source) as con:
         con.executescript('CREATE TABLE metadata(name TEXT,value TEXT); '

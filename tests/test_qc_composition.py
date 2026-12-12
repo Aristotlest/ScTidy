@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy import sc_qc as qc
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc import metrics as qc
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture(csr=False):

@@ -1,6 +1,6 @@
 # CellChat-derived communication core
 
-scTidy's `sc_cellchat.py` adapts equations and algorithms from CellChat by
+scTidy's `communication/cellchat.py` adapts equations and algorithms from CellChat by
 Suoqin Jin (Author and Maintainer in the pinned upstream DESCRIPTION),
 https://github.com/jinworks/CellChat, commit
 `623f48f7bb0ddf3b317055d1581150fcc5fad4e3` (CellChat 2.2.0, the version installed in

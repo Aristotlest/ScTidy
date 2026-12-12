@@ -3,7 +3,7 @@
 `sc_trajectory_input` provides independent cell sampling and count-source filtering for downstream trajectory methods. It performs no trajectory inference, normalization, plotting, or file I/O.
 
 ```python
-from sctidy.sc_trajectory_input import prepare_trajectory_input
+from sctidy.trajectory.inputs import prepare_trajectory_input
 
 result = prepare_trajectory_input(
     adata,

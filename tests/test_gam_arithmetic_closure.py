@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import numpy as np
 import pytest
-from sctidy import _gam_cs as gam
+from sctidy._r import gam_cs as gam
 DATA=Path(__file__).with_name('data')
 DOT=np.load(DATA/'gam_long_ddot_r_reference.npz')
 TRD=np.load(DATA/'gam_blocked_reduction_r_reference.npz')

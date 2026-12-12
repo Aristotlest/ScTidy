@@ -6,9 +6,9 @@ import pytest
 from scipy import sparse
 from scipy.stats import pearsonr, spearmanr
 
-from sctidy.gene_score_correlation import (calculate_gene_score_correlation, correlate_gene_scores)
-from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.stats.gene_score_correlation import calculate_gene_score_correlation, correlate_gene_scores
+from sctidy.stats.gene_score_correlation_plotting import plot_gene_score_correlation
+from sctidy.core.tidy_object import sctidy_object
 
 
 def scores():
@@ -225,7 +225,7 @@ def test_tied_rank_definition_and_nonstandard_names():
 
 
 def test_existing_pipeline_compiler_supports_new_entry():
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     ns=exec_pipeline("result = data >>> calculate_gene_score_correlation(['g0'], ['g4'], groupby='celltype')",
                      {'data':adata(),'calculate_gene_score_correlation':calculate_gene_score_correlation})
     assert set(ns['result']['correlation'].celltype)=={'T','B'}

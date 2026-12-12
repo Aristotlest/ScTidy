@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.velocity_analysis import prepare_velocity_input
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.trajectory.velocity_analysis import prepare_velocity_input
 
 
 def fixture(format='csr'):
@@ -241,7 +241,7 @@ class PrepareVelocityTests(unittest.TestCase):
         self.assertFalse(record['model_computed'])
 
     def test_pipeline_and_failure_atomicity(self):
-        from sctidy.pipeline import compile_pipeline
+        from sctidy.core.pipeline import compile_pipeline
         t, d = fixture()
         namespace = {'target': t, 'donor': d, 'prepare_velocity_input': prepare_velocity_input}
         with warnings.catch_warnings():

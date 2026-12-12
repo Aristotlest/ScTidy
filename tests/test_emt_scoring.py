@@ -6,8 +6,8 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
-from sctidy import emt_scoring as emt
-from sctidy.emt_scoring import score_emt_signed_z, score_emt_ks, _signed_branch as signed_branch
+from sctidy.pp import emt_scoring as emt
+from sctidy.pp.emt_scoring import score_emt_signed_z, score_emt_ks, _signed_branch as signed_branch
 
 class ProductionTests(unittest.TestCase):
     def setUp(self):

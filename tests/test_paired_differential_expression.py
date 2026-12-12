@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.differential_expression import run_pseudobulk_de
-from sctidy.sample_analysis import check_sample_design
+from sctidy.stats.differential_expression import run_pseudobulk_de
+from sctidy.stats.sample_analysis import check_sample_design
 
 import _deseq2_r
 import _oracle  # noqa: F401  (R oracle module: conftest marks it r_oracle)
@@ -147,7 +147,7 @@ class ValidationTests(unittest.TestCase):
             checked = check_sample_design(self.pb.obs, condition='condition',
                 biological_unit='donor', pair_column='donor', reference='control')
             checked['design_info'][field] = value
-            with patch('sctidy.differential_expression.check_sample_design', return_value=checked):
+            with patch('sctidy.stats.differential_expression.check_sample_design', return_value=checked):
                 self.bad()
 
     def test_bad_counts(self):
@@ -217,7 +217,7 @@ def blocked(name, *args, **kwargs):
         raise ImportError('deliberately absent')
     return original(name, *args, **kwargs)
 builtins.__import__ = blocked
-from sctidy import differential_expression
+from sctidy.stats import differential_expression
 from test_paired_differential_expression import fixture, run
 import sys
 result = run(fixture())

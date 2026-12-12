@@ -18,8 +18,8 @@ import pandas as pd
 import pytest
 
 import sctidy as st
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 
 def _adata(n=4, prefix='c'):
@@ -240,7 +240,9 @@ def test_session_loads_in_a_new_process(tmp_path):
             's = st.load_session(sys.argv[1])\n'
             "s['qc']['plots']['scatter'].save(sys.argv[2], verbose=False)\n"
             "print(type(s['obj']).__name__, s['func'](2))")
-    env = {**os.environ, 'MPLBACKEND': 'Agg', 'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1'}
+    # PYTHONPATH: the new process imports this checkout, not an installed sctidy.
+    env = {**os.environ, 'MPLBACKEND': 'Agg', 'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1',
+           'PYTHONPATH': str(Path(__file__).resolve().parents[1])}
     done = subprocess.run([sys.executable, '-B', '-c', code, str(path), str(tmp_path / 'p.png')],
                           capture_output=True, text=True, env=env, cwd=tmp_path)
     assert done.returncode == 0, done.stderr

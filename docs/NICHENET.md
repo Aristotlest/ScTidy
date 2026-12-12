@@ -1,8 +1,8 @@
 # Native NicheNet port
 
-`sctidy.sc_nichenet` is a pure Python port of nichenetr 2.2.1.1 (GitHub `saeyslab/nichenetr`, commit `66f90d5`, GPL-3).
-`sctidy.nichenet_prior` fetches and converts the NicheNet v2 prior model once.
-`sctidy._rds_reader` is a read-only pure Python `.rds` parser (XDR v2/v3, gzip; R is not needed).
+`sctidy.communication.nichenet` is a pure Python port of nichenetr 2.2.1.1 (GitHub `saeyslab/nichenetr`, commit `66f90d5`, GPL-3).
+`sctidy.communication.nichenet_prior` fetches and converts the NicheNet v2 prior model once.
+`sctidy.io._rds_reader` is a read-only pure Python `.rds` parser (XDR v2/v3, gzip; R is not needed).
 R is not called at runtime; R is used only as a test oracle.
 
 ## Prior model (not distributed with the package)
@@ -11,7 +11,7 @@ The prior comes from Zenodo record 7074291 (DOI `10.5281/zenodo.7074291`, CC-BY 
 or redistribute these files, and does not put the converted results into the wheel or test fixtures.
 
 ```python
-from sctidy.nichenet_prior import download_nichenet_prior, load_nichenet_prior
+from sctidy.communication.nichenet_prior import download_nichenet_prior, load_nichenet_prior
 
 # one-time: download from Zenodo (HTTPS, explicit timeouts), check MD5, convert
 manifest = download_nichenet_prior(species="human")            # or species="mouse"
@@ -35,13 +35,13 @@ prior["manifest"]
 - `load_nichenet_prior` checks SHA-256. If the files are missing, it raises an error that explains how to run `download_nichenet_prior`;
   it never downloads implicitly. The human prior is about 340 MB and the mouse prior about 260 MB (HDF5, gzip). One conversion takes about 30-40 s,
   with peak memory of about 1.6 GB.
-- Species accepts only `human`/`mouse` (normalized through `sctidy._species`); `run_nichenet` also checks
+- Species accepts only `human`/`mouse` (normalized through `sctidy.core._species`); `run_nichenet` also checks
   the species in the prior manifest.
 
 ## Analysis
 
 ```python
-from sctidy import sc_nichenet as nn
+from sctidy.communication import nichenet as nn
 
 result = nn.run_nichenet(
     adata, source="X", groupby="celltype", receiver="Tcell",

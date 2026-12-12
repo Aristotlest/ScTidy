@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from scipy import io, sparse
 from threadpoolctl import threadpool_limits
-from sctidy import fastq_workflow as fw
-from sctidy import starsolo_workflow as sw
+from sctidy.fastq import omics_workflow as fw
+from sctidy.fastq import starsolo_workflow as sw
 from test_fastq_workflow import setup_paths, synthetic_cellranger, write_10x_h5
 
 
@@ -51,7 +51,7 @@ def test_sparse_reader_alignment_roundtrip_no_input_mutation(tmp_path,zipped,col
     root=solo(tmp_path/'run',zipped,columns)
     before={p:p.read_bytes() for p in root.rglob('*') if p.is_file()}
     obj=sw.read_starsolo_velocity(root,sample_id='S1',output_h5ad=tmp_path/'result.h5ad')
-    from sctidy.object_io import read_sc_object
+    from sctidy.io.object_io import read_sc_object
     back=read_sc_object(tmp_path/'result.h5ad')
     assert obj.validate(strict=True)['registered'] and back.validate(strict=True)['registered']
     assert all(sparse.issparse(obj.adata.layers[k]) for k in ('counts','spliced','unspliced','ambiguous'))
@@ -205,7 +205,7 @@ def test_both_three_commands_real_readers_and_partial_failure(tmp_path,monkeypat
         assert (target/'outs/possorted_genome_bam.bam').is_file()
     else:
         result=fw.fastq_to_object('S1',fq,ref,tmp_path/'out',**kw)
-        from sctidy.object_io import read_sc_object
+        from sctidy.io.object_io import read_sc_object
         assert set(result)=={'cellranger','starsolo'}
         for name in result:
             back=read_sc_object(saves[name]); back.validate(strict=True)
@@ -230,7 +230,7 @@ def test_starsolo_ignores_index_reads(tmp_path):
 
 def test_starsolo_and_samtools_get_minimal_env(tmp_path,monkeypatch):
     """STAR and samtools run with the allowlisted environment and threads pinned to 1; no log redaction."""
-    from sctidy import _vendor_env as ve
+    from sctidy._utils import vendor_env as ve
     fake='sctidy-fake-secret-value-0451'
     monkeypatch.setenv('SCTIDY_TEST_API_KEY',fake); monkeypatch.setenv('SCTIDY_TEST_UNLISTED','synthetic')
     monkeypatch.setenv('MRO_SCTIDY_TEST','martian-only'); monkeypatch.setenv('OPENBLAS_NUM_THREADS','5')

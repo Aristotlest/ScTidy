@@ -10,8 +10,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_qc_filter import filter_qc
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.filtering import filter_qc
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture(vals=(0., 1., 2., 3., 100.)):

@@ -13,7 +13,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from plotnine import ggplot, aes, geom_point, geom_line, facet_wrap, theme_bw
-from sctidy.monocle2_smooth import fit_monocle2_gene_trends, compare_monocle2_smooth_groups
+from sctidy.trajectory.monocle2_smooth import fit_monocle2_gene_trends, compare_monocle2_smooth_groups
 
 
 def main():

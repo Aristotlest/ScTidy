@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_composition_plotting import plot_cell_type_percentage, prepare_cell_type_percentage
+from sctidy.stats.composition_plotting import plot_cell_type_percentage, prepare_cell_type_percentage
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('plot_cell_type_percentage.R')
@@ -388,7 +388,7 @@ def test_oracle_design_is_discriminating(oracle):
     assert np.isnan(_floats(_frame(d['layers'][0]).ymax)).sum() == 3      # R defect present in S3
     assert np.isnan(_floats(_frame(d['layers'][1]).yend)).sum() == 1
     # Default fill is scales::hue_pal (not plotnine/mizani defaults).
-    from sctidy._rplot_scales import r_hue_pal
+    from sctidy.plotting._rplot_scales import r_hue_pal
     assert d['fill']['colours'] == r_hue_pal(len(TYPES))
     # Whitespace-only labels are valid R categories.
     assert '  ' in want['cases']['space_label']['fill']['breaks']

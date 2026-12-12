@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.reference_mapping_validation import evaluate_reference_mapping
+from sctidy.annotation.reference_mapping_validation import evaluate_reference_mapping
 
 
 def main():

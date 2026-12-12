@@ -45,7 +45,7 @@ Choices made in the merge:
 ## Explicit continuous design and named numeric contrasts
 
 ```python
-from sctidy.bulk_limma import run_bulk_limma_design
+from sctidy.stats.bulk_limma import run_bulk_limma_design
 # expression: genes x samples; design: samples x coefficients;
 # contrasts: coefficients x named comparisons, all pandas DataFrames.
 result = run_bulk_limma_design(expression, design, contrasts)
@@ -148,7 +148,7 @@ of relying on R `as.character` formatting. Tests: `tests/test_as_expression_matr
 ```python
 import numpy as np
 import pandas as pd
-from sctidy.bulk_limma import run_bulk_limma_expression
+from sctidy.stats.bulk_limma import run_bulk_limma_expression
 
 # Synthetic example: each column represents a distinct biological sample.
 rng = np.random.default_rng(51)
@@ -250,7 +250,7 @@ python -B -m pytest -q \
 ```python
 import numpy as np
 import pandas as pd
-from sctidy.bulk_limma import run_bulk_limma
+from sctidy.stats.bulk_limma import run_bulk_limma
 
 rng = np.random.default_rng(76251)
 counts = pd.DataFrame(rng.negative_binomial(30, .2, (180, 9)),
@@ -333,7 +333,7 @@ python -B -m pytest -q \
 Pass `tmm_reference_sample=None` (the default) for automatic reference selection after filtering, or a sample ID to fix it; `tmm_method='TMMwsp'` selects singleton-pairing normalization. Returned diagnostics report the method and chosen reference. See [VALIDATION.md](VALIDATION.md) (TMM / TMMwsp row); these are factor-level synthetic comparisons, not full edgeR/limma equivalence.
 
 ```python
-from sctidy.bulk_limma import run_bulk_limma
+from sctidy.stats.bulk_limma import run_bulk_limma
 # default: group-aware filter_by_expr
 out = run_bulk_limma(counts, samples, ["treated - control"], condition="condition",
                      biological_unit="donor", min_count=10, min_total_count=15,
@@ -466,7 +466,7 @@ on the independently authored TMM implementation or establish full-chain parity.
 
 `test_counts_volcano_matches_r` (for `p_value_column` `p_value` and `fdr`; R `P.Value`/`adj.P.Val`) compares the following with R ggplot objects: title, subtitle, y label, legend labels with counts, and the labelled gene set.
 
-**voom span:** limma 4.0.0 `voom` defaults to `adaptive.span = TRUE` (changed in limma 3.65.4); the lowess span is `chooseLowessSpan(n_genes, small.n = 50, min.span = 0.3)`. `bulk_limma.py` now calls the vendored `voom` with `adaptive_span=True`, matching `run_bulk_limma.R` under limma 4.0.0. Earlier scTidy versions followed limma 3.62.2 (`span = 0.5, adaptive.span = FALSE`); compared with those versions, count-path voom weights, t, P and log_fc change (in a synthetic comparison, maximum relative differences were about 2e-3 in weights and 7e-3 in P). The `filterByExpr` rule now follows edgeR 5.0.0, including the `max_n_samples = 40` cap; it only changes results when the smallest group has more than about 52 samples.
+**voom span:** limma 4.0.0 `voom` defaults to `adaptive.span = TRUE` (changed in limma 3.65.4); the lowess span is `chooseLowessSpan(n_genes, small.n = 50, min.span = 0.3)`. `stats/bulk_limma.py` now calls the vendored `voom` with `adaptive_span=True`, matching `run_bulk_limma.R` under limma 4.0.0. Earlier scTidy versions followed limma 3.62.2 (`span = 0.5, adaptive.span = FALSE`); compared with those versions, count-path voom weights, t, P and log_fc change (in a synthetic comparison, maximum relative differences were about 2e-3 in weights and 7e-3 in P). The `filterByExpr` rule now follows edgeR 5.0.0, including the `max_n_samples = 40` cap; it only changes results when the smallest group has more than about 52 samples.
 
 **Remaining differences from R:**
 - Python count tables keep every input gene; filtered genes are NA and marked by `passed_filter`. R returns only the retained genes.

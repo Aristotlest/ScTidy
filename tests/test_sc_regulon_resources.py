@@ -7,7 +7,7 @@ import unittest
 
 import pandas as pd
 
-from sctidy.sc_regulon_resources import create_resource_db, register_resources, query_resources
+from sctidy.regulon.resources import create_resource_db, register_resources, query_resources
 
 
 class ResourceTests(unittest.TestCase):

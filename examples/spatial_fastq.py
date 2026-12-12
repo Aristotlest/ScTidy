@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy.spatial_fastq import run_visium_workflow, run_visium_hd_workflow, run_stereoseq_workflow
+from sctidy.fastq.spatial_fastq import run_visium_workflow, run_visium_hd_workflow, run_stereoseq_workflow
 
 with tempfile.TemporaryDirectory(prefix='sctidy-spatial-plan-') as directory:
     root = Path(directory)

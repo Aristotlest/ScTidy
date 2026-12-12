@@ -11,7 +11,7 @@ doi:10.1186/s13059-020-1950-6
 
 Included: decontx/model.py (DecontXModel) and decontx/fast_ops.py (numba kernels).
 Omitted: decontx/core.py (AnnData wrapper: label processing, batches, storage) and
-decontx/__init__.py; sctidy.sc_ambient_workflow calls DecontXModel per sample instead,
+decontx/__init__.py; sctidy.workflows.ambient_workflow calls DecontXModel per sample instead,
 mapping cluster labels to 1..K as the upstream _process_cluster_labels does.
 
 Changes (all marked "scTidy:" or noted in the module docstring):

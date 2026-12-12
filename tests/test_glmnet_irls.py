@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Clean-room binomial IRLS solver (sctidy._glmnet_irls): contract checks without R.
+"""Clean-room binomial IRLS solver (sctidy._r.glmnet_irls): contract checks without R.
 
 The black-box comparison with R glmnet 5.2 is in
 tests/test_glmnet_irls_r_oracle.py; specification and provenance are in
@@ -7,7 +7,7 @@ docs/cleanroom/glmnet/.
 """
 import numpy as np
 
-from sctidy._glmnet_irls import binomial_deviance, binomial_null_deviance, irls_wls_binomial
+from sctidy._r.glmnet_irls import binomial_deviance, binomial_null_deviance, irls_wls_binomial
 
 PMIN, EXMX = 1e-9, 250.0
 
@@ -52,5 +52,5 @@ def test_deviance_functions():
 
 def test_caller_uses_half_nulldev_tolerance():
     # D7: fit_glmnet_binomial passes 0.5 * thresh * nulldev (absolute) to the solver.
-    from sctidy import _glmnet_binomial as gb
+    from sctidy._r import glmnet_binomial as gb
     assert gb._NULLDEV_TOL_FACTOR == 0.5

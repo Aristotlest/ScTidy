@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from scipy import io, sparse
 import anndata as ad
-from sctidy import fastq_workflow as fw
-from sctidy.fastq_workflow import plan_cellranger_workflow, execute_cellranger_workflow, fastq_to_h5ad
+from sctidy.fastq import omics_workflow as fw
+from sctidy.fastq.omics_workflow import plan_cellranger_workflow, execute_cellranger_workflow, fastq_to_h5ad
 
 
 def write_10x_h5(path, values=((7, 0), (0, 11)), barcodes=('AAAC-1', 'CCCG-2')):
@@ -163,7 +163,7 @@ def test_cellranger_reader_rejects_noninteger_counts_and_bad_sample(tmp_path):
 
 
 def test_h5_preferred_corrupt_h5_does_not_fallback(tmp_path,monkeypatch):
-    from sctidy import object_io
+    from sctidy.io import object_io
     run=synthetic_cellranger(tmp_path); h5=run/'outs'/'filtered_feature_bc_matrix.h5'
     write_10x_h5(h5)
     calls=[]; reader=object_io._read_10x_files
@@ -192,7 +192,7 @@ def test_execute_prechecks_tools_before_count(tmp_path,monkeypatch):
 
 
 def test_cellranger_backend_single_count_mock_and_explicit_save(tmp_path,monkeypatch):
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     fq,ref=setup_paths(tmp_path)
     original=synthetic_cellranger(tmp_path/'fixtures')
     target=tmp_path/'out/S1'; seen=[]
@@ -251,7 +251,7 @@ def test_index_reads_from_bcl2fastq_are_tolerated(tmp_path):
 def test_cellranger_minimal_env_and_martian_log_redaction(tmp_path,monkeypatch):
     """Child env is the allowlist with pinned threads; Martian _log and .mri.tgz [environ] values are redacted."""
     import io, tarfile
-    from sctidy import _vendor_env as ve
+    from sctidy._utils import vendor_env as ve
     fake='sctidy-fake-secret-value-0451'
     monkeypatch.setenv('SCTIDY_TEST_API_KEY',fake); monkeypatch.setenv('SCTIDY_TEST_UNLISTED','synthetic')
     monkeypatch.setenv('MRO_SCTIDY_TEST','martian-setting'); monkeypatch.setenv('OMP_NUM_THREADS','7')
@@ -283,7 +283,7 @@ def test_cellranger_minimal_env_and_martian_log_redaction(tmp_path,monkeypatch):
 
 
 def test_cellranger_failure_still_redacts(tmp_path,monkeypatch):
-    from sctidy import _vendor_env as ve
+    from sctidy._utils import vendor_env as ve
     fq,ref=setup_paths(tmp_path); target=tmp_path/'out/S1'
     def execute(argv,**kw):
         target.mkdir(parents=True)
@@ -301,8 +301,8 @@ def test_removed_import_cellranger_result():
 
 
 def test_cellranger_raw_pairs_with_filtered_for_ambient_rna(tmp_path):
-    from sctidy.object_io import load_samples
-    from sctidy.sc_ambient_rna import estimate_ambient_profile, correct_ambient_counts
+    from sctidy.io.object_io import load_samples
+    from sctidy.qc.ambient_rna import estimate_ambient_profile, correct_ambient_counts
     extra=('ab1','CD3','Antibody Capture')
     run=synthetic_cellranger(tmp_path,extra_feature=extra); raw_dir=add_raw_matrix(run,extra_feature=extra)
     before={p:p.read_bytes() for p in run.rglob('*') if p.is_file()}

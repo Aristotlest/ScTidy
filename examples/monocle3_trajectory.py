@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle3_trajectory
+from sctidy.trajectory.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle3_trajectory
 
 ids=[f'cell_{i}' for i in range(24)]
 t=np.linspace(0,1,24)

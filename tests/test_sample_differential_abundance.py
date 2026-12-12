@@ -10,7 +10,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import sparse
 from statsmodels.stats.multitest import multipletests
-from sctidy.sample_differential_abundance import run_sample_differential_abundance as run
+from sctidy.stats.sample_differential_abundance import run_sample_differential_abundance as run
 
 
 def fixture(paired=False):

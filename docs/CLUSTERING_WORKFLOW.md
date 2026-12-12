@@ -11,7 +11,7 @@ were public until 2026-12-09. This page is the contract of `_run_clustering`; th
 fixes `neighbors_key`, `umap_key` and the identity selection (see the wrapper's page).
 
 ```python
-from sctidy.sc_workflow import run_samples_clustering
+from sctidy.workflows.samples_workflow import run_samples_clustering
 clustered = run_samples_clustering(
     integrated, route='scanpy', reduction='pca_harmony', dims=20,
     resolutions=(0.2, 0.4, 0.8), cluster_prefix='cluster', n_neighbors=15,

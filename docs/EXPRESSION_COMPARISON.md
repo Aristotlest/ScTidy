@@ -8,7 +8,7 @@ This module computes pooled cell-weighted means on an explicit linear scale, a d
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_expression_comparison import summarize_celltype_state_expression
+from sctidy.stats.expression_comparison import summarize_celltype_state_expression
 
 adata = ad.AnnData(
     X=np.array([[2, 0], [8, 4], [3, 2], [9, 0]], dtype=np.int64),

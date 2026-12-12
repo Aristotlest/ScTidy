@@ -9,9 +9,9 @@ import pytest
 pytest.importorskip('skmisc.loess')
 pytest.importorskip('scanpy')
 
-from sctidy.sc_cell_cycle import CC_GENES_2019
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
+from sctidy.pp.cell_cycle import CC_GENES_2019
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.workflows.samples_workflow import run_samples_integration, run_samples_clustering
 
 FEATURES = 100
 
@@ -48,10 +48,10 @@ def _quiet(function, *args, **kwargs):
 
 def _manual(a, *, multi, cell_cycle=False, regress=('pct_mt',), seed=42):
     """The documented steps called one by one with identical arguments."""
-    from sctidy.dimensionality import run_pca
-    from sctidy.sc_cell_cycle import score_cell_cycle
-    from sctidy.sc_integration import run_harmony
-    from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
+    from sctidy.pp.dimensionality import run_pca
+    from sctidy.pp.cell_cycle import score_cell_cycle
+    from sctidy.integration.harmony import run_harmony
+    from sctidy.pp.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
     b = a.copy()
     b.obs['pct_mt'] = _pct_mt(b)
     b = normalize_log1p(b, source='layer:counts', target_sum=10000.0, layer='lognorm', route='seurat')
@@ -138,8 +138,9 @@ def _quiet_except_one_group(a, **kwargs):
 
 
 def test_clustering_equals_building_blocks_and_records():
-    from sctidy.dimensionality import build_neighbors, find_clusters
-    from sctidy.sc_snn_clustering import run_seurat_umap
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
+    from sctidy.pp.snn_graph import run_seurat_umap
     integrated = _quiet(run_samples_integration, _adata(), source='layer:counts',
                         variable_feature_count=FEATURES)
     with pytest.warns(UserWarning, match='beyond the available 50'):
@@ -267,7 +268,7 @@ def test_existing_pct_mt_kept_exclude_genes_and_wrapper_inplace():
 
 
 def test_methods_text_describes_both_wrappers():
-    from sctidy.history import get_history, methods_text
+    from sctidy.core.history import get_history, methods_text
     out = _quiet(run_samples_integration, _adata(('s1', 's2')), source='layer:counts',
                  variable_feature_count=FEATURES)
     clustered = _quiet_clustering(out, dims=10, resolutions=[0.5])
@@ -316,7 +317,7 @@ def test_integration_rejects_missing_batches_and_bad_input():
 
 def test_mapping_merge_takes_the_union_of_genes_like_seurat():
     from scipy import sparse
-    from sctidy.sc_workflow import _merge_samples
+    from sctidy.workflows.samples_workflow import _merge_samples
     a = _adata(('s1', 's2'), per=40)
     a.var['gene_ids'] = [f'ID{i}' for i in range(a.n_vars)]
     parts = {name: a[a.obs.sample_id == name].copy() for name in ('s1', 's2')}
@@ -380,8 +381,8 @@ def test_clustering_needs_two_dims():
 
 def test_cleaned_sample_dict_input_and_no_doublet_step():
     pytest.importorskip('xgboost')
-    from sctidy.sc_doublets import remove_doublets_scdblfinder
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.qc.doublets import remove_doublets_scdblfinder
+    from sctidy.core.tidy_dict import sctidy_dict
     a = _adata(('s1', 's2'), per=120)
     parts = {s: a[a.obs['sample_id'] == s].copy() for s in ('s1', 's2')}
     cleaned = _quiet(remove_doublets_scdblfinder, parts, source='layer:counts', min_cells=50)
@@ -412,7 +413,7 @@ def _scanpy_input(per=60):
 
 
 def test_scanpy_route_equals_run_clustering_and_records():
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     a = _scanpy_input()
     before = a.copy()
     got = _quiet_clustering(a, route='scanpy', dims=10, resolutions=[0.3, 0.8],
@@ -450,7 +451,7 @@ def test_scanpy_route_louvain_prefix_wrapper_inplace_and_rerun():
 
 
 def test_scanpy_route_dims_warning_and_methods_text():
-    from sctidy.history import get_history, methods_text
+    from sctidy.core.history import get_history, methods_text
     a = _scanpy_input(per=40)
     with pytest.warns(UserWarning, match='beyond the available 12'):
         got = _quiet_clustering(a, route='scanpy', dims=30, resolutions=[0.5])
@@ -469,8 +470,9 @@ def test_scanpy_route_dims_warning_and_methods_text():
 def test_seurat_route_cluster_methods_equal_find_clusters(cluster_method, algorithm, leiden_method):
     if leiden_method == 'leidenbase':
         pytest.importorskip('leidenalg')
-    from sctidy.history import methods_text
-    from sctidy.dimensionality import build_neighbors, find_clusters
+    from sctidy.core.history import methods_text
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
     a = _scanpy_input(per=40)
     got = _quiet_clustering(a, dims=10, resolutions=[0.5, 1.0], random_seed=7,
                             cluster_method=cluster_method, leiden_method=leiden_method)
@@ -500,8 +502,8 @@ def test_scanpy_route_scanpy_default_flavors(cluster_method, backend):
     import importlib.util
     if importlib.util.find_spec(backend) is None:   # louvain cannot be imported bare (pkg_resources)
         pytest.skip(f'{backend} not installed')
-    from sctidy.history import methods_text
-    from sctidy.sc_clustering import _run_clustering as run_clustering
+    from sctidy.core.history import methods_text
+    from sctidy.clustering.scanpy_clustering import _run_clustering as run_clustering
     a = _scanpy_input(per=40)
     got = _quiet_clustering(a, route='scanpy', dims=10, resolutions=[0.5, 1.0],
                             cluster_method=cluster_method)
@@ -518,7 +520,7 @@ def test_scanpy_route_scanpy_default_flavors(cluster_method, backend):
 
 def test_old_name_is_gone():
     import sctidy
-    import sctidy.sc_workflow as workflow
+    import sctidy.workflows.samples_workflow as workflow
     assert not hasattr(workflow, 'run_seurat_clustering')
     with pytest.raises(AttributeError):
         sctidy.run_seurat_clustering

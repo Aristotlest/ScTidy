@@ -11,8 +11,8 @@ No runtime import of monocle3-python and no runtime R process is used.
 See `examples/monocle3_preprocessing_linear.py` for an executable synthetic example.
 
 ```python
-from sctidy.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
-from sctidy.monocle3_clustering import cluster_monocle3_cells
+from sctidy.trajectory.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
+from sctidy.trajectory.monocle3_clustering import cluster_monocle3_cells
 
 prepared = preprocess_monocle3_cds(adata, source='layer:counts', n_dims=20)
 reduced = reduce_monocle3_dimension(prepared, reduction='monocle3_pca')

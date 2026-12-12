@@ -7,10 +7,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
-from sctidy.sc_regulon_module_plotting import (
-    prepare_pyscenic_modules_heatmap, plot_pyscenic_modules,
-)
+from sctidy.regulon.specificity import analyze_pyscenic_modules
+from sctidy.regulon.module_plotting import prepare_pyscenic_modules_heatmap, plot_pyscenic_modules
 
 auc = pd.DataFrame(
     {'TF_A(+)': [0, 1, 3, 4, 8, 9],

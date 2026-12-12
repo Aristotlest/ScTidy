@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from sctidy._gam_cs import fit_cs
+from sctidy._r.gam_cs import fit_cs
 
 
 def test_original_mgcv_weighted_matrix():
@@ -45,7 +45,7 @@ def test_uniform_weights_match_legacy_fit():
 @pytest.mark.parametrize('mode', ['overall', 'by_state'])
 def test_weighted_plot_matches_public_fit(mode):
     import pandas as pd
-    from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+    from sctidy.trajectory.monocle2_plotting import plot_monocle2_gene_trends
     x = np.linspace(0, 1, 120)
     y = np.sin(6*x) + .03*np.cos(31*x)
     w = np.linspace(.2, 2, len(x)); w[::13] = 0

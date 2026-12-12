@@ -8,8 +8,8 @@ import pytest
 import scipy.sparse as sp
 
 import sctidy as st
-from sctidy.sc_doublets import remove_doublets, remove_doublets_scdblfinder, run_scdblfinder
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.doublets import remove_doublets, remove_doublets_scdblfinder, run_scdblfinder
+from sctidy.core.tidy_object import sctidy_object
 
 
 def _sample(name, n=150, seed=0):
@@ -77,7 +77,7 @@ def test_invalid_input(data, kw, error, match):
 
 
 def test_sc_tidy_dict_method_batch():
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.core.tidy_dict import sctidy_dict
     samples = sctidy_dict(S2=sctidy_object(_sample('S2', seed=2)), S1=sctidy_object(_sample('S1', seed=1)))
     got = _quiet(samples.remove_doublets_scdblfinder, source='layer:counts', library_column='sample_id')
     assert type(got) is sctidy_dict and list(got) == ['S2', 'S1']
@@ -92,7 +92,7 @@ def test_sc_tidy_dict_method_batch():
 
 def test_scoring_defaults_match_run_scdblfinder():
     import inspect
-    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.core.tidy_dict import sctidy_dict
     base = inspect.signature(run_scdblfinder).parameters
     for fn in (remove_doublets_scdblfinder, sctidy_dict.remove_doublets_scdblfinder):
         params = inspect.signature(fn).parameters

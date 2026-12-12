@@ -44,12 +44,13 @@ def cancor_mean(x, y, k=30):
 
 def main(D, R, OUT):
     from d2_full_py import read_input
-    from sctidy.sc_workflow import set_workflow
-    from sctidy.sc_qc import add_qc_metrics
-    from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-    from sctidy.dimensionality import run_pca
-    from sctidy.dimensionality import build_neighbors, find_clusters
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.workflows.samples_workflow import set_workflow
+    from sctidy.qc.metrics import add_qc_metrics
+    from sctidy.pp.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
+    from sctidy.pp.dimensionality import run_pca
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
+    from sctidy.annotation.markers import find_all_markers
     OUT.mkdir(parents=True, exist_ok=False)
     out = {}
     rc = pd.read_csv(R / 'cells.csv', index_col='cell')
@@ -96,7 +97,7 @@ def main(D, R, OUT):
                            n_only_py=len(set(py_hvg) - set(r_hvg)), order_equal=py_hvg == r_hvg,
                            n_order_mismatch=int(sum(x != y for x, y in zip(py_hvg, r_hvg))),
                            only_R=sorted(set(r_hvg) - set(py_hvg))[:20], only_py=sorted(set(py_hvg) - set(r_hvg))[:20])
-    from sctidy.scanpy_workflow import _seurat_consensus_order
+    from sctidy.pp.scanpy_workflow import _seurat_consensus_order
     rk = [c for c in hvf.columns if c.endswith('_rank') and c.startswith('vf_vst_counts.')]
     pos = np.vstack([hvf[c].fillna(0).to_numpy(np.int64) for c in rk])
     rule = list(hvf.index[_seurat_consensus_order(np.asarray(hvf.index, dtype=object), pos, 2000)])

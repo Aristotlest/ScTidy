@@ -3,7 +3,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.sc_composition_plotting import prepare_cell_type_percentage as prepare,plot_cell_type_percentage as plot
+from sctidy.stats.composition_plotting import (
+    prepare_cell_type_percentage as prepare,
+    plot_cell_type_percentage as plot,
+)
 
 def meta():
  return pd.DataFrame({'group':['s1']*5+['s2']*4,'celltype':['A','A','B','C','C','A','B','B','C']},index=[f'c{i}' for i in range(9)])

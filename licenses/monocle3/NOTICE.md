@@ -26,7 +26,7 @@ This supplies the distinct naming/interface required by Artistic-2.0 section 4(c
 
 ## Local changes (2026-11-13)
 
-- Extract learn_graph.py numerical helpers into _monocle3_core.py. No upstream
+- Extract learn_graph.py numerical helpers into trajectory/_monocle3_core.py. No upstream
   package import, registry, downloader, preprocessing or visualization framework.
 - Native exact sklearn neighbors replace search_nn_matrix; scipy norm.sf replaces
   the small R pnorm elementwise helper (including zero variance semantics).
@@ -56,8 +56,8 @@ No upstream test suite is installed/imported as a package dependency.
 
 ## Incremental preprocessing/clustering integration (2026-11-13)
 
-Modified, distinctly named modules `monocle3_preprocessing.py` and
-`monocle3_clustering.py` derive algorithms from Bio-Babel commit above:
+Modified, distinctly named modules `trajectory/monocle3_preprocessing.py` and
+`trajectory/monocle3_clustering.py` derive algorithms from Bio-Babel commit above:
 `monocle3/preprocess.py` (geometric-total size factors, log2 normalization,
 implicit PCA operator, TF-IDF/LSI), `reduce_dimensions.py` (UMAP delegation),
 `cluster_cells.py` and `_clustering_cpp.py` (kNN multigraph, Jaccard, CPM/Louvain,
@@ -94,7 +94,7 @@ only the pinned downloaded Python files are direct new source inputs.
 
 ## Incremental statistics integration (2026-11-13)
 
-`monocle3_graph_test.py`, `monocle3_models.py`, and `monocle3_gene_modules.py`
+`trajectory/monocle3_graph_test.py`, `trajectory/monocle3_models.py`, and `trajectory/monocle3_gene_modules.py`
 are modified, distinctly named adaptations of the same pinned Bio-Babel
 `graph_test.py`, `expr_models.py`, and `cluster_genes.py`. Jeffery Liu's declared
 attribution and Artistic-2.0 terms, and the underlying R MIT notices above,
@@ -115,7 +115,7 @@ validation artifacts, not an assertion of whole-package or pinned-R equivalence.
 ## Incremental expression model extensions (2026-11-13)
 
 The earlier estimated-size/zero-inflation restriction is superseded for
-`monocle3_models.py` by estimated independent NB2, ZIP and ZINB2 using existing
+`trajectory/monocle3_models.py` by estimated independent NB2, ZIP and ZINB2 using existing
 statsmodels likelihoods and central-difference observed information. Fixed-size
 NB retains its original semantics. Both count/inflation designs are frozen;
 count offsets, full parameter accounting, conservative multi-start diagnostics

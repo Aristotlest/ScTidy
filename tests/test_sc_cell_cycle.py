@@ -11,8 +11,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import sc_cell_cycle
-from sctidy.sc_cell_cycle import (CC_GENES_2019, add_module_score, score_cell_cycle, _cut_number, _RRandom)
+from sctidy.pp import cell_cycle as sc_cell_cycle
+from sctidy.pp.cell_cycle import CC_GENES_2019, add_module_score, score_cell_cycle, _cut_number, _RRandom
 
 R_SEED1_RUNIF = [0.26550866314209998, 0.37212389963679016, 0.57285336335189641,
                  0.90820778999477625, 0.2016819310374558]

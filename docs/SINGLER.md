@@ -1,7 +1,7 @@
 # Native SingleR 2.16.0 single-reference annotation (batch 8)
 
 ```python
-from sctidy.sc_singler import run_singler
+from sctidy.annotation.singler import run_singler
 
 run_singler(data, reference, *, label_column, source, reference_source,
             groupby=None, de_method='classic', de_n=None, quantile=0.8,
@@ -122,7 +122,7 @@ otherwise modified and nothing is saved.
 
 * `de_method='wilcox'`/`'t'` (`NotImplementedError`): SingleR uses
   `scrapper::scoreMarkers` (libscran scran_markers), which has no exact scTidy
-  port; `sctidy/_scran_markers.py` ports scran 1.34 `scoreMarkers`, a
+  port; `sctidy/annotation/_scran_markers.py` ports scran 1.34 `scoreMarkers`, a
   different code base.
 * `aggr_ref=True` (`NotImplementedError`): `aggregateReference` uses scrapper
   k-means, which is not R `kmeans`.

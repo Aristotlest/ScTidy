@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 
 from test_sc_doublets import synthetic
-from sctidy.sc_doublets import run_scrublet, remove_doublets, _labels, _object, _per_library
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.qc.doublets import run_scrublet, remove_doublets, _labels, _object, _per_library
+from sctidy.core.tidy_object import sctidy_object
 
 
 class DoubletPathTests(unittest.TestCase):

@@ -6,8 +6,8 @@ import pytest
 from scipy import sparse
 from pandas.testing import assert_frame_equal
 
-from sctidy import sc_label_prediction as lp
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.annotation import label_prediction as lp
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():

@@ -4,8 +4,11 @@ import pandas as pd
 import importlib.util
 import pytest
 from pandas.testing import assert_series_equal, assert_frame_equal
-from sctidy.gsea_plotting import prepare_preranked_gsea_curve as prepare, plot_preranked_gsea_gene as plot
-from sctidy.preranked_gsea import run_preranked_gsea
+from sctidy.stats.gsea_plotting import (
+    prepare_preranked_gsea_curve as prepare,
+    plot_preranked_gsea_gene as plot,
+)
+from sctidy.stats.preranked_gsea import run_preranked_gsea
 
 needs_gseapy = pytest.mark.skipif(importlib.util.find_spec('gseapy') is None, reason='optional gseapy backend not installed')
 
@@ -84,7 +87,7 @@ def annotation_snapshot(tmp_path, monkeypatch):
     """Synthetic hsa/mmu snapshots through the real builder and query code."""
     import socket
     import sqlite3
-    from sctidy import gene_annotation_db as db
+    from sctidy.core import gene_annotation_db as db
     paths = {}
     for species, symbol, taxid, schema in [('hsa', 'MARK', '9606', 'HUMAN_DB'),
                                            ('mmu', 'Mark', '10090', 'MOUSE_DB')]:

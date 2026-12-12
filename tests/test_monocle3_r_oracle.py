@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle3_trajectory import fit_monocle3_simpleppt
+from sctidy.trajectory.monocle3_trajectory import fit_monocle3_simpleppt
 
 R = _paths.RSCRIPT
 
@@ -147,7 +147,7 @@ def test_loop_closure_link_matrix_matches_compute_partitions(tmp_path):
     if not Path(R).is_file():
         pytest.skip("the installed R oracle is unavailable")
     import igraph as ig
-    from sctidy._monocle3_core import _partition_q_matrix, search_nn_matrix
+    from sctidy.trajectory._monocle3_core import _partition_q_matrix, search_nn_matrix
     rng = np.random.default_rng(3)
     t = rng.uniform(.1, 2 * np.pi - .1, 400)
     points = np.c_[np.cos(t), np.sin(t)] + rng.normal(0, .08, (400, 2))

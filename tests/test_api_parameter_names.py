@@ -3,23 +3,25 @@ import ast
 import importlib
 import inspect
 
+import _package
+
 import numpy as np
 import pytest
 
 
 CASES = [
-    ('scanpy_workflow', 'normalize_log1p', 'set_X', 'set_x', False,
+    ('pp.scanpy_workflow', 'normalize_log1p', 'set_X', 'set_x', False,
      (None,), {'source': 'X'}),
-    ('monocle2_clustering', 'cluster_monocle2_cells', 'explicitCluster',
+    ('trajectory.monocle2_clustering', 'cluster_monocle2_cells', 'explicitCluster',
      'explicit_cluster', False, (), {}),
-    ('_monocle3_mnn', 'reduced_mnn', 'X', 'x', inspect.Parameter.empty,
+    ('trajectory._monocle3_mnn', 'reduced_mnn', 'X', 'x', inspect.Parameter.empty,
      (), {'batch': ['a']}),
-    ('ddrtree', 'ddrtree', 'lambda_', 'lambda_value', None, (None,), {}),
-    ('sc_regulon_elastic_net', 'select_pyscenic_elastic_net', 'Cs', 'cs',
+    ('trajectory.ddrtree', 'ddrtree', 'lambda_', 'lambda_value', None, (None,), {}),
+    ('regulon.elastic_net', 'select_pyscenic_elastic_net', 'Cs', 'cs',
      (.01, .1, 1., 10.), (None, None), {}),
-    ('sc_cellchat', 'infer_cellchat_communication', 'Kh', 'kh', .5, (None,),
+    ('communication.cellchat', 'infer_cellchat_communication', 'Kh', 'kh', .5, (None,),
      {'source': 'X', 'groupby': 'group', 'species': 'human', 'resource': None}),
-    ('monocle2_trajectory', 'fit_monocle2_trajectory', 'lambda_', 'lambda_value',
+    ('trajectory.monocle2_trajectory', 'fit_monocle2_trajectory', 'lambda_', 'lambda_value',
      None, (None, None), {}),
 ]
 
@@ -38,9 +40,9 @@ def test_canonical_signature_and_reject_legacy(module, name, old, new, default, 
 
 
 @pytest.mark.parametrize('module,alias,name', [
-    ('ddrtree', 'DDRTree', 'ddrtree'),
-    ('sc_regulon_elastic_net', 'SelectPyscenicElasticNet', 'select_pyscenic_elastic_net'),
-    ('sc_cellchat', 'run_cellchat', 'infer_cellchat_communication'),
+    ('trajectory.ddrtree', 'DDRTree', 'ddrtree'),
+    ('regulon.elastic_net', 'SelectPyscenicElasticNet', 'select_pyscenic_elastic_net'),
+    ('communication.cellchat', 'run_cellchat', 'infer_cellchat_communication'),
 ])
 def test_removed_alias_absent(module, alias, name):
     loaded = importlib.import_module('sctidy.' + module)
@@ -49,7 +51,7 @@ def test_removed_alias_absent(module, alias, name):
 
 
 def test_reduced_mnn_x_keyword_executes_without_mutation():
-    from sctidy._monocle3_mnn import reduced_mnn
+    from sctidy.trajectory._monocle3_mnn import reduced_mnn
     x = np.array([[0., 1.], [2., 3.]])
     before = x.copy()
     result = reduced_mnn(x=x, batch=['a', 'a'])
@@ -86,10 +88,7 @@ RETIRED = {
 def _public_signatures():
     import ast
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1] / 'sctidy'
-    for path in sorted(root.glob('*.py')):
-        if path.name.startswith('_'):
-            continue
+    for path in _package.source_files(private=False):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         for node in tree.body:
             if isinstance(node, ast.ClassDef) and not node.name.startswith('_'):
@@ -103,7 +102,7 @@ def _public_signatures():
             for name, function in members:
                 args = function.args
                 names = [a.arg for a in args.posonlyargs + args.args + args.kwonlyargs]
-                yield f'{path.stem}.{name}', names
+                yield f'{_package.module_name(path)}.{name}', names
 
 
 def test_no_retired_parameter_names_in_public_signatures():
@@ -139,15 +138,15 @@ RETIRED_OUTPUT_NAMES = {'p_val', 'p_val_adj', 'p_adjust', 'pvalue', 'qvalue', 'p
 #   fdr/min_cell_fdr at the public return by _PUBLIC_COLUMNS (tests/test_ambient_rna_auto.py).
 # - fgsea_gsea: the clusterProfiler GSEA port builds its table under gseaResult names;
 #   renamed at the public return by GSEA_PUBLIC_COLUMNS (tests/test_cp_gsea_r_oracle.py).
-RETIRED_NAME_EXCEPTIONS = {('sc_ambient_rna.py', 'qval'), ('sc_ambient_rna.py', 'min_cell_q'),
-                           ('fgsea_gsea.py', 'enrichmentScore')}
+RETIRED_NAME_EXCEPTIONS = {('qc/ambient_rna.py', 'qval'), ('qc/ambient_rna.py', 'min_cell_q'),
+                           ('stats/fgsea_gsea.py', 'enrichmentScore')}
 # - sc_nichenet: the nichenetr port computes under nichenetr names; renamed at the public
 #   return by _PUBLIC_COLUMNS (tests/test_sc_nichenet_r_oracle.py maps them back).
-RETIRED_NAME_EXCEPTIONS |= {('sc_nichenet.py', name) for name in (
+RETIRED_NAME_EXCEPTIONS |= {('communication/nichenet.py', name) for name in (
     'p_val_ligand', 'p_adj_ligand', 'p_val_receptor', 'p_adj_receptor', 'ligand_receptor_lfc_avg')}
 # - fastq_resources: _RENAMED_PLAN_FIELDS lists the retired plan fields only to reject old plans
 #   with a clear error (tests/test_fastq_resource_limits.py::test_renamed_plan_fields_give_clear_error).
-RETIRED_NAME_EXCEPTIONS |= {('fastq_resources.py', 'cores'), ('fastq_resources.py', 'threads')}
+RETIRED_NAME_EXCEPTIONS |= {('fastq/resources.py', 'cores'), ('fastq/resources.py', 'threads')}
 
 
 def _string_columns_and_record_keys(path):
@@ -216,35 +215,32 @@ def _record_keys(path):
 
 def test_no_retired_record_keys():
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1] / 'sctidy'
-    offenders = sorted({(path.name, key) for path in root.glob('*.py')
-                        if not path.name.startswith('_')
+    offenders = sorted({(_package.relpath(path), key) for path in _package.source_files(private=False)
                         for key in _record_keys(path) if key in RETIRED_RECORD_KEYS})
     assert offenders == []
 
 
 def test_no_retired_statistic_names_in_outputs_or_records():
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1] / 'sctidy'
-    # Modules that legitimately carry R text or vendor keys verbatim.
-    skip = {'_api_utils.py', '_qvalue.py', 'differential_expression.py',
-            '_cellchat_native.py', 'sc_cellphonedb.py'}
+    # Modules that legitimately carry R text or vendor keys verbatim (private modules are
+    # not scanned).
+    skip = {'stats/differential_expression.py', 'communication/cellphonedb.py'}
     offenders = []
-    for path in sorted(root.glob('*.py')):
-        if path.name.startswith('_') or path.name in skip:
+    for path in _package.source_files(private=False):
+        if _package.relpath(path) in skip:
             continue
         for where, literal in _string_columns_and_record_keys(path):
-            if (Path(where).name, literal) in RETIRED_NAME_EXCEPTIONS:
+            if (_package.relpath(where), literal) in RETIRED_NAME_EXCEPTIONS:
                 continue
             if literal in RETIRED_OUTPUT_NAMES:
-                offenders.append((Path(where).name, literal))
+                offenders.append((_package.relpath(where), literal))
     assert offenders == []
 
 
 def test_reexported_cellchat_selection_uses_project_names():
     # select_cellchat_resource lives in a private module but is a public entry via sc_cellchat.
     import inspect
-    from sctidy.sc_cellchat import select_cellchat_resource
+    from sctidy.communication.cellchat import select_cellchat_resource
     params = set(inspect.signature(select_cellchat_resource).parameters)
     assert {'min_pct', 'log_fc_cutoff', 'p_value_cutoff'} <= params
     assert not params & RETIRED
@@ -296,7 +292,7 @@ def _forwarders():
     """(class, method node, module, function name) for methods that import a same-named function."""
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / 'sctidy'
-    for module, cls in (('sc_tidy_object', 'sctidy_object'), ('sc_tidy_dict', 'sctidy_dict')):
+    for module, cls in (('core/tidy_object', 'sctidy_object'), ('core/tidy_dict', 'sctidy_dict')):
         tree = ast.parse((root / f'{module}.py').read_text(encoding='utf-8'))
         constants = _constants(tree)
         klass = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls)

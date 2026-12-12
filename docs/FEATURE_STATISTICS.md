@@ -1,7 +1,7 @@
 # Feature CV: descriptive statistics on an explicit source
 
 ```python
-from sctidy.feature_statistics import feature_cv
+from sctidy.pp.feature_statistics import feature_cv
 result = feature_cv(adata, source='layer:counts', feature_ids=['gene_b', 'gene_a'])
 result[['feature_id', 'n_valid', 'mean', 'sd', 'cv', 'status']]
 ```

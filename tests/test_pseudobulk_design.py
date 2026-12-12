@@ -14,8 +14,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.differential_expression import _STATS, run_pseudobulk_de
-from sctidy.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
+from sctidy.stats.differential_expression import _STATS, run_pseudobulk_de
+from sctidy.stats.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
 
 import _deseq2_r
 import _oracle  # R oracle module: conftest marks it r_oracle
@@ -348,16 +348,16 @@ def test_non_native_and_wrong_design_type():
 
 def test_module_registration_and_inventory():
     from scripts.source_inventory import inventory
-    from sctidy import pseudobulk_design
+    from sctidy.stats import pseudobulk_design
     root = Path(__file__).resolve().parents[1]
     config = tomllib.loads((root / 'pyproject.toml').read_text())
     # Shipped as part of the sctidy package (packages.find include sctidy*).
     assert config['tool']['setuptools']['packages']['find']['include'] == ['sctidy*']
-    assert (root / 'sctidy' / 'pseudobulk_design.py').is_file()
+    assert (root / 'sctidy' / 'stats' / 'pseudobulk_design.py').is_file()
     manifest = json.loads((root / 'docs/api_manifest.json').read_text())
-    assert manifest['pseudobulk_design'] == inventory()['pseudobulk_design']
+    assert manifest['stats.pseudobulk_design'] == inventory()['stats.pseudobulk_design']
     for name in ['build_pseudobulk_design', 'run_pseudobulk_design_de']:
-        assert name + '(' in manifest['pseudobulk_design']['top_level_functions'][name]
+        assert name + '(' in manifest['stats.pseudobulk_design']['top_level_functions'][name]
         assert inspect.signature(getattr(pseudobulk_design, name))
         assert name in (root / 'docs/PYTHON_R_API_INVENTORY.md').read_text()
         assert name in (root / 'docs/API_REFERENCE.md').read_text()

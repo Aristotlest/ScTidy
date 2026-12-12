@@ -20,7 +20,7 @@ import warnings
 import numpy as np
 import pytest
 
-from sctidy import gene_annotation_db as gdb
+from sctidy.core import gene_annotation_db as gdb
 
 ROOT = Path(__file__).resolve().parents[1]
 RLIB = _paths.R_LIBS

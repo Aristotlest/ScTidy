@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_regulon_inference import run_pyscenic_aucell
+from sctidy.regulon.inference import run_pyscenic_aucell
 
 
 def fixture():
@@ -135,8 +135,8 @@ class Guards(unittest.TestCase):
 
 class Native(Guards):
     def test_native_oracle(self):
-        from sctidy._pyscenic_native import aucell
-        from sctidy._ctxcore_native import Regulon
+        from sctidy.regulon._pyscenic_native import aucell
+        from sctidy.regulon._ctxcore_native import Regulon
         x, r = fixture()
         s = Regulon(name='TF(+)', transcription_factor='TF', gene2weight=dict(zip(r.target, r.weight)))
         for unweighted, normalized, expected in [(False, False, [13/30, 0, 0]),
@@ -152,14 +152,14 @@ class Native(Guards):
             pd.testing.assert_frame_equal(actual, self.call(noweights=unweighted, normalize=normalized))
 
     def test_signed_order_and_axis_validation(self):
-        import sctidy._pyscenic_native as backend
+        import sctidy.regulon._pyscenic_native as backend
         x, r = fixture()
         neg = r.copy(); neg['regulon'] = 'TF_extended(-)'; neg['target'] = [f'g{i}' for i in range(95, 100)]
         r = pd.concat([neg, r], ignore_index=True)
         expected = self.call(r=r)
         self.assertEqual(expected.columns.tolist(), ['TF_extended(-)', 'TF(+)'])
         native = backend.aucell
-        from sctidy._ctxcore_native import Regulon
+        from sctidy.regulon._ctxcore_native import Regulon
         signatures = [Regulon(name=name, transcription_factor=g.tf.iloc[0],
                               gene2weight=dict(zip(g.target, g.weight)))
                       for name, g in r.groupby('regulon', sort=False)]
@@ -183,7 +183,7 @@ class Native(Guards):
                 with self.assertRaises(ValueError): self.call(r=r)
 
     def test_backend_detachment_and_literal_ids(self):
-        import sctidy._pyscenic_native as backend
+        import sctidy.regulon._pyscenic_native as backend
         x, r = fixture()
         x.columns = ['NA', '001', '基因', ' gene ', 'g4'] + list(x.columns[5:])
         r['target'] = list(x.columns[:5]); r['tf'] = '转录因子'; r['regulon'] = 'NA_extended(-)'
@@ -204,8 +204,8 @@ class Native(Guards):
         self.assertNotIn('unexpected', result.attrs)
 
     def test_coverage_eighty_native(self):
-        from sctidy._pyscenic_native import aucell
-        from sctidy._ctxcore_native import Regulon
+        from sctidy.regulon._pyscenic_native import aucell
+        from sctidy.regulon._ctxcore_native import Regulon
         x, r = fixture(); r.loc[4, 'target'] = 'absent'
         with self.assertWarnsRegex(UserWarning, '4/5'):
             actual = self.call(r=r)
@@ -215,8 +215,8 @@ class Native(Guards):
         self.assertEqual(actual.attrs['coverage'][0]['fraction'], .8)
 
     def test_seed_ties_and_rng(self):
-        from sctidy._pyscenic_native import create_rankings
-        import sctidy._pyscenic_native as backend
+        from sctidy.regulon._pyscenic_native import create_rankings
+        import sctidy.regulon._pyscenic_native as backend
         x, _ = fixture()
         before_py, before_np = random.getstate(), np.random.get_state()
         native = backend.aucell
@@ -232,7 +232,7 @@ class Native(Guards):
         self.call(random_seed=0); self.call(random_seed=2**32-1)
 
     def test_small_cutoffs_native(self):
-        from sctidy._ctxcore_native import derive_rank_cutoff
+        from sctidy.regulon._ctxcore_native import derive_rank_cutoff
         x, r = fixture()
         for n, fraction in [(1, .05), (100, .001), (100, 1.)]:
             with self.assertRaises(AssertionError): derive_rank_cutoff(fraction, n)

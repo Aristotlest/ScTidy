@@ -26,7 +26,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import _scdblfinder as sdf
+from sctidy.qc import _scdblfinder as sdf
 
 FIX = Path(__file__).resolve().parent / 'fixtures' / 'scdblfinder' / 'stage-oracle' / 'fixture'
 ORACLE = FIX / 'pipeline_oracle.json'

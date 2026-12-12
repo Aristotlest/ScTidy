@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.spatial_variable_features import find_spatially_variable_features as find
+from sctidy.spatial.variable_features import find_spatially_variable_features as find
 
 
 class MarkVariogramTests(unittest.TestCase):
@@ -117,7 +117,7 @@ class MarkVariogramTests(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError): self.call(a)
 
     def test_wrapper_and_detached_result(self):
-        from sctidy.sc_tidy_object import sctidy_object
+        from sctidy.core.tidy_object import sctidy_object
         out = self.call(sctidy_object(self.a))
         self.assertIs(type(out), pd.DataFrame)
         out.iloc[0, 0] = 'changed'

@@ -13,7 +13,7 @@ annotate_pyscenic_regulons(targets, *, gene_sets, background, regulon_names=None
 
 ```python
 import pandas as pd
-from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons
+from sctidy.regulon.annotation import annotate_pyscenic_regulons
 
 targets = pd.DataFrame({
     'regulon': ['TF(+)', 'TF(+)', 'TF(+)', 'TF(-)', 'TF(-)'],

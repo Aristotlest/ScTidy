@@ -4,7 +4,7 @@ numba 0.61.2 shares the compiled ``np.sum`` / ``ndarray.sum()`` implementation o
 signature across callers whatever their ``fastmath`` flag: once a fastmath function
 (for example CellRank's ``_softmax``) has compiled it, later freshly compiled
 non-fastmath callers get the reassociated sum. The vendored Milo mixed model and the
-ctxcore AUC therefore sum with :func:`sctidy._numba_sum.sequential_sum`. Every check
+ctxcore AUC therefore sum with :func:`sctidy._utils.numba_sum.sequential_sum`. Every check
 runs in fresh interpreters with an empty ``NUMBA_CACHE_DIR`` so that the kernels are
 compiled in that process, once after a fastmath ``np.sum`` trigger and once clean.
 """
@@ -41,7 +41,7 @@ WORKER = textwrap.dedent('''
             fast_method(a)
     saved = {}
     if 'helper' in parts:
-        from sctidy._numba_sum import sequential_sum
+        from sctidy._utils.numba_sum import sequential_sum
         reference = numba.njit(lambda a: np.sum(a))
         for name, a in arrays.items():
             saved['helper_' + name] = np.float64(sequential_sum(a))
@@ -50,7 +50,7 @@ WORKER = textwrap.dedent('''
         import pandas as pd
         import anndata as ad
         from scipy import sparse
-        from sctidy.sc_milo import build_milo_nhoods, run_milo_da
+        from sctidy.stats.milo import build_milo_nhoods, run_milo_da
         r = np.random.default_rng(2)
         n, k = 240, 8
         x = np.concatenate([r.normal(0, 1, (n // 2, 3)), r.normal(4, 1, (n // 2, 3))])
@@ -79,7 +79,7 @@ WORKER = textwrap.dedent('''
                 saved['milo_' + column] = res[column].to_numpy(dtype=float, na_value=np.nan)
     if 'cistarget' in parts:
         import pandas as pd
-        from sctidy._ctxcore_native import aucs
+        from sctidy.regulon._ctxcore_native import aucs
         r = np.random.default_rng(5)
         total_genes, n_genes, n_features = 1000, 300, 40
         ranks = np.stack([r.permutation(total_genes)[:n_genes] for _ in range(n_features)]).astype(np.int32)

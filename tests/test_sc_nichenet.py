@@ -21,9 +21,9 @@ import pandas as pd
 import pytest
 
 from _nichenet_data import FIXTURE, synthetic_expression, synthetic_prior
-from sctidy import nichenet_prior as store
-from sctidy import sc_nichenet as nn
-from sctidy._rds_reader import RdsError, read_rds, to_pandas
+from sctidy.communication import nichenet_prior as store
+from sctidy.communication import nichenet as nn
+from sctidy.io._rds_reader import RdsError, read_rds, to_pandas
 
 SYNTHETIC_FILES = {'ligand_target_matrix': 'synthetic_ligand_target_matrix.rds',
                    'lr_network': 'synthetic_lr_network.rds',
@@ -221,7 +221,7 @@ def test_run_nichenet_contract(data, prior, result):
 
 
 def test_scTidy_object_facade(data, prior, result):
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     out = sctidy_object(data.copy()).run_nichenet(prior=prior, **RUN)
     pd.testing.assert_frame_equal(out['ligand_activities'], result['ligand_activities'])
 

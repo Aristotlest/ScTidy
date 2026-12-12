@@ -6,10 +6,14 @@ import pytest
 import anndata as ad
 from scipy import sparse
 from scipy.stats import gamma, poisson, hypergeom
-from sctidy.sc_ambient_rna import (auto_estimate_ambient_contamination as auto,
-    estimate_ambient_profile, correct_ambient_counts, _gamma_parameters,
-    _ambient_mixture)
-from sctidy._r_stats import p_adjust_bh
+from sctidy.qc.ambient_rna import (
+    auto_estimate_ambient_contamination as auto,
+    estimate_ambient_profile,
+    correct_ambient_counts,
+    _gamma_parameters,
+    _ambient_mixture,
+)
+from sctidy._r.stats import p_adjust_bh
 
 
 def synthetic(rhos=(.05,), zero=False):

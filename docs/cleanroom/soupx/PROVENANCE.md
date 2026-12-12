@@ -11,20 +11,20 @@ written from scratch from `../SPEC.md` and `../DECISIONS.md` (decisions override
 | `<cleanroom>/soupx/SPEC.md`, `DECISIONS.md` | full | method specification and decisions |
 | `tests/test_sc_ambient_rna.py`, `tests/test_ambient_rna_auto.py` | full | black-box contract |
 | `examples/ambient_rna_correction.py`, `examples/ambient_rna_auto.py` | full | black-box contract |
-| `sctidy/__init__.py`, `sctidy/_api_utils.py` | full | package conventions (lazy import; so a stub package can be used) |
-| `sctidy/sc_tidy_object.py` | grep of `def`/`class`/`adata` lines only | how a ScTidyObject exposes its AnnData (`.adata`) |
+| `sctidy/__init__.py`, `sctidy/core/_api_utils.py` | full | package conventions (lazy import; so a stub package can be used) |
+| `sctidy/core/tidy_object.py` | grep of `def`/`class`/`adata` lines only | how a ScTidyObject exposes its AnnData (`.adata`) |
 | `ls sctidy` | file names only | layout |
 | SoupX 1.6.2 help pages via `tools::Rd_db('SoupX')` + `tools::Rd2txt` | prose/Usage/Arguments/Details/Examples of `SoupChannel`, `estimateSoup`, `setSoupProfile`, `calculateContaminationFraction`, `adjustCounts`, `setClusters`, `setContaminationFraction`, `autoEstCont`, `quickMarkers`; plus `ls('package:SoupX')` | exported call signatures and argument semantics for the oracle |
 
 Isolation statement. No SoupX source was opened, printed, deparsed or grepped (no GitHub/CRAN
 code, no `body()`/`deparse()`/`getAnywhere()`, no file under the installed package directory
 `<cleanroom>/rlib/SoupX`; help was read only through the Rd database renderer).
-No `sc_ambient_rna.py` other than my own (in `sctidy/`, the temporary scTidy snapshot,
+No `qc/ambient_rna.py` other than my own (in `sctidy/`, the temporary scTidy snapshot,
 validation backups or build dirs), no `licenses/soupx/*` and no
 `docs/AMBIENT_RNA.md` was opened or diffed. One early command (`grep -rln ScTidyObject
 sctidy/*.py`, which would have scanned all package files including the forbidden one) was
 **blocked by the permission system before execution** and produced no output; it was replaced by
-the targeted read of `sc_tidy_object.py` above. The test harness registers a stub `sctidy`
+the targeted read of `core/tidy_object.py` above. The test harness registers a stub `sctidy`
 package so the real scTidy package and its ambient module are never imported. Nothing under
 the scTidy checkout was modified; no packages were installed; the local validation directory was not
 read (the optional PBMC 10k data were not used).
@@ -38,7 +38,7 @@ R: `Rscript --vanilla`, `LC_ALL=C`, library path
 on the baseline legacy env, R 4.4.3 with SoupX 1.6.2). Exported functions only.
 
 1. Contract tests (verbatim copies, sha256 identical to the scTidy originals; only
-   `tests/conftest.py` redirects `sctidy.sc_ambient_rna` to this module):
+   `tests/conftest.py` redirects `sctidy.qc.ambient_rna` to this module):
    `python -B -m pytest -p no:cacheprovider tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py -q`
 2. Examples (unmodified, executed from `examples/` via `tests/run_examples.py`).
 3. Deviation + SPEC §3.3 property tests: `tests/test_deviations_properties.py`.
@@ -121,7 +121,7 @@ E. Auto estimates on R2 are biased low for both implementations (cap1: py 0.120,
 
 ## Integration into scTidy (2026-11-24, integrator)
 
-- Module copied to `sctidy/sc_ambient_rna.py`; changes: docstring paths, the
+- Module copied to `sctidy/qc/ambient_rna.py`; changes: docstring paths, the
   deviation list, and the tf-idf filter switched from `>=` to strict `>`
   (revised DECISIONS #10; black-box R drops a tf-idf tie).
 - Soup-quantile tie re-probed directly with the scTidy contract fixture (soup

@@ -105,8 +105,8 @@ class LicenceMetadataTest(unittest.TestCase):
 
     def test_notice_lists_cleanroom_reimplementations(self):
         notice = (ROOT / 'NOTICE.md').read_text(encoding='utf-8')
-        for token in ('Clean-room reimplementations', 'sc_ambient_rna.py', '_kernel_pls.py',
-                      '_glmnet_irls.py', 'docs/cleanroom/'):
+        for token in ('Clean-room reimplementations', 'qc/ambient_rna.py', '_r/kernel_pls.py',
+                      '_r/glmnet_irls.py', 'docs/cleanroom/'):
             self.assertIn(token, notice)
         self.assertNotIn('UNRESOLVED', notice)
         for name in ('soupx', 'kernelpls', 'glmnet'):

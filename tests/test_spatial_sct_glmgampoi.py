@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_glmgampoi_offset
-from sctidy._sct_glmgampoi_pipeline import _fit_library
+from sctidy.spatial.sct import sctransform_glmgampoi_offset
+from sctidy._kernels.sct_glmgampoi_pipeline import _fit_library
 import r_oracle_switch
 
 
@@ -129,7 +129,7 @@ def test_zero_poisson_ineligible_and_failure():
     assert out.layers['sct_corrected'][:, [0, 2]].nnz == 0
     assert np.isposinf(out.uns['sct_glmgampoi_offset']['models']['pooled'][1, 0])
     assert np.isfinite(out.layers['sct_residuals'][:, 1]).all()
-    from sctidy import _sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
     original = pipe._fit_depth_offset_model
     def fail(*args, **kw):
         result = original(*args, **kw)
@@ -142,7 +142,7 @@ def test_zero_poisson_ineligible_and_failure():
 
 
 def test_original_depth_moment_and_poisson_boundary_kernel():
-    from sctidy import _sct_glmgampoi_pipeline as pipe
+    from sctidy._kernels import sct_glmgampoi_pipeline as pipe
     counts = sparse.csr_matrix([[0, 2, 6, 1, 8, 3]])
     depth = np.array([100., 200., 400., 250., 500., 150.])
     # Keep the dispersion stage (glmGamPoi 1.26.0 port) out of this independent scale check.

@@ -1,9 +1,9 @@
 # Regulon reference-resource registry
 
-`sc_regulon_resources.py` is a standalone SQLite metadata tool, not a run/results database. It depends only on the Python standard library and pandas, and does not import pySCENIC, ctxcore or pyarrow. It is not connected to the facade, and it never builds a database, downloads, selects reference databases or saves analysis results automatically.
+`regulon/resources.py` is a standalone SQLite metadata tool, not a run/results database. It depends only on the Python standard library and pandas, and does not import pySCENIC, ctxcore or pyarrow. It is not connected to the facade, and it never builds a database, downloads, selects reference databases or saves analysis results automatically.
 
 ```python
-from sctidy.sc_regulon_resources import create_resource_db, register_resources, query_resources
+from sctidy.regulon.resources import create_resource_db, register_resources, query_resources
 
 create_resource_db("/explicit/existing/directory/resources.sqlite")
 register_resources("/explicit/existing/directory/resources.sqlite", [{
@@ -30,4 +30,4 @@ resources = query_resources("/explicit/existing/directory/resources.sqlite",
 
 ## Current boundaries
 
-The first version of this module only added the resource registry, synthetic unittests and this document; it did not change the API manifest or GRN/CTX/AUC/pipeline/facade at that time. The registry API was later added to the manifest, but it is still not connected automatically to analysis or the facade. That the registry runs on Python 3.12 does not by itself mean CTX runs. Later, the native synthetic GRN → CTX → regulon → AUCell chain in the main environment with Python 3.12.16 passed 45/45 checks. That run relied on local patches to pySCENIC/ctxcore and `DASK_DATAFRAME__QUERY_PLANNING=False`; the chain now uses scTidy's native ports (`sctidy._pyscenic_native`, `sctidy._ctxcore_native`), so GRN, cisTarget and AUCell import neither pySCENIC, ctxcore nor Dask and need no patch or environment variable. Passing these checks is not a validation on real biological data. The memory estimate is a pre-run estimate, not a hard RSS limit; the registry itself does not provide memory protection for analysis.
+The first version of this module only added the resource registry, synthetic unittests and this document; it did not change the API manifest or GRN/CTX/AUC/pipeline/facade at that time. The registry API was later added to the manifest, but it is still not connected automatically to analysis or the facade. That the registry runs on Python 3.12 does not by itself mean CTX runs. Later, the native synthetic GRN → CTX → regulon → AUCell chain in the main environment with Python 3.12.16 passed 45/45 checks. That run relied on local patches to pySCENIC/ctxcore and `DASK_DATAFRAME__QUERY_PLANNING=False`; the chain now uses scTidy's native ports (`sctidy.regulon._pyscenic_native`, `sctidy.regulon._ctxcore_native`), so GRN, cisTarget and AUCell import neither pySCENIC, ctxcore nor Dask and need no patch or environment variable. Passing these checks is not a validation on real biological data. The memory estimate is a pre-run estimate, not a hard RSS limit; the registry itself does not provide memory protection for analysis.

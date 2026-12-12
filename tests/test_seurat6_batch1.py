@@ -13,10 +13,10 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import dimensionality
-from sctidy import sc_annotated_heatmap as sah
-from sctidy import sc_sample_density
-from sctidy import trajectory_differential_expression as tde
+from sctidy.pp import dimensionality
+from sctidy.annotation import annotated_heatmap as sah
+from sctidy.stats import sample_density as sc_sample_density
+from sctidy.trajectory import differential_expression as tde
 
 
 def _snapshot(adata):

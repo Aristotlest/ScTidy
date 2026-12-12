@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import anndata as ad
 import numpy as np
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_glmgampoi_offset
+from sctidy.spatial.sct import sctransform_glmgampoi_offset
 
 
 def main():

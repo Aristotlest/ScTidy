@@ -1,4 +1,4 @@
-# Oracle for sctidy/_harmony_r.py: harmony 2.1.0 RunHarmony on a synthetic embedding.
+# Oracle for sctidy/integration/_harmony_r.py: harmony 2.1.0 RunHarmony on a synthetic embedding.
 # Run: <r46 env>/bin/Rscript --vanilla benchmarks/harmony_r/exporter.R <outdir>
 suppressPackageStartupMessages(library(harmony))
 args <- commandArgs(trailingOnly = TRUE)

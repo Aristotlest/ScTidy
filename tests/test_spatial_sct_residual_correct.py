@@ -11,8 +11,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from scipy.special import xlogy
-from sctidy._sct_glmgampoi_pipeline import _derive_options, _signed_deviance
-from sctidy.spatial_sct import sctransform_glmgampoi, sctransform_glmgampoi_offset, sctransform_v2
+from sctidy._kernels.sct_glmgampoi_pipeline import _derive_options, _signed_deviance
+from sctidy.spatial.sct import sctransform_glmgampoi, sctransform_glmgampoi_offset, sctransform_v2
 from test_spatial_sct_v2 import fixture
 import r_oracle_switch
 
@@ -103,7 +103,7 @@ def test_public_modes_and_correction(entry, sampled, tmp_path):
     np.testing.assert_array_equal(np.isfinite(dev.layers['sct_residuals']), np.tile(eligible, (a.n_obs, 1)))
     assert 'sct_corrected' not in dev.layers
     assert not np.allclose(default.layers['sct_residuals'], dev.layers['sct_residuals'])
-    with patch('sctidy._sct_glmgampoi_pipeline._signed_deviance', side_effect=AssertionError('no residual')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._signed_deviance', side_effect=AssertionError('no residual')):
         none = call(a, entry, residual_type='none', return_corrected_umi=False, **options)
     assert 'sct_residuals' not in none.layers and 'sct_corrected' not in none.layers
     np.testing.assert_array_equal(none.uns[key]['models']['pooled'], default.uns[key]['models']['pooled'])
@@ -126,7 +126,7 @@ def test_public_modes_and_correction(entry, sampled, tmp_path):
     dict(return_corrected_umi=False, as_is=True), dict(return_corrected_umi=False, scale_factor=2)])
 def test_preflight(opts):
     a = fixture()
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('no fit')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('no fit')):
         with pytest.raises(ValueError):
             call(a, **opts)
     assert 'sct_v2' not in a.uns and 'sct_residuals' not in a.layers
@@ -151,7 +151,7 @@ def test_dense_layers_libraries_collisions_and_source(tmp_path):
     restored = ad.read_h5ad(tmp_path/'dense.h5ad')
     np.testing.assert_array_equal(restored.layers['sct_residuals'], out.layers['sct_residuals'])
     b.layers['sct_residuals'] = np.zeros(b.shape)
-    with patch('sctidy._sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('no fit')):
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._fit_library_v2', side_effect=AssertionError('no fit')):
         with pytest.raises(ValueError, match='already exists'):
             call(b, residual_type='none', return_corrected_umi=False, source='layer:counts')
 

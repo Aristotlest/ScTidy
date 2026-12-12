@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Black-box comparison of sctidy._glmnet_irls with R glmnet 5.2 (family="binomial"; R 4.6.2).
+"""Black-box comparison of sctidy._r.glmnet_irls with R glmnet 5.2 (family="binomial"; R 4.6.2).
 
 The minimal lambda-path driver below exists only in this test.  It applies the
 caller-side conventions of the clean-room SPEC (weights normalised to 1, weighted
@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sctidy._glmnet_binomial import _NULLDEV_TOL_FACTOR as TOL_FACTOR
-from sctidy._glmnet_irls import binomial_deviance, binomial_null_deviance, irls_wls_binomial
+from sctidy._r.glmnet_binomial import _NULLDEV_TOL_FACTOR as TOL_FACTOR
+from sctidy._r.glmnet_irls import binomial_deviance, binomial_null_deviance, irls_wls_binomial
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "glmnet_irls" / "glmnet_oracle.R"
 RSCRIPT = _paths.RSCRIPT
@@ -288,7 +288,7 @@ def test_tight_parity(scen):
 
 # ----------------------------------------------------------------- gate 3 (default thresh)
 # DECISIONS D1(b)/D7: with the adopted caller tolerance 0.5 * thresh * nulldev
-# (sctidy._glmnet_binomial._NULLDEV_TOL_FACTOR) the SPEC 3E/4E rule holds in
+# (sctidy._r.glmnet_binomial._NULLDEV_TOL_FACTOR) the SPEC 3E/4E rule holds in
 # every scenario.  (With 1.0 * thresh * nulldev it fails on S1/S6 at about 6E;
 # that variant is reported by ``report()`` only.)
 def test_default_threshold_rule(scen):

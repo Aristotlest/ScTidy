@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
+from sctidy.stats.pseudobulk_design import build_pseudobulk_design, run_pseudobulk_design_de
 
 # Independent biological donors, three conditions and an additive batch effect.
 rng = np.random.default_rng(20261117)

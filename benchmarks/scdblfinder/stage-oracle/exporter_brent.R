@@ -4,7 +4,7 @@
 # Records, for fixed test functions, every abscissa optimize() evaluates (in
 # order; the last entry is optimize()'s own objective evaluation at the
 # minimum) and the returned minimum, as C99 hex floats so the Python port in
-# sctidy/_scdblfinder.py (_brent_fmin) can be compared bitwise. The functions
+# sctidy/qc/_scdblfinder.py (_brent_fmin) can be compared bitwise. The functions
 # use only +, -, *, /, abs, floor and %% 1 so both languages compute identical
 # doubles. No RNG. Also records scDblFinder 1.28.0 .optimThreshold on a toy table.
 # Run: Rscript --vanilla exporter_brent.R <fixture_dir>

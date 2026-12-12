@@ -3,15 +3,15 @@
 Two independent pure DataFrame pseudotime APIs (plus the separate R-parity `analyze_pyscenic_pseudotime_by_cell`, described below) consume saved cells×regulons AUC and barcode-indexed metadata; `integrate_pyscenic_evidence` (R port, below) combines a candidate table with the `analyze_pyscenic_pseudotime_by_cell` association table. They neither infer/recompute pseudotime or State nor run R, Scanpy, Monocle, GRN/AUCell, plots, IO, or autosave. Existing [global HC/candidate APIs](REGULON_ANALYSIS.md) are unchanged. HC means hierarchical clustering, not high confidence. The complete linear synthetic example is [regulon_pseudotime_workflow.ipynb](../examples/regulon_pseudotime_workflow.ipynb).
 
 ```python
-from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_sample, summarize_pyscenic_pseudotime
-from sctidy.sc_regulon_evidence import integrate_pyscenic_evidence
+from sctidy.regulon.pseudotime import analyze_pyscenic_pseudotime_by_sample, summarize_pyscenic_pseudotime
+from sctidy.regulon.evidence import integrate_pyscenic_evidence
 
 analyze_pyscenic_pseudotime_by_sample(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='state', min_cells_for_association=20, min_abs_rho=0.3, min_samples=2, min_pt_coverage=0.5, n_coverage_bins=4, min_covered_bins=3, min_shared_pt_coverage=0.5, min_shared_bins=3, cell_policy='exact')
 summarize_pyscenic_pseudotime(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='sample', binning='equal_width', n_bins=4, min_cells_per_bin=20, group_weighting='sample_balanced', cell_policy='exact')
 integrate_pyscenic_evidence(table, pseudotime=None, *, hc_min_gap=0, hc_require_candidate=True, hc_require_module=True, pseudotime_require_dynamic=True)
 
 # R-parity cell-level variant (separate function; the three APIs above are unchanged)
-from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_cell
+from sctidy.regulon.pseudotime import analyze_pyscenic_pseudotime_by_cell
 analyze_pyscenic_pseudotime_by_cell(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', min_cells_for_association=20, min_cells_per_bin=20, min_pt_range=0.0, min_abs_rho=0.3, fdr_cutoff=0.05, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact')
 ```
 

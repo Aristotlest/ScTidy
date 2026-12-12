@@ -112,7 +112,7 @@ def cli():
     with tempfile.TemporaryDirectory() as directory:
         script = Path(directory) / 'basic.pyp'
         script.write_text(BASIC_EXAMPLE, encoding='utf-8')
-        run = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'pipeline.py'), str(script)],
+        run = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'core' / 'pipeline.py'), str(script)],
                              cwd=ROOT, capture_output=True, text=True, timeout=60)
     expected = 'result: 30\nkeyword: ("prefix", 7)\n'
     return dict(ok=run.returncode == 0 and run.stdout == expected,

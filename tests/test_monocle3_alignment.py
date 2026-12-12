@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 import anndata as ad
 from scipy import sparse
-from sctidy import monocle3_alignment as alignment
-from sctidy import _monocle3_mnn as core
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.trajectory import monocle3_alignment as alignment
+from sctidy.trajectory import _monocle3_mnn as core
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():

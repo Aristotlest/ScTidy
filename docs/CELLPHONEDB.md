@@ -1,7 +1,7 @@
 # CellPhoneDB standalone statistical interface
 
 ```python
-from sctidy.sc_cellphonedb import run_cellphonedb_statistical
+from sctidy.communication.cellphonedb import run_cellphonedb_statistical
 result = run_cellphonedb_statistical(
     adata, source="X", groupby="cell_type", species="human",
     counts_data="hgnc_symbol", database_zip="/absolute/local/cellphonedb.zip",
@@ -14,7 +14,7 @@ result["provenance"]
 
 Returns one named dict; it is not forced into a single table. It is not connected to the facade/pipeline yet; the public signature and internal imports have been registered incrementally in the API manifest.
 The statistical method is a direct port of CellPhoneDB 5.0.1 `cpdb_statistical_analysis_method` and its helpers
-(`sctidy/_cellphonedb_native.py`, MIT; source and modifications are described in `NOTICE.md` and `licenses/cellphonedb/`).
+(`sctidy/communication/_cellphonedb_native.py`, MIT; source and modifications are described in `NOTICE.md` and `licenses/cellphonedb/`).
 At runtime `cellphonedb` is no longer imported, and geosketch, fbpca, ktplotspy, pyCirclize, biopython and numpy-groupies are not needed.
 Not ported: subsampling (geosketch), score_interactions, active TF/CellSign analysis, writing result files. The parameter validation, TSV fidelity checks and dense-memory lower-bound estimate
 follow the original Python processing script `cellphonedb_process.py`.
@@ -114,7 +114,7 @@ The stubs in the unit tests are used only for boundary/error injection and do no
 ## Tidying and plotting significant interactions (py_scripts port)
 
 ```python
-from sctidy.sc_cellphonedb import tidy_cellphonedb_interactions, plot_cellphonedb_interactions
+from sctidy.communication.cellphonedb import tidy_cellphonedb_interactions, plot_cellphonedb_interactions
 long = tidy_cellphonedb_interactions(result["significant_means"], separator="|")
 ax = plot_cellphonedb_interactions(long, top_n=20, ax=None)
 ```

@@ -7,7 +7,7 @@ import textwrap
 import numpy as np
 import pandas as pd
 
-from sctidy import verbs
+from sctidy.core import verbs
 
 
 class TidyTableTests(unittest.TestCase):
@@ -83,7 +83,8 @@ class TidyTableTests(unittest.TestCase):
                     raise AssertionError('blocked import: ' + name)
                 return original(name, *args, **kwargs)
             builtins.__import__ = blocked
-            from sctidy import tidy_table, verbs
+            from sctidy._utils import tidy_table
+            from sctidy.core import verbs
             import pandas as pd
             frame = pd.DataFrame({'x': [1, 2], 'y': [None, 'a']})
             assert verbs.select(frame, 'x').x.iloc[0] == 1
@@ -98,7 +99,7 @@ class TidyTableTests(unittest.TestCase):
                        env={**os.environ, 'PYTHONPATH': os.path.dirname(os.path.dirname(__file__))})
 
     def test_removed_table_functions(self):
-        from sctidy import tidy_table
+        from sctidy._utils import tidy_table
         self.assertFalse(hasattr(tidy_table, 'select_columns'))
         self.assertFalse(hasattr(tidy_table, 'filter_rows'))
         for name in ('rename_columns', 'mutate_columns', 'arrange_rows', 'distinct_rows'):

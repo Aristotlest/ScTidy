@@ -6,12 +6,12 @@ over pandas (`DataFrame.eval`, column selection) and the existing
 `single_cell.subset`; no new storage format. Conditions are query strings or
 deferred column expressions built from `col` ([below](#column-expressions-col)). The same verbs
 chain as methods (`obj.filter(...).mutate(...).count(...)`); they also exist as
-functions in `sctidy.verbs` for the optional `>>>` pipeline
-([pipeline.py](../sctidy/pipeline.py)).
+functions in `sctidy.core.verbs` for the optional `>>>` pipeline
+([core/pipeline.py](../sctidy/core/pipeline.py)).
 
 ```python
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.verbs import col_contains, col_starts_with
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.core.verbs import col_contains, col_starts_with
 
 obj = sctidy_object(adata)
 t_cells = obj.filter("celltype == 'T'", "nCount_RNA > 500")
@@ -107,21 +107,19 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `Idents(obj) <- "seurat_clusters"` | `obj.set_idents("seurat_louvain_res_0_5")` | |
 | `FindAllMarkers()` | `st.find_all_markers(obj, source="layer:lognorm", groupby="seurat_louvain_res_0_5")` | DataFrame |
 | `SplitObject(obj, split.by = "sample")` | `obj.split_by_sample(sample_column="sample_id")` | list of objects, one per sample |
-| `DimPlot()` / `FeaturePlot()` | `prepare_umap(obj, cell_type_column=...).plot_umap()` | `sctidy.sc_embedding_plotting`; or `obj.prepare_umap(...).plot_umap()` |
-| `DotPlot()` | `prepare_dotplot(obj, source="layer:lognorm", cell_type_column=..., features=...).plot_dotplot()` | `sctidy.sc_dotplot` |
+| `DimPlot()` / `FeaturePlot()` | `prepare_umap(obj, cell_type_column=...).plot_umap()` | `sctidy.plotting.embedding_plotting`; or `obj.prepare_umap(...).plot_umap()` |
+| `DotPlot()` | `prepare_dotplot(obj, source="layer:lognorm", cell_type_column=..., features=...).plot_dotplot()` | `sctidy.plotting.dotplot` |
 | `saveRDS(obj, "obj.rds")` / `readRDS` | `obj.write_h5ad("obj.h5ad")` / `st.read_sc_object("obj.h5ad")` | the history travels in the file |
 | `saveRDS(obj.list, ...)` for a list of samples | `samples.write_h5ad("dir")` / `st.read_h5ad_dict("dir")` | one `.h5ad` per sample in `dir`, plus `sctidy_dict.json` |
 | `save(a, b, file = "x.RData")` / `load("x.RData")` | `st.save_session({"a": a, "b": b}, "x.session.gz")` / `s = st.load_session("x.session.gz")` | returns the object: assign it; same environment and own files only |
 | `sapply(objs, function(o) o@misc$soupx_rho)` (per-sample values by hand) | `filtered.tidy_records("ambient_rna", keys=["rho"])` | one step record of every sample, `sample_id` column |
 | `sessionInfo()` + Methods by hand | `st.methods_text(session=True)` | every recorded call, with versions and references |
 
-The modules behind these names sit in five layers (see
-[MODULE_LAYERS.md](MODULE_LAYERS.md)): **core** (objects, verbs, IO, history,
-shared R numerics) → **analysis** (bulk and pseudobulk DE, GSEA, ORA, GSVA,
-glmGamPoi/SCTransform models) and **plotting** → **sc** (the single-cell
-workflow above, annotation, trajectories, communication) → **spatial**
-(Visium, Visium HD and Stereo-seq readers, spatial SCTransform, niches, RCTD).
-A module only imports from its own or a lower layer.
+The modules behind these names sit in subpackages ordered by import direction (see
+[MODULE_LAYERS.md](MODULE_LAYERS.md)): **core** (objects, verbs, history, records) →
+**pp**, **plotting**, **integration** → **qc**, **stats**, **clustering**, **annotation**,
+**trajectory**, **spatial** → **io**, **regulon** → **fastq**, **communication**,
+**workflows**. A module only imports from its own or a lower level.
 
 ## Common semantics
 
@@ -139,7 +137,7 @@ A module only imports from its own or a lower layer.
 - **Unknown names** raise `KeyError` with a `did you mean ...?` suggestion
   (case-insensitive match first, then `difflib`). This includes unknown columns
   inside expressions.
-- **Function forms** in `sctidy.verbs` take the data as first positional
+- **Function forms** in `sctidy.core.verbs` take the data as first positional
   argument: a `sctidy_object`, or an `AnnData` (wrapped without copying; the
   result is a `sctidy_object`; `inplace=True` is rejected — wrap explicitly).
   `filter`, `arrange`, `select`, `mutate`, `count`, `group_by`, `summarise`,
@@ -163,15 +161,15 @@ module:
 ```python
 obj.filter("celltype == 'T'")              # method: always safe
 
-from sctidy import verbs as tv             # module prefix, like dplyr::filter
+from sctidy.core import verbs as tv             # module prefix, like dplyr::filter
 obj >>> tv.filter("celltype == 'T'") >>> tv.count("sample")
 ```
 
 Importing a verb by its bare name puts it in your namespace:
-`from sctidy.verbs import filter` (or `import *`) replaces Python's builtin
+`from sctidy.core.verbs import filter` (or `import *`) replaces Python's builtin
 `filter`, as `library(dplyr)` masks `stats::filter` in R, and a bare `select`
 replaces `from numpy import select`. Rename on import if you want short names
-(`from sctidy.verbs import filter as filter_cells`). `sctidy.verbs.__all__`
+(`from sctidy.core.verbs import filter as filter_cells`). `sctidy.core.verbs.__all__`
 restricts `import *` to the verbs, the column reference `col`, `desc`, the
 value functions (`case_when`, `recode`, `coalesce`, `str_c`, `lit`, `n`), selectors
 (`col_contains`, `col_starts_with`, `col_ends_with`, `col_matches`, `everything`), row matchers
@@ -250,7 +248,7 @@ the table the verb passes in, so Python variables are used directly (no `@`):
 
 ```python
 import numpy as np
-from sctidy import verbs as tv
+from sctidy.core import verbs as tv
 
 min_umi = 500
 obj.filter(tv.col.celltype == 'T', tv.col.nCount_RNA > min_umi)
@@ -280,7 +278,7 @@ obj.subset(cells=tv.col.sample == 's1', features=tv.col.highly_variable)
   strings there: values are what pandas computes (for example `col.x > 2` is
   `False` where `x` is NaN).
 - Prefer the module-qualified `tv.col`: a loop variable such as
-  `for col in df.columns:` replaces a bare `from sctidy.verbs import col` in
+  `for col in df.columns:` replaces a bare `from sctidy.core.verbs import col` in
   the same scope, and polars/PySpark also export a `col`.
 - **String literals need `lit` inside a computed value.** In
   `mutate(batch="A")` the string is a column expression, so it reads column
@@ -382,7 +380,7 @@ text), `col_matches(patterns)` (`re.search`) and `everything()`. All take
 as R `c(...)`: `starts_with(c("nCount", "nFeature"))` is
 `col_starts_with(["nCount", "nFeature"])`. Several patterns give the
 union; order is by pattern, then table order, de-duplicated. Import them from
-`sctidy.verbs`.
+`sctidy.core.verbs`.
 
 ### `mutate(*, by=None, inplace=False, **columns)`
 
@@ -665,10 +663,10 @@ column, and integer columns stay `int64` when no NA remains.
 ## Pipeline example
 
 ```python
-from sctidy.pipeline import exec_pipeline
+from sctidy.core.pipeline import exec_pipeline
 
 exec_pipeline('''
-from sctidy import verbs as tv
+from sctidy.core import verbs as tv
 min_umi = 500
 composition = obj >>> tv.filter("nCount_RNA > @min_umi") >>> tv.count("sample", "celltype", prop=True)
 depth = (obj >>> tv.mutate(log_umi="log10(nCount_RNA)")

@@ -14,7 +14,7 @@ The business contract follows `r_scripts/analyze_pyscenic_conditions.R` and `sel
 ## 1. Four-condition response
 
 ```python
-from sctidy.sc_regulon_conditions import analyze_pyscenic_conditions
+from sctidy.regulon.conditions import analyze_pyscenic_conditions
 
 conditions = analyze_pyscenic_conditions(
     auc, metadata,
@@ -56,7 +56,7 @@ R oracle (`tests/test_regulon_conditions_r_oracle.py`, sources the original R sc
 ## 2. Elastic net with folds split by sample
 
 ```python
-from sctidy.sc_regulon_elastic_net import select_pyscenic_elastic_net
+from sctidy.regulon.elastic_net import select_pyscenic_elastic_net
 
 enet = select_pyscenic_elastic_net(
     auc, metadata,

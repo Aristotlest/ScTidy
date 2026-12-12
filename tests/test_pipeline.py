@@ -9,7 +9,7 @@ import unittest
 # Also allow: python tests/test_pipeline.py
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from sctidy.pipeline import compile_pipeline, exec_pipeline
+from sctidy.core.pipeline import compile_pipeline, exec_pipeline
 
 # Minimal .pyp pipeline script used by the CLI check.
 BASIC_EXAMPLE = '''\
@@ -316,7 +316,7 @@ def f(x: C): return x
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / 'basic.pyp'
             script.write_text(BASIC_EXAMPLE, encoding='utf-8')
-            result = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'pipeline.py'), str(script)],
+            result = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'core' / 'pipeline.py'), str(script)],
                                     text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, 'result: 30\nkeyword: ("prefix", 7)\n')
@@ -338,7 +338,7 @@ args = parser.parse_args()
 print(__name__, __file__ == sys.argv[0], args.n >>> add(2))
 raise SystemExit(7)
 ''', encoding='utf-8')
-            result = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'pipeline.py'), str(script), '5'],
+            result = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'core' / 'pipeline.py'), str(script), '5'],
                                     cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 7, result.stderr)
             self.assertEqual(result.stdout, '__main__ True 7\n')
@@ -350,7 +350,7 @@ raise SystemExit(7)
                                              encoding='utf-8') as stream:
                 stream.write(source)
                 stream.flush()
-                result = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'pipeline.py'), stream.name],
+                result = subprocess.run([sys.executable, str(ROOT / 'sctidy' / 'core' / 'pipeline.py'), stream.name],
                                         capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(expected, result.stderr)

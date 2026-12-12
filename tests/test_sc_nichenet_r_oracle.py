@@ -36,7 +36,7 @@ from scipy import io, sparse
 
 import r_oracle_switch
 from _nichenet_data import FIXTURE, synthetic_expression, synthetic_prior
-from sctidy import sc_nichenet as nn
+from sctidy.communication import nichenet as nn
 
 pytestmark = pytest.mark.skipif(not r_oracle_switch.opt_in(), reason=r_oracle_switch.reason())
 TOL = 1e-10

@@ -10,8 +10,8 @@ import pytest
 from scipy import io, sparse
 
 import sctidy as st
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 N_TYPES, PER_TYPE, N_EMPTY, N_MARKERS = 6, 60, 2000, 20
 
@@ -168,7 +168,7 @@ def test_raw_dict_from_find_and_load_samples(runs, corrected):
 
 def test_dict_method_signature_matches_function():
     import inspect
-    from sctidy.sc_ambient_workflow import remove_ambient_rna
+    from sctidy.workflows.ambient_workflow import remove_ambient_rna
     base = dict(inspect.signature(remove_ambient_rna).parameters)
     base.pop('data')
     params = dict(inspect.signature(sctidy_dict.remove_ambient_rna).parameters)
@@ -245,7 +245,7 @@ def test_second_call_and_bad_inputs_raise(runs, corrected):
         st.remove_ambient_rna(samples, template, estimate_arguments={'cluster_column': 'x'})
     with pytest.raises(TypeError):
         st.remove_ambient_rna(samples, template, round_to_int=1)
-    from sctidy.object_io import create_sc_object
+    from sctidy.io.object_io import create_sc_object
     bare = create_sc_object(samples['S1'].layers['counts'], obs_ids=samples['S1'].obs_names,
                                feature_ids=samples['S1'].var_names)
     with pytest.raises(FileNotFoundError):                             # 'auto' is just a path

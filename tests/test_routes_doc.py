@@ -31,23 +31,23 @@ def test_route_only_calls_carry_the_route_name_and_are_listed():
 
 
 @pytest.mark.parametrize('module, function', [
-    ('scanpy_workflow', 'normalize_log1p'),
-    ('scanpy_workflow', 'select_highly_variable'),
-    ('scanpy_workflow', 'scale_data'),
-    ('sc_workflow', 'run_samples_integration'),
-    ('dimensionality', 'build_neighbors'),
-    ('dimensionality', 'find_clusters'),
-    ('sc_markers', 'find_all_markers'),
-    ('sc_workflow', 'run_samples_clustering'),
-    ('sc_subcluster', 'find_subclusters'),
-    ('dimensionality', 'run_pca'),
+    ('pp.scanpy_workflow', 'normalize_log1p'),
+    ('pp.scanpy_workflow', 'select_highly_variable'),
+    ('pp.scanpy_workflow', 'scale_data'),
+    ('workflows.samples_workflow', 'run_samples_integration'),
+    ('pp.dimensionality', 'build_neighbors'),
+    ('clustering.graph_clusters', 'find_clusters'),
+    ('annotation.markers', 'find_all_markers'),
+    ('workflows.samples_workflow', 'run_samples_clustering'),
+    ('clustering.subcluster', 'find_subclusters'),
+    ('pp.dimensionality', 'run_pca'),
 ])
 def test_route_parameters_follow_the_workflow(module, function):
-    # route=None resolves from the object's workflow (sctidy._workflow); 'sctidy' takes the Seurat route.
+    # route=None resolves from the object's workflow (sctidy.core._workflow); 'sctidy' takes the Seurat route.
     import importlib
-    from sctidy import _workflow
-    from sctidy.sc_tidy_dict import sctidy_dict
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core import _workflow
+    from sctidy.core.tidy_dict import sctidy_dict
+    from sctidy.core.tidy_object import sctidy_object
     assert function in _workflow.ROUTED
     assert _workflow.WORKFLOWS[_workflow.DEFAULT_WORKFLOW]['route'] == 'seurat'
     for target in (getattr(importlib.import_module(f'sctidy.{module}'), function),

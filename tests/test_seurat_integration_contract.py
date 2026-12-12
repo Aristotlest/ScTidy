@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_seurat_integration import run_seurat_integration
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.integration.seurat_integration import run_seurat_integration
+from sctidy.core.tidy_object import sctidy_object
 
 SMALL = dict(dims=8, k_anchor=5, k_score=12, k_weight=30)
 
@@ -169,7 +169,7 @@ def test_batch_validation():
 
 
 def test_within_batch_constant_features_follow_seurat_rowvar():
-    from sctidy import sc_seurat_integration as module
+    from sctidy.integration import seurat_integration as module
     a = _adata()
     genes = a.var_names[a.var.highly_variable.to_numpy()][:3]
     b0 = (a.obs.batch == 'b0').to_numpy()
@@ -192,7 +192,7 @@ def test_within_batch_constant_features_follow_seurat_rowvar():
 
 
 def test_rowvar_emulation_and_scale_arithmetic():
-    from sctidy.sc_seurat_integration import _rowvar_is_zero, _scale
+    from sctidy.integration.seurat_integration import _rowvar_is_zero, _scale
     rng = np.random.default_rng(0)
     x = rng.normal(size=(9, 3))
     assert not _rowvar_is_zero(x).any()
@@ -281,7 +281,7 @@ def test_scale_source_none_is_unchanged():
 
 
 def test_scale_source_equal_to_recomputed_scale_is_identical():
-    from sctidy.scanpy_workflow import scale_data
+    from sctidy.pp.scanpy_workflow import scale_data
     a = _adata()
     hvgs = list(a.var_names[a.var.highly_variable.to_numpy()])
     default = _run(a, method='cca')
@@ -296,7 +296,7 @@ def test_scale_source_equal_to_recomputed_scale_is_identical():
 
 
 def test_scale_source_regressed_values_change_the_anchors():
-    from sctidy.scanpy_workflow import scale_data
+    from sctidy.pp.scanpy_workflow import scale_data
     a = _adata()
     a.obs['score'] = np.linspace(0., 1., a.n_obs) + 0.3 * np.arange(a.n_obs) % 2
     plain = _run(a, method='cca')

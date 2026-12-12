@@ -1,0 +1,624 @@
+"""Native Seurat 6.0.1 LogNormalize pcaproject/rpca/cca anchor transfer (exact mode).
+
+Ported from Seurat 5.4.0; re-validated against Seurat 6.0.1 (R 4.6.2), whose code on this
+exact-mode path is unchanged (see docs/ANCHOR_TRANSFER.md, "Seurat 6.0.1 alignment").
+
+Source-derived semantics; see licenses/seurat/NOTICE.md. No R runtime bridge.
+Inputs are explicitly pre-LogNormalized expression, NOT counts or embeddings.
+"""
+import numpy as np
+import pandas as pd
+import warnings
+from scipy import sparse
+from scipy.spatial.distance import cdist
+
+from sctidy.core._adata_utils import _native_adata as _native
+from sctidy.annotation.label_prediction import _labels
+from sctidy.core._adata_utils import _source_axis as _source, _dense
+from sctidy._utils.checks import _positive_int as _integer
+from sctidy.core.single_cell import _ids
+from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
+from sctidy.core._threads import single_threaded
+from sctidy.core._boundary import sctidy_io
+from sctidy.integration.seurat_integration import _top_dim_features  # noqa: F401  (shared helper; moved)
+
+__all__ = ['find_transfer_anchors', 'transfer_anchor_labels', 'run_seurat_label_transfer']
+_REDUCTIONS = ('pcaproject', 'rpca', 'cca')
+_METHODS = {r: f'seurat_6.0.1_log_normalize_{r}_exact_v1' for r in _REDUCTIONS}
+_METHOD = _METHODS['pcaproject']
+
+
+def _scale_stats(z, which):
+    mean, sd = z.mean(axis=0), z.std(axis=0, ddof=1)
+    if np.any(sd == 0) or not np.isfinite(sd).all():
+        raise ValueError(f'zero-variance/nonfinite features in {which}; explicitly remove these features')
+    return mean, sd
+
+
+def _scale(z, mean, sd):
+    # Seurat ScaleData(do.scale=TRUE): upper-only clip at scale.max=10.
+    return np.minimum((z - mean) / sd, 10.)
+
+
+def _pca(scaled, d, which):
+    # RunPCA(approx=FALSE) -> prcomp, which centers ScaleData output again;
+    # projections of other data do NOT subtract this second center.
+    center = scaled.mean(axis=0)
+    u, singular, vt = np.linalg.svd(scaled - center, full_matrices=False)
+    if singular[d-1] <= np.finfo(float).eps * max(scaled.shape) * singular[0]:
+        raise ValueError(f'requested PCA dimensions exceed numerical rank ({which})')
+    return u[:, :d] * singular[:d], vt[:d].T, center
+
+
+def _column_sd_unit(ref_part, query_part):
+    # ReciprocalProject l2.norm: divide columns by sd over ALL cells, then L2Dim rows.
+    stacked = np.vstack([ref_part, query_part])
+    stacked = _unit(stacked / stacked.std(axis=0, ddof=1))
+    return stacked[:len(ref_part)], stacked[len(ref_part):]
+
+
+def _neighbors(data, query, k):
+    # Exact Euclidean search; canonical input order breaks distance ties.
+    distances = cdist(query, data)
+    indices = np.argsort(distances, axis=1, kind='stable')[:, :k]
+    return indices, np.take_along_axis(distances, indices, axis=1)
+
+
+def _unit(x):
+    norm = np.linalg.norm(x, axis=1)
+    if np.any(norm == 0) or not np.isfinite(norm).all():
+        raise ValueError('zero/nonfinite embedding norm')
+    return x / norm[:, None]
+
+
+@sctidy_io
+@single_threaded
+def find_transfer_anchors(reference, query, *, features=None, reference_source,
+                          query_source, normalization_method='LogNormalize',
+                          reduction='pcaproject', expression_scale,
+                          n_pcs=30, k_anchor=5, k_score=30, k_filter=None,
+                          l2_norm=True, nn_method='exact', approx_pca=False,
+                          max_dense_bytes=268435456):
+    """Return one named dict of anchors, embeddings and necessary provenance.
+
+    Supported declared exact mode: full PCA (Seurat approx.pca=FALSE), exact
+    Euclidean neighbors (RANN eps=0 oracle), scale=TRUE, all PCs 1..npcs,
+    default disabled filter (Seurat k.filter=NA). features=None selects existing
+    reference var['highly_variable'] in var order, intersected with both sources.
+    Sources must already contain LogNormalize data using the same units.
+    Neither expression nor labels are retained in the result or mutated.
+
+    reduction follows Seurat 6.0.1 FindTransferAnchors:
+    - 'pcaproject': query scaled with reference statistics, projected onto reference PCs.
+    - 'rpca': each dataset is scaled and PCA'd on its own, then projected reciprocally
+      (ReciprocalProject); with l2_norm, columns are sd-scaled before row L2.
+    - 'cca': each dataset is scaled on its own; CCA is the exact SVD of the
+      cell-standardized cross product (R uses irlba with seed 42). Columns are signed
+      so the first input reference cell is nonnegative, as in RunCCA.
+    n_pcs is both the number of components and dims (1..npcs). Seurat has no 'jpca'.
+    ``weight_embeddings`` holds the query embeddings TransferData may weight on:
+    pcaproject -> pcaproject; rpca -> pcaproject, rpca_ref (Seurat rpca.ref); cca -> cca.
+
+    Parameters
+    ----------
+    reference : required
+        Reference AnnData or ``sctidy_object`` (in memory).
+    query : required
+        Query AnnData or ``sctidy_object`` (in memory).
+    features : default None
+        Ordered unique feature IDs present in both sources; ``None`` uses reference
+        ``var['highly_variable']`` (bool, no NA) intersected with both sources.
+    reference_source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'`` with non-negative LogNormalize values.
+    query_source : required
+        Same choices as ``reference_source``, in the same units.
+    normalization_method : default 'LogNormalize'
+        Only ``'LogNormalize'`` is implemented (SCT is not).
+    reduction : default 'pcaproject'
+        ``'pcaproject'``, ``'rpca'`` or ``'cca'``; ``'jpca'`` is rejected as in Seurat 6.0.1.
+    expression_scale : required
+        Must be ``'LogNormalize'`` (explicit declaration that data are pre-normalized).
+    n_pcs : default 30
+        Number of components; dims ``1..n_pcs`` are all used. Upper limit depends on cells,
+        features and ``reduction``.
+    k_anchor : default 5
+        Neighbours used to find reciprocal anchors.
+    k_score : default 30
+        Neighbours used for anchor scoring.
+    k_filter : default None
+        Neighbours for anchor filtering in unscaled expression space; ``None`` disables filtering
+        (Seurat ``k.filter=NA``).
+    l2_norm : default True
+        Bool; L2-normalise embeddings before the anchor search.
+    nn_method : default 'exact'
+        Only ``'exact'`` is implemented (no Annoy).
+    approx_pca : default False
+        Only ``False`` is implemented (full SVD).
+    max_dense_bytes : default 268435456
+        Preflight budget for estimated dense working arrays; exceeding it raises before
+        materialization (not an RSS guarantee).
+
+    Returns
+    -------
+    ``dict`` with ``'anchors'`` (DataFrame ``reference_cell``, ``query_cell``, ``score``,
+    ``shared_neighbors``), ``'reference_embedding'``, ``'query_embedding'``, ``'loadings'``,
+    ``'weight_embeddings'`` (query embeddings available for weighting), ``'feature_statistics'``,
+    ``'reciprocal'`` (only for ``rpca``) and ``'provenance'``.
+
+    Examples
+    --------
+    >>> from sctidy.annotation.anchor_transfer import find_transfer_anchors
+    >>> anchor_set = find_transfer_anchors(ref, adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', n_pcs=30)
+    """
+    if reduction == 'jpca':
+        raise ValueError('Seurat 6.0.1 FindTransferAnchors rejects reduction=jpca: '
+                         'Please select either pcaproject, rpca, cca, or lsiproject for the reduction parameter.')
+    if normalization_method != 'LogNormalize' or reduction not in _REDUCTIONS:
+        raise NotImplementedError('Only LogNormalize with pcaproject/rpca/cca is implemented; SCT, lsiproject and integrated embeddings are unsupported')
+    if k_filter is not None:
+        k_filter = _integer(k_filter, 'k_filter')
+    if nn_method != 'exact' or approx_pca is not False:
+        raise NotImplementedError('Only nn_method=exact and approx_pca=False; Annoy and randomized irlba are not implemented')
+    if not isinstance(l2_norm, bool):
+        raise TypeError('l2_norm must be bool')
+    if expression_scale != 'LogNormalize':
+        raise ValueError('expression_scale must explicitly be LogNormalize (pre-normalized data)')
+    a, b = _native(reference), _native(query)
+    ra, qa = _source(a, reference_source), _source(b, query_source)
+    if features is None:
+        if 'highly_variable' not in a.var:
+            raise ValueError("features=None requires reference var['highly_variable']; supply features or mark HVGs explicitly")
+        hvg = a.var['highly_variable']
+        if not pd.api.types.is_bool_dtype(hvg.dtype) or hvg.isna().any():
+            raise ValueError("reference var['highly_variable'] must be boolean without missing values")
+        features = a.var_names[hvg.to_numpy(dtype=bool)]
+        features = features[features.isin(ra) & features.isin(qa)]
+    if isinstance(features, (str, bytes)):
+        raise ValueError('features must be an explicit unique ordered sequence')
+    genes = _ids(features, 'features').tolist()
+    if not genes or not pd.Index(genes).isin(ra).all() or not pd.Index(genes).isin(qa).all():
+        raise ValueError('all features must be present in both selected sources')
+    nr, nq, p = a.n_obs, b.n_obs, len(genes)
+    limit = {'pcaproject': min(nr - 1, p), 'rpca': min(nr - 1, nq - 1, p),
+             'cca': min(nr, nq, p - 1)}[reduction]
+    d = _integer(n_pcs, 'n_pcs', maximum=limit)
+    ka = _integer(k_anchor, 'k_anchor', maximum=min(nr, nq)-1)
+    ks = _integer(k_score, 'k_score', maximum=min(nr, nq)-1)
+    budget = _integer(max_dense_bytes, 'max_dense_bytes')
+    # Includes selected dense matrices, SVD workspace, exact pairwise sorts,
+    # and the worst-case candidate-anchor table. Not a process RSS guarantee.
+    charge = 8 * (12*(nr+nq)*p + 8*min(nr,p)**2 + 6*(nr+nq)**2 + 8*nr*ka)
+    if reduction == 'rpca':
+        charge += 8 * (8*min(nq, p)**2 + 4*(nr+nq)*d)
+    elif reduction == 'cca':
+        charge += 8 * (4*nr*nq + 4*min(nr, nq)**2)
+    if charge > budget:
+        raise ValueError(f'max_dense_bytes exceeded before materialization: required {charge}')
+    if reduction == 'cca' and p < 50:
+        warnings.warn('Fewer than 50 features used as input for CCA.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    rids, qids = sorted(a.obs_names), sorted(b.obs_names)
+    x = _dense(a, reference_source, genes, rids)
+    y = _dense(b, query_source, genes, qids)
+    if (x < 0).any() or (y < 0).any():
+        raise ValueError('LogNormalize expression must be nonnegative')
+    mean, sd = _scale_stats(x, 'reference')
+    scaled = _scale(x, mean, sd)
+    statistics = {'mean': mean, 'sd': sd}
+    extra = {}
+    if reduction == 'cca':
+        qmean, qsd = _scale_stats(y, 'query')
+        scaled_q = _scale(y, qmean, qsd)
+        statistics.update(query_mean=qmean, query_sd=qsd)
+
+        def standardize(z):
+            # Seurat C++ Standardize: center/scale each cell over features (n-1).
+            spread = z.std(axis=1, ddof=1, keepdims=True)
+            if np.any(spread == 0) or not np.isfinite(spread).all():
+                raise ValueError('constant cell over the selected features; CCA standardization undefined')
+            return (z - z.mean(axis=1, keepdims=True)) / spread
+        u, singular, vt = np.linalg.svd(standardize(scaled) @ standardize(scaled_q).T, full_matrices=False)
+        if singular[d-1] <= np.finfo(float).eps * max(nr, nq) * singular[0]:
+            raise ValueError('requested CCA dimensions exceed numerical rank')
+        ref, qry = u[:, :d].copy(), vt[:d].T.copy()
+        # RunCCA flips each column so the FIRST reference cell (input order) is >= 0.
+        first = rids.index(a.obs_names[0])
+        flip = np.where(ref[first] < 0, -1., 1.)
+        ref, qry = ref * flip, qry * flip
+        # ProjectDim(overwrite=TRUE): feature loadings = combined scale.data %*% ccv.
+        loadings = scaled.T @ ref + scaled_q.T @ qry
+        filter_loadings = loadings
+        self_ref, self_query = (_unit(ref), _unit(qry)) if l2_norm else (ref, qry)
+        ab_data, ab_query = self_query, self_ref
+        weight_embeddings = {'cca': qry}
+        prefix = 'CC_'
+    else:
+        ref, loadings, center = _pca(scaled, d, 'reference')
+        statistics['pca_center'] = center
+        qry = _scale(y, mean, sd) @ loadings
+        filter_loadings = loadings
+        weight_embeddings = {'pcaproject': qry}
+        prefix = 'PC_'
+        if reduction == 'pcaproject':
+            self_ref, self_query = (_unit(ref), _unit(qry)) if l2_norm else (ref, qry)
+            ab_data, ab_query = self_query, self_ref
+        else:
+            qmean, qsd = _scale_stats(y, 'query')
+            scaled_q = _scale(y, qmean, qsd)
+            q_pca, q_loadings, q_center = _pca(scaled_q, d, 'query')
+            statistics.update(query_mean=qmean, query_sd=qsd, query_pca_center=q_center)
+            # ReciprocalProject(do.scale=FALSE, do.center=FALSE, slot='scale.data').
+            query_in_ref = scaled_q @ loadings          # rpca.ref query rows
+            ref_in_query = scaled @ q_loadings          # rpca.query reference rows
+            weight_embeddings['rpca_ref'] = query_in_ref
+            if l2_norm:
+                ref_space = _column_sd_unit(ref, query_in_ref)
+                query_space = _column_sd_unit(ref_in_query, q_pca)
+                # ReciprocalProject(l2.norm=TRUE) overwrites rpca.ref with the
+                # column-sd-scaled embedding (L2 goes to rpca.ref.l2 only).
+                weight_embeddings['rpca_ref'] = query_in_ref / np.r_[ref, query_in_ref].std(axis=0, ddof=1)
+            else:
+                ref_space, query_space = (ref, query_in_ref), (ref_in_query, q_pca)
+            # FindNN: nnaa/nnbb/nnba in rpca.ref; nnab in rpca.query (reduction.2):
+            # data = query cells (query PCA), query = reference cells projected there.
+            self_ref, self_query = ref_space
+            ab_data, ab_query = query_space[1], query_space[0]
+            extra['reciprocal'] = dict(
+                query_pca=pd.DataFrame(q_pca, index=qids, columns=[f'PC_{i+1}' for i in range(d)]),
+                query_loadings=pd.DataFrame(q_loadings, index=genes, columns=[f'PC_{i+1}' for i in range(d)]),
+                query_in_reference_pca=pd.DataFrame(query_in_ref, index=qids, columns=[f'PC_{i+1}' for i in range(d)]),
+                reference_in_query_pca=pd.DataFrame(ref_in_query, index=rids, columns=[f'PC_{i+1}' for i in range(d)]))
+    if not np.isfinite(ref).all() or not np.isfinite(qry).all():
+        raise ValueError('nonfinite PCA, CCA or projected embeddings')
+    k = max(ka, ks)
+    aa, _ = _neighbors(self_ref, self_ref, k+1)
+    bb, _ = _neighbors(self_query, self_query, k+1)
+    ab, _ = _neighbors(ab_data, ab_query, k)
+    ba, _ = _neighbors(self_ref, self_query, k)
+    pairs = []
+    # Anchor rows follow R: reference cells in INPUT order (FindAnchorPairs loop);
+    # FindWeights' k_weight truncation over duplicated query cells depends on it.
+    for i in pd.Index(rids).get_indexer(a.obs_names):
+        # R which(..., arr.ind=TRUE) traverses reciprocal rank first.
+        for rank in range(ka):
+            for j in ab[i, :ka]:
+                if ba[j, rank] == i:
+                    pairs.append((i, j))
+    if not pairs:
+        raise ValueError('no reciprocal anchors found')
+    pairs = np.asarray(pairs, dtype=np.intp)
+    if k_filter is not None:
+        if k_filter > nq:
+            warnings.warn('k.filter is larger than the number of query cells; continuing without anchor filtering', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+        elif k_filter > nr:
+            warnings.warn('Number of anchor cells is less than k.filter. Retaining all anchors.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+        else:
+            # TopDimFeatures on the anchor reduction: reference PCA loadings
+            # (pcaproject/rpca) or CCA ProjectDim loadings (cca).
+            selected = _top_dim_features(filter_loadings)
+            # FilterAnchors uses unscaled LogNormalize data, L2Norm rows;
+            # unlike embedding _unit, Seurat maps zero rows to zero here.
+            def normalized(z):
+                z = z[:, selected]
+                norms = np.linalg.norm(z, axis=1, keepdims=True)
+                return np.divide(z, norms, out=np.zeros_like(z), where=norms != 0)
+            neighbors, _ = _neighbors(normalized(y), normalized(x), k_filter)
+            keep = np.any(neighbors[pairs[:, 0]] == pairs[:, 1, None], axis=1)
+            pairs = pairs[keep]
+            if not len(pairs):
+                raise ValueError('no anchors remain after k_filter')
+    raw = np.array([len(set(np.r_[aa[i,:ks], ab[i,:ks]+nr]) &
+                        set(np.r_[ba[j,:ks], bb[j,:ks]+nr])) for i,j in pairs], dtype=float)
+    low, high = np.quantile(raw, [.01, .9], method='linear')
+    if high == low:
+        raise ValueError('degenerate anchor score quantiles (Seurat yields undefined scores)')
+    scores = np.clip((raw-low)/(high-low), 0, 1)
+    anchors = pd.DataFrame({'reference_cell': np.asarray(rids)[pairs[:,0]],
+                            'query_cell': np.asarray(qids)[pairs[:,1]],
+                            'score': scores, 'shared_neighbors': raw})
+    cols = [f'{prefix}{i+1}' for i in range(d)]
+    # Only low-dimensional and feature-statistic arrays survive, no expression.
+    return dict(anchors=anchors,
+                reference_embedding=pd.DataFrame(ref, index=rids, columns=cols),
+                query_embedding=pd.DataFrame(qry, index=qids, columns=cols),
+                loadings=pd.DataFrame(loadings, index=genes, columns=cols),
+                weight_embeddings={name: pd.DataFrame(v, index=qids, columns=cols)
+                                   for name, v in weight_embeddings.items()},
+                feature_statistics=pd.DataFrame(statistics, index=genes),
+                **extra,
+                provenance=dict(method=_METHODS[reduction], seurat_version='6.0.1',
+                    reduction=reduction, normalization_method=normalization_method,
+                    expression_scale=expression_scale, reference_source=reference_source,
+                    query_source=query_source, features=genes, n_pcs=d, k_anchor=ka,
+                    k_score=ks, k_filter=k_filter, l2_norm=l2_norm, nn_method='exact',
+                    approx_pca=False, svd='exact', resource_charge_bytes=charge,
+                    query_order=list(b.obs_names), tie_break='canonical_cell_id',
+                    score_quantiles=[float(low),float(high)]))
+
+
+@sctidy_io
+@single_threaded
+def run_seurat_label_transfer(reference, reference_label_column, query, *,
+                              features=None, reference_source, query_source,
+                              expression_scale, return_type='query',
+                              metadata_prefix='Transfer_', overwrite=True,
+                              min_prediction_score=None, min_score_margin=None,
+                              rejection_label='Unassigned', inplace=False,
+                              n_pcs=30, k_anchor=5, k_score=30, k_filter=200, k_weight=50,
+                              sd_weight=1., max_dense_bytes=268435456,
+                              reduction='pcaproject', weight_reduction=None):
+    """Compose the exact anchor backend and attach only owned results.
+
+    reduction is 'pcaproject', 'rpca' or 'cca' (exact mode, see
+    find_transfer_anchors); 'jpca' is rejected as Seurat 6.0.1 does. weight_reduction
+    None means TransferData's default 'pcaproject', which a cca anchor set lacks:
+    as in R, cca requires weight_reduction='cca'. Thresholds
+    are inclusive; raw predictions/scores survive rejection. Return a query copy,
+    predictions DataFrame, or named dict for return_type='query'/'predictions'/'both'.
+
+    Parameters
+    ----------
+    reference : required
+        Reference AnnData or ``sctidy_object`` with LogNormalize expression.
+    reference_label_column : required
+        Reference ``obs`` column with categorical labels (non-blank strings or integers).
+    query : required
+        Query AnnData or ``sctidy_object`` with LogNormalize expression.
+    features : default None
+        As in ``find_transfer_anchors``.
+    reference_source : required
+        As in ``find_transfer_anchors``.
+    query_source : required
+        As in ``find_transfer_anchors``.
+    expression_scale : required
+        Must be ``'LogNormalize'``.
+    return_type : default 'query'
+        ``'query'`` (annotated query), ``'predictions'`` (table only) or ``'both'``.
+    metadata_prefix : default 'Transfer_'
+        Non-blank prefix for written ``obs`` columns.
+    overwrite : default True
+        Python bool; required to replace existing prefixed output columns.
+    min_prediction_score : default None
+        Optional threshold in [0, 1]; cells with max score below it are rejected.
+    min_score_margin : default None
+        Optional threshold in [0, 1]; cells whose top-two score difference is below it are
+        rejected.
+    rejection_label : default 'Unassigned'
+        Label for rejected cells; must be non-blank and not an existing class (used only when a
+        threshold is set).
+    inplace : default False
+        Python bool; write into ``query`` (not allowed with ``return_type='predictions'``).
+    n_pcs : default 30
+        Passed to ``find_transfer_anchors``.
+    k_anchor : default 5
+        Passed to ``find_transfer_anchors``.
+    k_score : default 30
+        Passed to ``find_transfer_anchors``.
+    k_filter : default 200
+        Passed to ``find_transfer_anchors`` (anchor filtering enabled by default here).
+    k_weight : default 50
+        Passed to ``transfer_anchor_labels``.
+    sd_weight : default 1.0
+        Passed to ``transfer_anchor_labels``.
+    max_dense_bytes : default 268435456
+        Passed to both steps as the dense working-array budget.
+    reduction : default 'pcaproject'
+        Passed to ``find_transfer_anchors``.
+    weight_reduction : default None
+        Passed to ``transfer_anchor_labels``; ``None`` means ``'pcaproject'`` (so
+        ``reduction='cca'`` requires ``weight_reduction='cca'``).
+
+    Returns
+    -------
+    Query object of the input type (``'query'``), the prediction ``DataFrame`` (``'predictions'``),
+    or ``dict`` ``{'query', 'predictions'}`` (``'both'``).
+
+    Examples
+    --------
+    >>> from sctidy.annotation.anchor_transfer import run_seurat_label_transfer
+    >>> adata = run_seurat_label_transfer(ref, 'celltype', adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', min_prediction_score=0.5)
+    """
+    from sctidy.annotation.label_prediction import _mapping_threshold
+    from sctidy.core._adata_utils import _candidate
+    from sctidy.core.tidy_object import sctidy_object, _record, _mapping
+    for name, value in (('overwrite', overwrite), ('inplace', inplace)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    if return_type not in ('query', 'predictions', 'both'):
+        raise ValueError('return_type must be query, predictions, or both')
+    if inplace and return_type == 'predictions':
+        raise ValueError('inplace requires query output')
+    if not isinstance(metadata_prefix, str) or not metadata_prefix.strip():
+        raise ValueError('metadata_prefix must be nonblank')
+    minimum = _mapping_threshold(min_prediction_score, 'min_prediction_score', 1)
+    margin = _mapping_threshold(min_score_margin, 'min_score_margin', 1)
+    a, b = _native(reference), _native(query)
+    if reference_label_column not in a.obs:
+        raise ValueError('unknown reference_label_column')
+    labels = a.obs[reference_label_column]
+    _labels(labels)
+    classes = list(pd.unique(labels))
+    enabled = minimum is not None or margin is not None
+    if enabled and (not isinstance(rejection_label, str) or not rejection_label.strip() or rejection_label in classes):
+        raise ValueError('rejection_label must be nonblank and distinct from classes')
+    reserved = ('max', 'margin') if enabled else ('max',)
+    if any(str(c) in reserved for c in classes):
+        raise ValueError('class score names max/margin collide with reserved result fields')
+    fixed = ('predicted_id', 'predicted_label', 'prediction_rejected')
+    owned = [c for c in b.obs if c in [metadata_prefix + s for s in fixed]
+             or c.startswith(metadata_prefix + 'prediction_score_')]
+    if return_type != 'predictions':
+        if inplace and b.is_view:
+            raise ValueError('inplace view writes are unsupported')
+        if owned and not overwrite:
+            raise ValueError('transfer output already exists; use overwrite=True')
+    anchors = find_transfer_anchors(reference, query, features=features,
+        reference_source=reference_source, query_source=query_source,
+        expression_scale=expression_scale, n_pcs=n_pcs, k_anchor=k_anchor, reduction=reduction,
+        k_score=k_score, k_filter=k_filter, max_dense_bytes=max_dense_bytes)
+    result = transfer_anchor_labels(anchors, labels, k_weight=k_weight, sd_weight=sd_weight,
+                                    weight_reduction='pcaproject' if weight_reduction is None else weight_reduction,
+                                    max_dense_bytes=max_dense_bytes)
+    predictions = result['predictions']
+    scores = result['class_scores'].reindex(predictions.index)
+    table = pd.DataFrame(index=predictions.index)
+    table[metadata_prefix + 'predicted_id'] = predictions.predicted_label
+    for c in scores:
+        table[metadata_prefix + 'prediction_score_' + str(c)] = scores[c]
+    table[metadata_prefix + 'prediction_score_max'] = predictions.prediction_score
+    if enabled:
+        if scores.shape[1] < 2 or any(not pd.api.types.is_numeric_dtype(t) for t in scores.dtypes):
+            raise ValueError('rejection requires numeric class scores for at least two classes')
+        ordered = np.sort(scores.to_numpy(dtype=float), axis=1)
+        differences = ordered[:, -1] - ordered[:, -2]
+        rejected = ~np.isfinite(scores.to_numpy(dtype=float)).all(axis=1)
+        rejected |= ~np.isfinite(predictions.prediction_score.to_numpy())
+        if minimum is not None:
+            rejected |= predictions.prediction_score.to_numpy() < minimum
+        if margin is not None:
+            rejected |= differences < margin
+        table[metadata_prefix + 'prediction_score_margin'] = differences
+        table[metadata_prefix + 'prediction_rejected'] = rejected
+        table[metadata_prefix + 'predicted_label'] = predictions.predicted_label.where(~rejected, rejection_label)
+    if return_type == 'predictions':
+        return table
+    if _mapping(_record(b), 'defaults').get('idents') in set(owned) | set(table):
+        raise ValueError('transfer output cannot overwrite active identities')
+    target = _candidate(b)
+    target.obs = target.obs.drop(columns=owned)
+    for c in table:
+        target.obs[c] = table[c].reindex(target.obs_names)
+    if inplace:
+        b.obs = target.obs
+        output = query
+    else:
+        output = sctidy_object(target) if isinstance(query, sctidy_object) else target
+    return output if return_type == 'query' else {'query': output, 'predictions': table}
+
+
+
+
+def _weight_matrix(anchors, query_embedding, k_weight, sd_weight):
+    # FindWeights searches UNIQUE query anchor cells, then expands duplicates,
+    # truncating to k_weight ANCHORS (not k_weight unique query cells).
+    cells = pd.Index(anchors.query_cell.drop_duplicates())
+    k = _integer(k_weight, 'k_weight', minimum=2, maximum=len(cells))
+    if isinstance(sd_weight, (bool, np.bool_)) or not np.isscalar(sd_weight) or not np.isfinite(sd_weight) or sd_weight <= 0:
+        raise ValueError('sd_weight must be finite positive')
+    indices, distances = _neighbors(query_embedding.loc[cells].to_numpy(), query_embedding.to_numpy(), k)
+    if np.any(distances[:,-1] == 0):
+        raise ValueError('zero kth-anchor distance; Seurat weighting is undefined')
+    affinity = 1 - distances / distances[:,-1,None]
+    rows, cols, values = [], [], []
+    groups = [np.flatnonzero(anchors.query_cell.to_numpy() == cell) for cell in cells]
+    score = anchors.score.to_numpy()
+    for col in range(len(query_embedding)):
+        used = 0
+        for rank, cell in enumerate(indices[col]):
+            for row in groups[cell]:
+                if used == k:
+                    break
+                value = 1 - np.exp(-affinity[col,rank]*score[row]/(2/sd_weight)**2)
+                rows.append(row); cols.append(col); values.append(value)
+                used += 1
+            if used == k:
+                break
+    weights = sparse.csc_matrix((values,(rows,cols)), shape=(len(anchors),len(query_embedding)))
+    sums = np.asarray(weights.sum(axis=0)).ravel()
+    if np.any(sums <= 0) or not np.isfinite(sums).all():
+        raise ValueError('uncovered query: zero/nonfinite total anchor weight; no kNN fallback')
+    return weights @ sparse.diags(1/sums, format='csc')
+
+
+@sctidy_io
+@single_threaded
+def transfer_anchor_labels(anchor_set, reference_labels, *, k_weight=50, sd_weight=1.,
+                           weight_reduction='pcaproject', l2_norm=False,
+                           max_dense_bytes=268435456):
+    """Return full categorical class scores, predictions and sparse weights.
+
+    reference_labels is an ID-indexed Series; numerical/continuous matrices are
+    unsupported. Scores sum to one but are NOT calibrated probabilities.
+    Weight reduction uses UNNORMALIZED query projected PCs by default, unlike
+    the default L2-normalized anchor-search space. No metadata write or save.
+
+    Parameters
+    ----------
+    anchor_set : required
+        Result dict of ``find_transfer_anchors``.
+    reference_labels : required
+        ``Series`` indexed by reference cell IDs, covering exactly the reference cells, with at
+        least two classes.
+    k_weight : default 50
+        Number of anchors used to weight each query cell (at least 2, at most the number of unique
+        query anchor cells).
+    sd_weight : default 1.0
+        Finite positive bandwidth of the Gaussian weighting kernel.
+    weight_reduction : default 'pcaproject'
+        Query embedding used for weighting: ``'pcaproject'``, ``'cca'`` or ``'rpca_ref'`` (Seurat
+        ``rpca.ref``); must be present in the anchor set.
+    l2_norm : default False
+        Bool; L2-normalise the weighting embedding (not implemented with ``'rpca_ref'``).
+    max_dense_bytes : default 268435456
+        Preflight budget for dense working arrays.
+
+    Returns
+    -------
+    ``dict`` with ``'predictions'`` (``predicted_label``, ``prediction_score``), ``'class_scores'``
+    (cells x classes), ``'weights'`` (sparse anchors x query cells), ``'anchor_index'`` and
+    ``'provenance'``.
+
+    Examples
+    --------
+    >>> from sctidy.annotation.anchor_transfer import transfer_anchor_labels
+    >>> transfer = transfer_anchor_labels(anchor_set, ref.obs['celltype'], k_weight=50)
+    """
+    if not isinstance(weight_reduction, str) or weight_reduction in ('pca', 'lsi', 'lsiproject'):
+        raise NotImplementedError('weight_reduction pca, lsi, lsiproject and custom/integrated embeddings are not implemented')
+    if weight_reduction not in ('pcaproject', 'cca', 'rpca_ref'):
+        raise ValueError('weight_reduction must be pcaproject, cca or rpca_ref')
+    if not isinstance(l2_norm, bool):
+        raise TypeError('l2_norm must be bool')
+    if not isinstance(anchor_set, dict) or anchor_set.get('provenance',{}).get('method') not in _METHODS.values():
+        raise ValueError('expected native find_transfer_anchors result')
+    r, anchors = anchor_set['reference_embedding'], anchor_set['anchors']
+    available = anchor_set.get('weight_embeddings') or {'pcaproject': anchor_set['query_embedding']}
+    if weight_reduction not in available:
+        # Seurat ValidateParams_TransferData: reduction absent from the anchorset.
+        raise ValueError(f'Specified weight_reduction ({weight_reduction}) is not present in the provided anchor set')
+    if l2_norm and weight_reduction == 'rpca_ref':
+        raise NotImplementedError('l2_norm=True with weight_reduction=rpca_ref is not implemented')
+    q = available[weight_reduction]
+    if not isinstance(reference_labels, pd.Series):
+        raise TypeError('categorical reference_labels must be an ID-indexed Series; continuous transfer is not implemented')
+    _ids(reference_labels.index, 'label cell IDs')
+    if set(reference_labels.index) != set(r.index):
+        raise ValueError('labels must exactly cover reference cell IDs')
+    labels = reference_labels.loc[r.index]
+    _labels(labels)
+    classes = list(pd.unique(labels))
+    if len(classes) < 2:
+        raise ValueError('at least two observed classes required')
+    if (not anchors.reference_cell.isin(r.index).all() or
+            not anchors.query_cell.isin(q.index).all() or
+            not np.isfinite(anchors.score).all() or not anchors.score.between(0,1).all()):
+        raise ValueError('invalid anchors or scores')
+    budget = _integer(max_dense_bytes, 'max_dense_bytes')
+    charge = 8*(6*len(q)**2 + 4*len(q)*len(classes) + 6*len(anchors))
+    if charge > budget:
+        raise ValueError(f'max_dense_bytes exceeded before weighting: required {charge}')
+    embedding = q if not l2_norm else pd.DataFrame(_unit(q.to_numpy()),index=q.index,columns=q.columns)
+    weights = _weight_matrix(anchors, embedding, k_weight, sd_weight)
+    codes = pd.Index(classes).get_indexer(labels.loc[anchors.reference_cell])
+    indicator = sparse.csr_matrix((np.ones(len(anchors)),(np.arange(len(anchors)),codes)),shape=(len(anchors),len(classes)))
+    scores = pd.DataFrame((weights.T @ indicator).toarray(), index=q.index, columns=classes)
+    winners = scores.to_numpy().argmax(axis=1)
+    predictions = pd.DataFrame({'predicted_label':np.asarray(classes)[winners],
+                                'prediction_score':scores.to_numpy().max(axis=1)},index=q.index)
+    order = anchor_set['provenance']['query_order']
+    ix = q.index.get_indexer(order)
+    return dict(predictions=predictions.loc[order], class_scores=scores.loc[order],
+                weights=weights[:,ix], anchor_index=anchors.index.copy(),
+                provenance=dict(method=anchor_set['provenance']['method'], k_weight=int(k_weight),sd_weight=float(sd_weight),
+                    weight_reduction=weight_reduction,l2_norm=l2_norm,
+                    calibrated_probabilities=False, classes=classes,query_order=order,
+                    reference_order=list(r.index),resource_charge_bytes=charge))

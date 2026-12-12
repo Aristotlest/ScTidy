@@ -17,7 +17,7 @@ try:  # upstream scikit-fuzzy is an optional oracle only
 except ModuleNotFoundError:
     upstream = skfuzzy = None
 from sctidy._vendor import fcm
-from sctidy import timecourse_analysis as adapter
+from sctidy.stats import timecourse_analysis as adapter
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +55,7 @@ class TestVendorFCM(unittest.TestCase):
     @unittest.skipIf(skfuzzy is None, 'optional upstream scikit-fuzzy (oracle) not installed')
     def test_full_adapter_old_new_exact(self):
         # Recreate only the old import boundary; use the unchanged adapter body.
-        source = (ROOT / 'sctidy' / 'timecourse_analysis.py').read_text()
+        source = (ROOT / 'sctidy' / 'stats' / 'timecourse_analysis.py').read_text()
         old = source.replace('from sctidy._vendor import fcm as skfuzzy', 'import skfuzzy').replace(
             'from sctidy._vendor.fcm import cmeans', 'from skfuzzy.cluster import cmeans')
         self.assertNotEqual(source, old)
@@ -109,7 +109,7 @@ class Block(importlib.abc.MetaPathFinder):
             raise ImportError('external skfuzzy forbidden')
 sys.meta_path.insert(0, Block())
 import numpy as np, pandas as pd
-from sctidy.timecourse_analysis import run_mfuzz
+from sctidy.stats.timecourse_analysis import run_mfuzz
 x = pd.DataFrame(np.random.default_rng(20261108).normal(size=(25, 5)))
 before = x.copy(deep=True)
 state = np.random.get_state()

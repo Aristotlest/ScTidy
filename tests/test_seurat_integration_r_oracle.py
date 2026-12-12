@@ -19,8 +19,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import sc_seurat_integration as module
-from sctidy.sc_seurat_integration import run_seurat_integration
+from sctidy.integration import seurat_integration as module
+from sctidy.integration.seurat_integration import run_seurat_integration
 
 R = _paths.RSCRIPT
 R_ENV = _paths.r_env()

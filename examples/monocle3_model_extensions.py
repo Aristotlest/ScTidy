@@ -8,7 +8,13 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from anndata import AnnData
-from sctidy.monocle3_models import fit_monocle3_models, get_monocle3_coefficient_table, evaluate_monocle3_fits, compare_monocle3_models, predict_monocle3_models
+from sctidy.trajectory.monocle3_models import (
+    fit_monocle3_models,
+    get_monocle3_coefficient_table,
+    evaluate_monocle3_fits,
+    compare_monocle3_models,
+    predict_monocle3_models,
+)
 
 rng = np.random.default_rng(17)
 n = 1200

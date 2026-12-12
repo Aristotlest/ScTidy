@@ -13,7 +13,7 @@
    - each value is `(x - mean) * (1 / sigma)`, clipped above at `scale.max = 10`;
    - a column with zero variance stays 0.
    - The counts are integers, so the result is bit-identical to Seurat's. It is stored as `obsm[key_added + '_scaled']`.
-4. The scaled matrix is clustered with R `kmeans(x, centers = n_niches, nstart = 30, iter.max = 10)` (Hartigan-Wong). The port (`sctidy/_r_kmeans.py`) translates R 4.6.2 `kmns.f` (AS 136) and the `stats::kmeans` wrapper:
+4. The scaled matrix is clustered with R `kmeans(x, centers = n_niches, nstart = 30, iter.max = 10)` (Hartigan-Wong). The port (`sctidy/_r/kmeans.py`) translates R 4.6.2 `kmns.f` (AS 136) and the `stats::kmeans` wrapper:
    - initial centres are rows of `unique(x)` drawn with `sample.int` on R's Mersenne-Twister stream after `set.seed(random_seed)`, one draw per start;
    - the start with the smallest `sum(withinss)` is kept;
    - R's errors (empty cluster, more centres than distinct points) become `ValueError`;

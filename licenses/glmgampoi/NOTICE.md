@@ -1,8 +1,8 @@
 # glmGamPoi 1.18.0 reference for the SCT Gamma-Poisson modules
 
-`sctidy/_sct_glmgampoi_design.py`, `_sct_glmgampoi_model.py`,
-`_sct_glmgampoi_pipeline.py` and `_sct_glmgampoi_shrinkage.py` reproduce the behaviour of glmGamPoi 1.18.0
-(Bioconductor 3.20) for the SCTransform glmGamPoi routes of `spatial_sct.py`. Their
+`sctidy/_sct_glmgampoi_design.py`, `_kernels/sct_glmgampoi_model.py`,
+`_kernels/sct_glmgampoi_pipeline.py` and `_kernels/sct_glmgampoi_shrinkage.py` reproduce the behaviour of glmGamPoi 1.18.0
+(Bioconductor 3.20) for the SCTransform glmGamPoi routes of `spatial/sct.py`. Their
 module docstrings state the exact upstream functions and source lines used as the
 scientific reference and which parts are independent implementations. No R
 runtime is used.

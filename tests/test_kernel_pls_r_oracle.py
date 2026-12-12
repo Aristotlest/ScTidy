@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Black-box comparison of sctidy._kernel_pls with R pls 2.9.0.
+"""Black-box comparison of sctidy._r.kernel_pls with R pls 2.9.0.
 
 The oracle is ``pls::kernelpls.fit`` and ``pls::plsr(method="kernelpls")`` +
 ``pls::R2`` / ``pls::RMSEP(estimate="train")`` called through
@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sctidy._kernel_pls import kernel_pls, pls_r2_rmsep
+from sctidy._r.kernel_pls import kernel_pls, pls_r2_rmsep
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "kernel_pls" / "pls_oracle.R"
 RSCRIPT = _paths.RSCRIPT

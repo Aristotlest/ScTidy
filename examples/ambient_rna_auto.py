@@ -8,8 +8,11 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_ambient_rna import (estimate_ambient_profile,
-    auto_estimate_ambient_contamination, correct_ambient_counts)
+from sctidy.qc.ambient_rna import (
+    estimate_ambient_profile,
+    auto_estimate_ambient_contamination,
+    correct_ambient_counts,
+)
 
 rng = np.random.default_rng(61)
 empty = np.zeros((1000, 6), dtype=int)

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 from scipy.stats import pearsonr, spearmanr
 
-from sctidy.gene_score_correlation import calculate_gene_score_correlation, correlate_gene_scores
-from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
+from sctidy.stats.gene_score_correlation import calculate_gene_score_correlation, correlate_gene_scores
+from sctidy.stats.gene_score_correlation_plotting import plot_gene_score_correlation
 
 
 def scores():

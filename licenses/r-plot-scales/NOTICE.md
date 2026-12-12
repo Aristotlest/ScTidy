@@ -5,7 +5,7 @@ that ggplot2 plots use through scales, so the Seurat/monocle/enrichplot plot por
 R colours byte for byte. It is checked against R by
 `tests/test_seurat_umap_dotplot_r_oracle.py` and the plot oracles of its callers.
 
-| Upstream (version) | Licence (installed DESCRIPTION) | Used in `_rplot_scales.py` | Files here |
+| Upstream (version) | Licence (installed DESCRIPTION) | Used in `plotting/_rplot_scales.py` | Files here |
 | --- | --- | --- | --- |
 | scales 1.4.0 (CRAN) | `MIT + file LICENSE` (YEAR 2025, COPYRIGHT HOLDER scales authors) | `colour_ramp`, `hue_pal`, `rescale` rules (re-implemented) | `scales-DESCRIPTION`, `scales-LICENSE`, `scales-MIT.txt` |
 | farver 2.1.2 (CRAN) | `MIT + file LICENSE` (YEAR 2018, COPYRIGHT HOLDER Thomas Lin Pedersen) | sRGB/XYZ/Lab/polar-Luv conversion constants and order (re-implemented) | `farver-DESCRIPTION`, `farver-LICENSE`, `farver-MIT.txt` |

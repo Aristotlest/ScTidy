@@ -10,7 +10,7 @@ from statsmodels.stats.multitest import multipletests
 
 from sctidy._vendor import limma as vendored_limma
 from sctidy._vendor.limma import contrasts_fit, e_bayes, lm_fit
-from sctidy.gsva_analysis import compare_score_conditions
+from sctidy.stats.gsva_analysis import compare_score_conditions
 
 
 def _design(m, paired):

@@ -76,7 +76,7 @@ plotting entry: the older duplicate `sc_regulon_heatmap.plot_pyscenic_auc_ggplot
 - `cluster_rows=True` requires complete finite selected scores; no imputation or
   dropping incomplete rows. Disable clustering for NA data. Clustering is R
   `cutree(hclust(dist(x, row_distance_method), row_hclust_method), k)` through
-  the exact ports in `_r_hclust.py`: all R distances (euclidean, maximum,
+  the exact ports in `_r/hclust.py`: all R distances (euclidean, maximum,
   manhattan, canberra, binary, minkowski) and linkages (`ward_d` = R ward.D, `ward` = R ward.D2,
   single, complete, average, mcquitty, median, centroid), with R's leaf order
   and tie handling (oracle: tests/test_pyscenic_plots_r_oracle.py).

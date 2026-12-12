@@ -18,8 +18,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_markers import find_all_cluster_markers
-from sctidy.scanpy_workflow import _seurat_scale
+from sctidy.annotation.markers import find_all_cluster_markers
+from sctidy.pp.scanpy_workflow import _seurat_scale
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = str(_paths.r_script('find_all_cluster_markers.R'))

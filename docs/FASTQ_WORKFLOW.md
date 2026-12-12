@@ -8,7 +8,7 @@ Within this workflow, spliced/unspliced counts for RNA velocity come only from t
 
 ```python
 from pathlib import Path
-from sctidy.fastq_workflow import fastq_to_object
+from sctidy.fastq.omics_workflow import fastq_to_object
 
 # Explicit execution: inspect a dry-run plan with the same arguments first.
 result = fastq_to_object(
@@ -37,7 +37,7 @@ Runnable example: [`notebooks/fastq_tiny_validation.ipynb`](../notebooks/fastq_t
 
 Real vendor runs (2026-11-28, public data): Cell Ranger 10.0.0, through `fastq_to_object(backend='cellranger', chemistry='SC3Pv3', run=True)`, processed the public 10x PBMC 1k v3 FASTQ (GRCh38-2024-A) and gave 1,221 cells × 38,606 genes; the AnnData read in matched, value by value, an independent `scanpy.read_10x_h5` read of the same output. This is a vendor-tool run validated on public data, not research-data acceptance. The same FASTQ was run for real with `backend='starsolo'` (STAR 2.7.11b, samtools 1.21, an index built in-house from the same GRCh38-2024-A reference, `starsolo_chemistry='10x_3prime_v3'`): 1,229 cells × 38,606 genes; the four layers counts/spliced/unspliced/ambiguous matched a direct read of the Solo.out MTX value by value, and BAM/BAI passed samtools checks. It shares 1,216 cells with Cell Ranger (Jaccard 0.985), and the Spearman correlation of per-cell total UMI is 0.984. The two backends use different native barcode conventions (Cell Ranger `AAAC…-1`, STARsolo without suffix); when reading STARsolo, scTidy adds `-1` to the obs names and `original_barcode` keeps each tool's original value, so obs names of the two backends can be aligned directly. SAW 8.3.0 `saw count` was run for real once outside scTidy with the same parameters (Stereo-seq public mouse brain chip SS200000135TL_D1, `--skip-cellbin --no-bam`); scTidy read its `tissue.gef` and the GEM exported by geftools and got exactly the same AnnData at bin 1 and bin 50 (details in [SPATIAL_WORKFLOW.md](SPATIAL_WORKFLOW.md#stereo-seq-boundary-saw-83-saw-count)). `execute_stereoseq_workflow(run=True)` itself is covered only by tests with a synthetic `saw` stand-in.
 
-`fastq_workflow.py` provides single-sample 10x Gene Expression orchestration: Cell Ranger `count` produces the filtered matrix and a kept BAM, which are read into a native AnnData with expression counts only. The STARsolo backend in `starsolo_workflow.py` produces both Gene counts and Velocyto spliced/unspliced/ambiguous matrices. The output is counts / velocity input data, not a velocity model; no QC, normalization, integration/batch correction, moments or velocity model is run. Saving h5ad requires an explicit `output_h5ad`.
+`fastq/omics_workflow.py` provides single-sample 10x Gene Expression orchestration: Cell Ranger `count` produces the filtered matrix and a kept BAM, which are read into a native AnnData with expression counts only. The STARsolo backend in `fastq/starsolo_workflow.py` produces both Gene counts and Velocyto spliced/unspliced/ambiguous matrices. The output is counts / velocity input data, not a velocity model; no QC, normalization, integration/batch correction, moments or velocity model is run. Saving h5ad requires an explicit `output_h5ad`.
 
 The old workflow refers to an internal Snakemake workflow (`sc_workflow.smk`, `rename_fastq4cellranger.py` and `sc_workflow.yaml`). The old scripts targeted SRR naming/single lane; the rename script renamed files directly, which risks the source files; and some local resource parameters are outdated. This implementation accepts only `sample_Sn_Lnnn_R1/2_nnn.fastq[.gz]` pairs and does not rename or concatenate multiple samples.
 
@@ -59,7 +59,7 @@ scTidy no longer runs velocyto from FASTQ. Existing velocyto loom files made els
 | `fastq_to_h5ad(...)` (Cell Ranger + loom) | Kept as a thin wrapper of `fastq_to_object`: `backend` and `output_h5ad` must be explicit; `run=True` returns native AnnData (both returns a dict by backend). |
 
 ```python
-from sctidy.fastq_workflow import fastq_to_object
+from sctidy.fastq.omics_workflow import fastq_to_object
 plan = fastq_to_object("S1", "/data/S1_fastqs", "/refs/cellranger", "/results/count",
                        backend="cellranger")  # default run=False: only builds a Cell Ranger count plan
 # result = fastq_to_object(..., backend="cellranger", run=True)  # counts only, no velocity layers
@@ -89,7 +89,7 @@ Run record: the returned plan gains `log_redaction`, a per-file list of records.
 `run_cellranger_workflow` plans/runs Cell Ranger count on its own; `plan_cellranger_workflow` / `execute_cellranger_workflow` are the equivalent plan + canonical-rebuild execution interfaces (also count only). All default to `run=False`; a dry run writes no files, starts no subprocesses and does not check whether tools are executable. Only an explicit `run=True` starts external computation.
 
 ```python
-from sctidy.fastq_workflow import run_cellranger_workflow
+from sctidy.fastq.omics_workflow import run_cellranger_workflow
 sample_id = "S1"
 fastq_dir = "/data/S1_fastqs"
 transcriptome = "/refs/cellranger"
@@ -104,14 +104,14 @@ The filtered H5 produced by Cell Ranger already contains the expression matrix, 
 With existing Cell Ranger or STARsolo output, `load_samples({'S1': run_dir}, platform='10x_chromium', matrix=...)` reads it without running anything: `'filtered'` gives the same names and counts as the FASTQ backends once `min_cells=0, min_features=0` are passed (the `load_samples` defaults for `'filtered'` are 3 and 200, as Seurat `CreateSeuratObject` in the reference script; the FASTQ backends do not filter), and `'raw'` reads `outs/raw_feature_bc_matrix[.h5]` (STARsolo `Solo.out/Gene/raw`; all droplets, including empty ones) with the same obs, feature and counts conventions. Cell names are the barcodes (STARsolo barcodes get the Cell Ranger suffix `-1`, `obs['original_barcode']` keeps the STARsolo value), feature names are the Seurat names (symbols made unique) with the IDs in `var['gene_ids']`, as everywhere in scTidy. `import_cellranger_result` was removed in 0.4.0. The raw matrix is the unfiltered input of ambient RNA estimation ([AMBIENT_RNA.md](AMBIENT_RNA.md)). The filtered object records `raw_counts_path` in its provenance, or `None` if the run has no raw matrix. The raw matrix lists every barcode with counts, so it is large. On the public 10x PBMC 10k v3 H5 pair (2026-12-07, measured with the former `import_cellranger_result`; vendor H5 files only, scTidy did not run Cell Ranger), the raw import had 6,794,880 droplets × 33,538 genes. Reading both matrices took 47 s with a peak RSS of 5.7 GB. All 11,769 filtered cells were in the raw object with identical counts, and `estimate_ambient_profile` ran on the pair without renaming.
 
 ```python
-from sctidy.object_io import load_samples
+from sctidy.io.object_io import load_samples
 droplets = load_samples({"S1": "runs/S1"}, platform="10x_chromium", matrix="raw")  # read-only
 ```
 
 With existing STARsolo output, read counts and the three splice matrices directly:
 
 ```python
-from sctidy.starsolo_workflow import read_starsolo_velocity
+from sctidy.fastq.starsolo_workflow import read_starsolo_velocity
 obj = read_starsolo_velocity("/results/solo/S1", sample_id="S1")  # read-only; runs no external tools
 adata = obj.adata  # layers: counts, spliced, unspliced, ambiguous
 ```
@@ -144,7 +144,7 @@ Both auto and manual modes must produce BAM. scTidy removed the `create_bam` Pyt
 `resolve_fastq_resources` removed the `samtools_threads` / `samtools_memory_mb` parameters and return fields that only served the velocyto step; passing them raises `TypeError`, and the FASTQ entry points do not accept these two parameters either. STARsolo sorting defaults to min(4, budget/4) GB with a single sort thread; explicit values must not exceed half the budget. The reference budget check also adds the known total size of the `Genome+SA+SAindex` files, the required BAM sort budget and a 2GB minimum runtime workspace; reaching the job budget means rejection. Cell Ranger checks only these three files visible under transcriptome/star; unknown overhead for missing or other reference structures cannot be inferred. File sizes are only a lower bound; the actual RSS of indexing/decompression/counting can be higher. The policy is not a cgroup/hard RSS guarantee and cannot guarantee that vendor requirements are met; large references should move to a larger host as the vendor requires, instead of silently over-committing. It does not install tools, rebuild indexes, save automatically, or automatically detect FASTQ assay/chemistry.
 
 ```python
-from sctidy.fastq_resources import resolve_fastq_resources
+from sctidy.fastq.resources import resolve_fastq_resources
 resources = resolve_fastq_resources(total_memory_gb=32)  # auto: 24 GiB, n_jobs=4, 1 sample, mandatory BAM
 manual = resolve_fastq_resources(memory_gb=20, n_jobs=2)  # no host memory probe; mandatory BAM
 # Space Ranger: plan_visium_workflow(..., total_memory_gb=32) -> --localcores 4 --localmem 24 on a host with >=4 CPUs
@@ -161,7 +161,7 @@ manual = resolve_fastq_resources(memory_gb=20, n_jobs=2)  # no host memory probe
 The default `run=False` writes no files, runs no subprocesses and does not require tools to be installed. After STARsolo successfully produces a coordinate-sorted BAM, the workflow uses the top-level `samtools` (default `samtools`) to run `quickcheck`, `index -@ N -b BAM BAM.bai` and `idxstats` for validation; the BAI is always `Aligned.sortedByCoord.out.bam.bai`, and on failure an error is raised and the BAM is kept. Extra index threads follow the core budget as `max(0, n_jobs-1)`. `read_starsolo_velocity` only reads existing results and does not create an index; a historical BAM without a BAI can still be imported. STARsolo needs an explicit `starsolo_genome_dir` (not the Cell Ranger transcriptome; compatibility is never inferred automatically), an uncompressed `.txt` `starsolo_whitelist`, and `starsolo_chemistry='10x_3prime_v2'` or `'10x_3prime_v3'`. Unknown chemistry is not guessed; 5prime is not validated and is rejected. `starsolo_strand` is explicitly Forward (default), Reverse or Unstranded. The STAR path can be given with `star`; a modern STAR that supports Velocyto/EmptyDrops_CR is required, the release 2.7.11b is recommended, and the old 2.7.2a bundled with Cell Ranger is not used. The STAR genome index must be compatible with the STAR binary version that runs; for example, an old index built by Cell Ranger (versionGenome 2.7.1a) may be rejected by STAR 2.7.11b. The workflow does not automatically rebuild or modify any reference index; the user must provide a compatible index.
 
 ```python
-from sctidy.fastq_workflow import fastq_to_object
+from sctidy.fastq.omics_workflow import fastq_to_object
 sample_id = "S1"
 fastq_dir = "/data/S1_fastqs"
 transcriptome = None  # STARsolo does not access the Cell Ranger reference

@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.overrepresentation import run_overrepresentation_analysis
+from sctidy.stats.overrepresentation import run_overrepresentation_analysis
 
 
 def markers(genes=("TP53", "EGFR")):
@@ -25,7 +25,7 @@ def kegg(monkeypatch):
         # synthetic BRITE br08901 excerpt; 00002 has no category (R gives NA)
         'get/br:br08901': '+C\tMap number\n!\nASynthetic A\nB  Synthetic B\nC    00001  Term one\n!\n',
     }
-    from sctidy import _ora_data
+    from sctidy.stats import _ora_data
     _ora_data._kegg_data.cache_clear()
     _ora_data._kegg_categories.cache_clear()
     def get(url):
@@ -50,7 +50,7 @@ def test_marker_statistics_overlap_family_and_columns(kegg):
     assert result.genes.tolist() == ['7157/1956', '7157']
     assert result.gene_symbols.tolist() == ['TP53/EGFR', 'TP53']      # default scTidy column
     assert result.cluster.tolist() == ['A', 'A']
-    from sctidy._ora_stats import _COLUMNS, PUBLIC_COLUMNS
+    from sctidy.stats._ora_stats import _COLUMNS, PUBLIC_COLUMNS
     public = [PUBLIC_COLUMNS.get(c, c) for c in _COLUMNS]
     public.insert(public.index('genes') + 1, 'gene_symbols')
     assert result.columns.tolist() == ['category', 'subcategory'] + public + ['cluster']
@@ -105,7 +105,7 @@ def test_cutoffs_and_failed_qvalue(kegg):
 
 
 def test_network_failure_is_explicit(monkeypatch):
-    from sctidy import _ora_data
+    from sctidy.stats import _ora_data
     _ora_data._kegg_data.cache_clear()
     def fail(*args, **kwargs):
         import urllib.error
@@ -116,7 +116,7 @@ def test_network_failure_is_explicit(monkeypatch):
 
 
 def test_wang_and_simplify_ties():
-    from sctidy._ora_go import _simplify, _semantic_values, _wang
+    from sctidy.stats._ora_go import _simplify, _semantic_values, _wang
     graph = {'child': [('parent','is_a')], 'sibling':[('parent','part_of')],
              'parent':[('root','is_a')], 'root':[('all','isa')]}
     a = _semantic_values('child', graph)
@@ -158,7 +158,7 @@ def test_urllib_fetch_and_http_error_mapping(monkeypatch):
     import http.server
     import threading
     import urllib.error
-    from sctidy import _ora_data
+    from sctidy.stats import _ora_data
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -196,7 +196,7 @@ def test_urllib_fetch_and_http_error_mapping(monkeypatch):
 
 
 def test_br08901_categories_parse_and_fail_explicitly(monkeypatch):
-    from sctidy import _ora_data
+    from sctidy.stats import _ora_data
     text = ('+C\tMap number\n!\nAMetabolism\nB  Global and overview maps\n'
             'C    01100  Metabolic pathways\nB  Carbohydrate metabolism\nC    00010  Glycolysis\n'
             'AOrganismal Systems\nB  Immune system\nC    04640  Hematopoietic cell lineage\n!\n')
@@ -216,7 +216,7 @@ def test_br08901_categories_parse_and_fail_explicitly(monkeypatch):
 
 def test_kegg_key_types_match_download_kegg(monkeypatch):
     # keyType "kegg" keeps KEGG gene IDs; "ncbi-geneid" drops genes without a conversion entry
-    from sctidy import _ora_data
+    from sctidy.stats import _ora_data
     responses = {'link/mmu/pathway': 'path:mmu00001\tmmu:1\npath:mmu00001\tmmu:2\npath:mmu09999\tmmu:1\n',
                  'list/pathway/mmu': 'path:mmu00001\tTerm one - Mus musculus (house mouse)\n',
                  'conv/ncbi-geneid/mmu': 'mmu:1\tncbi-geneid:1\n'}

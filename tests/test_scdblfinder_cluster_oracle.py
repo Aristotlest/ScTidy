@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
-from sctidy._scdblfinder_cluster import metacells, draw_pairs, create_pairs, simulate, trim_pools
+from sctidy.qc._scdblfinder_cluster import metacells, draw_pairs, create_pairs, simulate, trim_pools
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'tests/fixtures/scdblfinder/cluster-oracle/fixture'
 

@@ -11,14 +11,15 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.sc_qc import calculate_gene_qc
-from sctidy.sc_qc_filter import filter_qc
-from sctidy.sc_qc_flags import (flag_sc_qc, filter_flagged_cells, summarize_cell_retention)
-from sctidy.sc_annotation import (annotate_cells_manual, summarize_celltype_qc)
-from sctidy.sc_markers import find_all_markers
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.scanpy_workflow import (mark_low_expression, scale_data, normalize_log1p, select_highly_variable)
-from sctidy.dimensionality import (run_pca, build_neighbors, run_scanpy_umap, find_clusters)
+from sctidy.qc.metrics import calculate_gene_qc
+from sctidy.qc.filtering import filter_qc
+from sctidy.qc.flags import flag_sc_qc, filter_flagged_cells, summarize_cell_retention
+from sctidy.annotation.manual_labels import annotate_cells_manual, summarize_celltype_qc
+from sctidy.annotation.markers import find_all_markers
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.pp.scanpy_workflow import mark_low_expression, scale_data, normalize_log1p, select_highly_variable
+from sctidy.pp.dimensionality import run_pca, build_neighbors, run_scanpy_umap
+from sctidy.clustering.graph_clusters import find_clusters
 
 
 def counts_fixture():
@@ -485,7 +486,7 @@ class EndToEndTests(unittest.TestCase):
         a.uns['custom_metadata'] = {'values': np.array([0., np.nan]), 'label': 'retain'}
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            qc = calculate_gene_qc(calculate_qc := __import__('sctidy.sc_qc', fromlist=['_']).calculate_qc(a, source='layer:counts'),
+            qc = calculate_gene_qc(calculate_qc := __import__('sctidy.qc.metrics', fromlist=['_']).calculate_qc(a, source='layer:counts'),
                                    source='layer:counts')
             flagged = flag_sc_qc(qc, method='fixed',
                                  thresholds={'nCount_RNA': (20, None),

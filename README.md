@@ -232,8 +232,8 @@ runs the 13 steps one by one on synthetic data
 
 > **Optional: the `>>>` pipe.** The method chain above is plain Python. As an alternative,
 > `a >>> f(x=1)` means `f(a, x=1)`. It is not plain Python syntax:
-> `python -m sctidy.pipeline <file>.pyp` handles it for scripts; in Jupyter/IPython, run
-> `from sctidy.pipeline_interactive import enable_pipeline; enable_pipeline()` once first
+> `python -m sctidy.core.pipeline <file>.pyp` handles it for scripts; in Jupyter/IPython, run
+> `from sctidy.core.pipeline_interactive import enable_pipeline; enable_pipeline()` once first
 > (otherwise you get `SyntaxError: invalid syntax`). In plain Python, write the calls
 > nested or one per line instead.
 
@@ -333,25 +333,25 @@ The plotting functions are imported from their modules:
 
 | Plot | Functions | Module |
 | --- | --- | --- |
-| QC distributions, cutoffs and before/after | `plot_qc_overview`, `plot_qc_metrics`, `plot_qc_scatter`, `prepare_qc_plots` | `sctidy.sc_qc_plotting` |
-| UMAP by cluster, cell type or gene | `prepare_umap` → `plot_umap` | `sctidy.sc_embedding_plotting` |
-| Any embedding, one feature, expression summaries, composition | `plot_embedding`, `plot_feature`, `plot_expression_summary`, `plot_composition` | `sctidy.visualization` |
-| Dot plot (Seurat `DotPlot`) | `prepare_dotplot` → `plot_dotplot` | `sctidy.sc_dotplot` |
-| Violin plots | `plot_expression_violin`, `plot_sc_violin`, `plot_bulk_violin` | `sctidy.expression_violin` |
-| Annotated expression heatmap | `plot_annotated_heatmap` | `sctidy.sc_annotated_heatmap` |
-| Cell-type percentages per sample | `prepare_cell_type_percentage` → `plot_cell_type_percentage` | `sctidy.sc_composition_plotting` |
-| Clustering across resolutions (clustree) | `plot_clustree_overlay` | `sctidy.sc_clustree_plotting` |
-| Spatial spots and features | `prepare_spatial` → `plot_spatial` | `sctidy.sc_spatial_plotting` |
-| Monocle 2 / 3 trajectories | `plot_monocle_trajectory`, `plot_monocle2_trajectory`, `plot_monocle3_trajectory` | `sctidy.monocle_trajectory_plotting` |
-| Monocle 3 principal graph | `plot_monocle3_graph` | `sctidy.monocle3_trajectory` |
-| Monocle 2 gene trends, heatmap, branch volcano | `plot_monocle2_gene_trends`, `plot_monocle2_heatmap`, `plot_monocle2_branch_volcano` | `sctidy.monocle2_plotting`, `sctidy.monocle2_heatmap`, `sctidy.monocle2_volcano_plotting` |
-| Composition along pseudotime | `plot_monocle2_pseudotime_composition_breakpoints` | `sctidy.pseudotime_composition_plotting` |
-| Time-course gene clusters (Mfuzz) | `plot_mfuzz_clusters`, `plot_mfuzz_fpc` | `sctidy.timecourse_plotting` |
-| RNA velocity and cell fate | `plot_rna_velocity`, `plot_velocity_result`; `plot_cellrank_result` | `sctidy.velocity_analysis`; `sctidy.cellrank_analysis` |
-| Regulon activity (SCENIC) | `plot_pyscenic_auc`, `plot_pyscenic_auc_by_group`, `plot_pyscenic_modules`, `plot_pyscenic_sample_diagnostics` | `sctidy.sc_regulon_auc_plotting`, `sctidy.sc_regulon_group_plotting`, `sctidy.sc_regulon_module_plotting`, `sctidy.sc_regulon_plotting` |
-| Cell–cell communication | `plot_cellchat_communication_dotplot`; `plot_cellphonedb_interactions`; `plot_nichenet_ligand_target_heatmap` | `sctidy.sc_cellchat_plotting`; `sctidy.sc_cellphonedb`; `sctidy.sc_nichenet` |
-| GSEA running score | `plot_preranked_gsea_gene` | `sctidy.gsea_plotting` |
-| Gene–score correlation | `plot_gene_score_correlation` | `sctidy.gene_score_correlation_plotting` |
+| QC distributions, cutoffs and before/after | `plot_qc_overview`, `plot_qc_metrics`, `plot_qc_scatter`, `prepare_qc_plots` | `sctidy.qc.plotting` |
+| UMAP by cluster, cell type or gene | `prepare_umap` → `plot_umap` | `sctidy.plotting.embedding_plotting` |
+| Any embedding, one feature, expression summaries, composition | `plot_embedding`, `plot_feature`, `plot_expression_summary`, `plot_composition` | `sctidy.plotting.visualization` |
+| Dot plot (Seurat `DotPlot`) | `prepare_dotplot` → `plot_dotplot` | `sctidy.plotting.dotplot` |
+| Violin plots | `plot_expression_violin`, `plot_sc_violin`, `plot_bulk_violin` | `sctidy.plotting.expression_violin` |
+| Annotated expression heatmap | `plot_annotated_heatmap` | `sctidy.annotation.annotated_heatmap` |
+| Cell-type percentages per sample | `prepare_cell_type_percentage` → `plot_cell_type_percentage` | `sctidy.stats.composition_plotting` |
+| Clustering across resolutions (clustree) | `plot_clustree_overlay` | `sctidy.clustering.clustree_plotting` |
+| Spatial spots and features | `prepare_spatial` → `plot_spatial` | `sctidy.spatial.spatial_plots` |
+| Monocle 2 / 3 trajectories | `plot_monocle_trajectory`, `plot_monocle2_trajectory`, `plot_monocle3_trajectory` | `sctidy.trajectory.monocle_trajectory_plotting` |
+| Monocle 3 principal graph | `plot_monocle3_graph` | `sctidy.trajectory.monocle3_trajectory` |
+| Monocle 2 gene trends, heatmap, branch volcano | `plot_monocle2_gene_trends`, `plot_monocle2_heatmap`, `plot_monocle2_branch_volcano` | `sctidy.trajectory.monocle2_plotting`, `sctidy.trajectory.monocle2_heatmap`, `sctidy.trajectory.monocle2_volcano_plotting` |
+| Composition along pseudotime | `plot_monocle2_pseudotime_composition_breakpoints` | `sctidy.trajectory.pseudotime_composition_plotting` |
+| Time-course gene clusters (Mfuzz) | `plot_mfuzz_clusters`, `plot_mfuzz_fpc` | `sctidy.stats.timecourse_plotting` |
+| RNA velocity and cell fate | `plot_rna_velocity`, `plot_velocity_result`; `plot_cellrank_result` | `sctidy.trajectory.velocity_analysis`; `sctidy.trajectory.cellrank_analysis` |
+| Regulon activity (SCENIC) | `plot_pyscenic_auc`, `plot_pyscenic_auc_by_group`, `plot_pyscenic_modules`, `plot_pyscenic_sample_diagnostics` | `sctidy.regulon.auc_plotting`, `sctidy.regulon.group_plotting`, `sctidy.regulon.module_plotting`, `sctidy.regulon.plotting` |
+| Cell–cell communication | `plot_cellchat_communication_dotplot`; `plot_cellphonedb_interactions`; `plot_nichenet_ligand_target_heatmap` | `sctidy.communication.cellchat_plotting`; `sctidy.communication.cellphonedb`; `sctidy.communication.nichenet` |
+| GSEA running score | `plot_preranked_gsea_gene` | `sctidy.stats.gsea_plotting` |
+| Gene–score correlation | `plot_gene_score_correlation` | `sctidy.stats.gene_score_correlation_plotting` |
 
 Plots chain like the workflow. A `prepare_*` function returns the plot data, which carries its
 plot functions as methods: `clustered.prepare_umap(...).plot_umap()` is
@@ -365,7 +365,7 @@ methods (`clustered.plot_embedding(...)`, `plot_feature`, `plot_qc_overview`,
 drawn by name; on a table result `.plot` stays the pandas plot accessor. Dict results come back as `sctidy_plot_dict`, tables as
 `sctidy_plot_table` (a `pandas.DataFrame`), so the data can be inspected before drawing; a plot
 method that does not fit the data raises an error naming the one that does
-([`sctidy.plot_data`](docs/FUNCTIONS.md#sctidyplot_data)). For example, after the quick start:
+([`sctidy.core.plot_data`](docs/FUNCTIONS.md#sctidyplot_data)). For example, after the quick start:
 
 ```python
 filtered["donorA"].plot_qc_overview().save("qc_donorA.png", dpi=150)

@@ -8,7 +8,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_v2
+from sctidy.spatial.sct import sctransform_v2
 
 rng = np.random.default_rng(705)
 n, g = 32, 28

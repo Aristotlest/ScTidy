@@ -1,6 +1,6 @@
 # Seurat anchor-transfer source provenance
 
-`sc_anchor_transfer.py` is a source-derived Python implementation of the bounded
+`annotation/anchor_transfer.py` is a source-derived Python implementation of the bounded
 Seurat 5.4.0 LogNormalize/pcaproject branch and categorical transfer. The
 upstream software is copyright (c) 2021 Seurat authors, licensed MIT + file
 LICENSE. The installed and public LICENSE both specify YEAR: 2021 and

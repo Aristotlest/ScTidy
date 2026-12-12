@@ -11,7 +11,7 @@ import pandas as pd
 import plotnine
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy import visualization as v
+from sctidy.plotting import visualization as v
 
 
 def table():
@@ -66,7 +66,7 @@ def guarded(name, *args, **kwargs):
         raise ImportError('blocked plotnine')
     return real(name, *args, **kwargs)
 builtins.__import__ = guarded
-from sctidy import visualization
+from sctidy.plotting import visualization
 assert callable(visualization.plot_composition)
 print('lazy import: PASS')
 """

@@ -12,31 +12,33 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import _package
+
 import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.object_display import glimpse
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.object_display import glimpse
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 
 #: Method forms added for chaining: method name -> module of the delegated function.
 FORWARDED = {
-    'standardize_column_names': 'column_names', 'add_gene_positions': 'gene_positions',
-    'add_monocle2_custom_group': 'monocle2_differential',
-    'add_monocle2_trajectory_to_anndata': 'monocle2_ext_anndata',
-    'map_umap_to_monocle3': 'monocle3_trajectory', 'run_monocle3_trajectory': 'monocle3_trajectory',
-    'annotate_clusters': 'sc_annotation', 'run_infercnv': 'sc_cnv', 'score_cnv': 'sc_cnv',
-    'score_ithgex': 'sc_cnv', 'score_ithcna': 'sc_cnv', 'run_fastmnn': 'sc_fastmnn',
-    'build_milo_nhoods': 'sc_milo', 'add_qc_metrics': 'sc_qc', 'run_singler': 'sc_singler',
-    'run_slingshot': 'sc_slingshot', 'set_metadata': 'single_cell',
-    'map_annotations': 'single_cell', 'build_spatial_neighbors': 'spatial_analysis',
-    'build_banksy_matrix': 'spatial_banksy', 'build_niche_assay': 'spatial_niche',
-    'add_ucell_score': 'ucell_scoring', 'run_diffusion_map': 'dimensionality',
+    'standardize_column_names': 'core.column_names', 'add_gene_positions': 'core.gene_positions',
+    'add_monocle2_custom_group': 'trajectory.monocle2_differential',
+    'add_monocle2_trajectory_to_anndata': 'trajectory.monocle2_ext_anndata',
+    'map_umap_to_monocle3': 'trajectory.monocle3_trajectory', 'run_monocle3_trajectory': 'trajectory.monocle3_trajectory',
+    'annotate_clusters': 'annotation.manual_labels', 'run_infercnv': 'annotation.cnv', 'score_cnv': 'annotation.cnv',
+    'score_ithgex': 'annotation.cnv', 'score_ithcna': 'annotation.cnv', 'run_fastmnn': 'integration.fastmnn',
+    'build_milo_nhoods': 'stats.milo', 'add_qc_metrics': 'qc.metrics', 'run_singler': 'annotation.singler',
+    'run_slingshot': 'trajectory.slingshot', 'set_metadata': 'core.single_cell',
+    'map_annotations': 'core.single_cell', 'build_spatial_neighbors': 'spatial.analysis',
+    'build_banksy_matrix': 'spatial.banksy', 'build_niche_assay': 'spatial.niche',
+    'add_ucell_score': 'pp.ucell_scoring', 'run_diffusion_map': 'pp.dimensionality',
 }
 
 #: Public functions that take an object first and return the same type but deliberately have no
@@ -92,9 +94,9 @@ def test_method_form_forwards_every_argument_unchanged(name):
 
 
 def test_method_forms_record_the_module_function_in_methods_text():
-    from sctidy.history import _delegate as history_delegate
+    from sctidy.core.history import _delegate as history_delegate
     for name in FORWARDED:
-        assert history_delegate('sctidy.sc_tidy_object', f'sctidy_object.{name}') == name
+        assert history_delegate('sctidy.core.tidy_object', f'sctidy_object.{name}') == name
 
 
 def _run(obj, name):
@@ -145,8 +147,8 @@ _SAME_TYPE = re.compile(
 def _same_type_functions():
     """{name: module} of public functions documented to return the type of their first argument."""
     found = {}
-    for path in sorted((ROOT / 'sctidy').glob('*.py')):
-        if path.name.startswith('_') or path.stem in ('sc_tidy_object', 'sc_tidy_dict', 'verbs'):
+    for path in _package.source_files(private=False):
+        if _package.module_name(path) in ('core.tidy_object', 'core.tidy_dict', 'core.verbs'):
             continue
         for node in ast.parse(path.read_text()).body:
             if not isinstance(node, ast.FunctionDef) or node.name.startswith('_'):
@@ -158,7 +160,7 @@ def _same_type_functions():
             match = re.search(r'Returns\n-+\n(.*?)(\n\n|\Z)', doc, re.S)
             text = ' '.join(match.group(1).split()) if match else ''
             if _SAME_TYPE.match(text):
-                found[node.name] = path.stem
+                found[node.name] = _package.module_name(path)
     return found
 
 
@@ -174,14 +176,14 @@ def test_every_same_type_function_has_a_method_form():
 def test_pipe_passes_the_object_and_returns_the_result():
     obj = _obj()
     assert obj.pipe(lambda o, a, *, b: (o, a, b), 1, b=2) == (obj, 1, 2)
-    from sctidy.single_cell import set_metadata
+    from sctidy.core.single_cell import set_metadata
     out = obj.pipe(set_metadata, pd.DataFrame({'obs_id': obj.obs_names, 'v': 1}), columns=['v'])
     assert type(out) is sctidy_object and 'v' in out.obs and 'v' not in obj.obs
     assert out.get_history()['function'].iloc[-1] == 'set_metadata'   # recorded once, by the function
 
 
 def test_pipe_and_map_resolve_at_names_in_the_caller_scope():
-    from sctidy import verbs
+    from sctidy.core import verbs
     cut = 1
     obj = _obj().mutate(n='cluster.cat.codes')
     assert obj.pipe(verbs.filter, 'n >= @cut').n_obs == 20
@@ -190,7 +192,7 @@ def test_pipe_and_map_resolve_at_names_in_the_caller_scope():
 
 
 def test_map_runs_on_every_value_and_keeps_keys_and_order():
-    from sctidy.sc_qc import add_qc_metrics
+    from sctidy.qc.metrics import add_qc_metrics
     samples = sctidy_dict(s2=_obj(), s1=_obj())
     out = samples.map(add_qc_metrics, source='layer:counts')
     assert type(out) is sctidy_dict and list(out) == ['s2', 's1']
@@ -237,7 +239,7 @@ def test_glimpse_returns_its_input_and_prints_numpy_numbers_as_values():
 def test_chains_keep_the_sctidy_object_type_for_type_checkers(tmp_path):
     probe = tmp_path / 'probe.py'
     probe.write_text('import anndata\n'
-                     'from sctidy.sc_tidy_object import sctidy_object\n'
+                     'from sctidy.core.tidy_object import sctidy_object\n'
                      'obj = sctidy_object(anndata.AnnData())\n'
                      "reveal_type(obj.filter('a').normalize_log1p(source='X').run_pca(source='X'))\n"
                      "reveal_type(obj.run_fastmnn(batch_column='b').peek().glimpse())\n"
@@ -248,7 +250,7 @@ def test_chains_keep_the_sctidy_object_type_for_type_checkers(tmp_path):
         cwd=tmp_path, env={'MYPYPATH': str(ROOT), 'PATH': str(Path(sys.executable).parent)},
         capture_output=True, text=True, timeout=600)
     revealed = re.findall(r'Revealed type is "([^"]+)"', completed.stdout)
-    assert revealed[:2] == ['sctidy.sc_tidy_object.sctidy_object'] * 2, completed.stdout
+    assert revealed[:2] == ['sctidy.core.tidy_object.sctidy_object'] * 2, completed.stdout
     assert revealed[2] == 'Any'          # terminal methods stay unannotated
 
 

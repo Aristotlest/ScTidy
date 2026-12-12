@@ -22,7 +22,7 @@ import pandas as pd
 from scipy import sparse
 
 import sctidy
-from sctidy.differential_expression import run_pseudobulk_de
+from sctidy.stats.differential_expression import run_pseudobulk_de
 
 dd, od = sys.argv[1], sys.argv[2]
 t0 = time.time()

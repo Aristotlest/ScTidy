@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
-from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
-from sctidy.sc_regulon_plotting import plot_pyscenic_sample_diagnostics as plot
+from sctidy.regulon.specificity import summarize_pyscenic_auc
+from sctidy.regulon.plotting import plot_pyscenic_sample_diagnostics as plot
 
 
 def summary():

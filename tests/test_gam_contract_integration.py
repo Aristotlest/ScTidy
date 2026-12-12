@@ -13,9 +13,9 @@ def load(name,path):
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     return module
 sys.path.insert(0,str(DOC))
-try:proposed=load('_gam_cs_current',ROOT/'sctidy/_gam_cs.py')
+try:proposed=load('_gam_cs_current',ROOT/'sctidy/_r/gam_cs.py')
 finally:sys.path.pop(0)
-plotting=load('_gam_plot_current',ROOT/'sctidy/monocle2_plotting.py')
+plotting=load('_gam_plot_current',ROOT/'sctidy/trajectory/monocle2_plotting.py')
 FIXTURE=json.loads((ROOT/'tests/data/gam_contract_matrix.json').read_text())
 
 @pytest.mark.parametrize('case',FIXTURE['cases'],ids=lambda c:c['id'])
@@ -38,7 +38,7 @@ def test_public_original_mgcv_full_fit(case):
 @pytest.mark.parametrize('mode',['overall','by_state'])
 def test_public_plot_uses_same_multik_fit(monkeypatch,k,mode):
     import matplotlib.pyplot as plt
-    monkeypatch.setitem(sys.modules,'sctidy._gam_cs',proposed)
+    monkeypatch.setitem(sys.modules,'sctidy._r.gam_cs',proposed)
     x=np.linspace(0,1,120);y=np.sin(6*x)+.02*np.cos(35*x)
     cells=[f'c{i}' for i in range(len(x))]
     state=np.where(np.arange(len(x))<60,'1','2')

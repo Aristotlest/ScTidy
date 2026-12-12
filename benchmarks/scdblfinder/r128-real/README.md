@@ -27,6 +27,6 @@ Median Py-R Spearman is at or above the R-R minimum on every dataset, and the
 per-dataset mean AUROC difference (Py - R) lies within -0.005..+0.003. The first
 attempt exposed a crash in the Python port when a library has fewer cells than
 selected features (J293t-dm, 500 cells < 1352 features; truncated-SVD adjoint
-path); it was fixed in `sctidy/_scdblfinder.py` (`_assessable`) with a regression
+path); it was fixed in `sctidy/qc/_scdblfinder.py` (`_assessable`) with a regression
 test before the comparison was resumed. These Xi & Li data were used during
 scDblFinder development and are not an unseen external validation set.

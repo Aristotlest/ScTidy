@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy import sc_singler
-from sctidy.sc_singler import run_singler
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.annotation import singler as sc_singler
+from sctidy.annotation.singler import run_singler
+from sctidy.core.tidy_object import sctidy_object
 
 
 def _pair(seed=5, n_genes=80, sizes=(12, 10, 9, 8, 6), n_query=30):

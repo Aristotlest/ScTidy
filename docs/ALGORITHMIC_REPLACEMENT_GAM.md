@@ -8,7 +8,7 @@ This is a scoped algorithm-replacement claim, not a claim that scTidy replaces a
 
 ## Replacement claim
 
-For the following exact contract, scTidy's `_gam_cs.py` backend is a reasonable native replacement for the corresponding R call:
+For the following exact contract, scTidy's `_r/gam_cs.py` backend is a reasonable native replacement for the corresponding R call:
 
 ```r
 gam(y ~ s(x, bs = "cs", k = 10), data = data,
@@ -32,7 +32,7 @@ Contract:
 The internal backend source is:
 
 ```text
-_gam_cs.py
+_r/gam_cs.py
 ```
 
 The Monocle2-facing entry point is:
@@ -128,7 +128,7 @@ The `docs/validation/` records are not part of the distributed source tree; the 
 
 Integration evidence (`docs/validation/gam/expanded-comparison.json`) and the fixed contract (`docs/validation/gam/ACCEPTANCE.md`) are kept with the validation records, which are not distributed. That JSON is a copied historical run artifact, not a fresh run on the reader's system. Re-running may expose platform/version differences; report failures rather than adjusting the limits after inspecting them.
 
-The portable reproduction driver was also actually executed when preparing this page: **36/36 passed**, using the same authorized original-R reference environment. Its fresh package versions and per-case metrics are retained in `docs/validation/gam/reproduction-result.json` (validation records, not distributed). Only the backend path in that public report was normalized to the repository-relative `_gam_cs.py`; metric values were not changed. The R session readback of that run confirmed R 4.5.3, mgcv 1.9-5 and OpenBLAS 0.3.33/LAPACK 3.12.0; the frozen test references have since been refit, now with R 4.6.2 / mgcv 1.9-5. This strengthens reproducibility of this contract, not support for excluded models.
+The portable reproduction driver was also actually executed when preparing this page: **36/36 passed**, using the same authorized original-R reference environment. Its fresh package versions and per-case metrics are retained in `docs/validation/gam/reproduction-result.json` (validation records, not distributed). Only the backend path in that public report was normalized to the repository-relative `_r/gam_cs.py`; metric values were not changed. The R session readback of that run confirmed R 4.5.3, mgcv 1.9-5 and OpenBLAS 0.3.33/LAPACK 3.12.0; the frozen test references have since been refit, now with R 4.6.2 / mgcv 1.9-5. This strengthens reproducibility of this contract, not support for excluded models.
 
 ## Scientific interpretation for single-cell and spatial workflows
 

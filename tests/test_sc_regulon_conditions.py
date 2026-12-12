@@ -2,8 +2,8 @@ import copy
 import numpy as np
 import pandas as pd
 import pytest
-from sctidy.sc_regulon_conditions import analyze_pyscenic_conditions
-from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
+from sctidy.regulon.conditions import analyze_pyscenic_conditions
+from sctidy.regulon.specificity import analyze_pyscenic_modules
 
 
 def fixture():
@@ -118,7 +118,7 @@ def test_tuple_design_labels_do_not_delimiter_collide():
 
 
 def test_pipeline_compiler_call():
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     a,m,d=fixture()
     ns=exec_pipeline("r = auc >>> analyze_pyscenic_conditions(metadata, sample_design=design, genotype_levels=['ref','cmp'], treatment_levels=['off','on'])",
         {'auc':a,'metadata':m,'design':d,'analyze_pyscenic_conditions':analyze_pyscenic_conditions})

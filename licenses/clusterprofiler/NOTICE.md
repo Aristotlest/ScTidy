@@ -5,13 +5,13 @@ arithmetic of the clusterProfiler 4.22 family without an R runtime:
 
 | scTidy module | Upstream behaviour reproduced |
 | --- | --- |
-| `_ora_stats.py` | enrichit 0.2.7 `ora_gson` + `get_enriched` (engine of `enrichGO`/`enrichKEGG`) |
-| `_qvalue.py` | qvalue 2.46 `pi0est`/`qvalue`; enrichit 0.2.7 `calculate_qvalue` cascade |
-| `_ora_go.py` | GOSemSim 2.40 Wang semantic values (`getSV`); clusterProfiler `simplify` selection |
-| `_ora_data.py` | clusterProfiler `download_KEGG` membership/name semantics (data downloaded live from KEGG; nothing redistributed) |
-| `overrepresentation.py`, `sc_regulon_annotation.py` | clusterProfiler 4.22 `enrichGO`/`enrichKEGG`/`bitr`, enrichit `EXTID2NAME` |
-| `fgsea_gsea.py::run_fgsea_gsea`, `_fgsea_core.py` (`enrichit_gsea_multilevel_cpp`) | clusterProfiler 4.22 `GSEA` via enrichit 0.2.7 `gsea_gson` (multilevel kernel) |
-| `gsea_plotting.py` | enrichplot 2.0.0 `gseaplot2` panels and rank band |
+| `stats/_ora_stats.py` | enrichit 0.2.7 `ora_gson` + `get_enriched` (engine of `enrichGO`/`enrichKEGG`) |
+| `_r/qvalue.py` | qvalue 2.46 `pi0est`/`qvalue`; enrichit 0.2.7 `calculate_qvalue` cascade |
+| `stats/_ora_go.py` | GOSemSim 2.40 Wang semantic values (`getSV`); clusterProfiler `simplify` selection |
+| `stats/_ora_data.py` | clusterProfiler `download_KEGG` membership/name semantics (data downloaded live from KEGG; nothing redistributed) |
+| `stats/overrepresentation.py`, `regulon/annotation.py` | clusterProfiler 4.22 `enrichGO`/`enrichKEGG`/`bitr`, enrichit `EXTID2NAME` |
+| `stats/fgsea_gsea.py::run_fgsea_gsea`, `stats/_fgsea_core.py` (`enrichit_gsea_multilevel_cpp`) | clusterProfiler 4.22 `GSEA` via enrichit 0.2.7 `gsea_gson` (multilevel kernel) |
+| `stats/gsea_plotting.py` | enrichplot 2.0.0 `gseaplot2` panels and rank band |
 
 Upstream packages (installed DESCRIPTION files from the R 4.6.2 / Bioconductor 3.24
 reference environment are reproduced here):

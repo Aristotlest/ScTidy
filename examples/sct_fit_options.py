@@ -4,13 +4,13 @@ import sys
 
 # Resolve the source checkout explicitly, as in the adjacent SCT examples.
 checkout = Path(__file__).resolve().parents[1]
-if (checkout/'sctidy'/'spatial_sct.py').is_file():
+if (checkout/'sctidy'/'spatial'/'sct.py').is_file():
     sys.path.insert(0, str(checkout))
 
 import anndata as ad
 import numpy as np
 from scipy import sparse
-from sctidy.spatial_sct import sctransform_glmgampoi_offset
+from sctidy.spatial.sct import sctransform_glmgampoi_offset
 
 
 def main():

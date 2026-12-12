@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.spatial_sct import _batch_design
-from sctidy._sct_glmgampoi_pipeline import _fit_batch_raw
+from sctidy.spatial.sct import _batch_design
+from sctidy._kernels.sct_glmgampoi_pipeline import _fit_batch_raw
 
 
 
@@ -77,7 +77,7 @@ def test_batch_preflight(bad):
     if bad == 'rank': obs['z'] = 1.
     if bad == 'same': terms += ['batch']
     if bad == 'sampled_missing': obs = obs[obs.batch == 'B']
-    with patch('sctidy._sct_glmgampoi_model.fit_glmgampoi', side_effect=AssertionError('fit started')) as fit:
+    with patch('sctidy._kernels.sct_glmgampoi_model.fit_glmgampoi', side_effect=AssertionError('fit started')) as fit:
         with pytest.raises(ValueError): _batch_design(obs, terms, 'batch')
         fit.assert_not_called()
 
@@ -137,7 +137,7 @@ def test_batch_raw_isolation_serialization(tmp_path):
 
 
 def test_batch_poisson_tie_is_opt_in():
-    from sctidy._sct_glmgampoi_design import _fit_glmgampoi
+    from sctidy._kernels.sct_glmgampoi_design import _fit_glmgampoi
     y, obs = fixture()
     x = _batch_design(obs, ['log_umi'], 'batch')['matrix']
     # Retain the original default failure as evidence; do not alter non-batch.
@@ -242,7 +242,7 @@ def regularization_fixture(sampled=False, batches=2):
     (True, 3, True, 1., 'od_factor', .05),
 ])
 def test_actual_r_batch_regularization(sampled, batches, geometric, eps, mode, bw, tmp_path):
-    from sctidy._sct_glmgampoi_pipeline import _regularize_batch
+    from sctidy._kernels.sct_glmgampoi_pipeline import _regularize_batch
     y, obs, design, cells, genes, raw = regularization_fixture(sampled, batches)
     boundary = mode == 'poisson_boundary'
     if boundary:
@@ -327,7 +327,7 @@ def test_actual_r_batch_regularization(sampled, batches, geometric, eps, mode, b
     'shape', 'raw_shape', 'negative_theta', 'nan_beta', 'bw', 'eps', 'mode', 'fix_intercept',
     'dropped_batch', 'bool_control'])
 def test_batch_regularization_preflight(bad):
-    from sctidy._sct_glmgampoi_pipeline import _regularize_batch
+    from sctidy._kernels.sct_glmgampoi_pipeline import _regularize_batch
     y, obs, design, cells, genes, raw = regularization_fixture(True)
     ids = np.array([f'g{i}' for i in range(y.shape[1])])
     kw = dict(gene_ids=ids, step1_gene_ids=ids[genes], step1_cell_ids=obs.index[cells])
@@ -345,7 +345,7 @@ def test_batch_regularization_preflight(bad):
     if bad == 'fix_intercept': kw['fix_intercept'] = True
     if bad == 'dropped_batch': kw['step1_cell_ids'] = obs.index[obs.batch == 'B']
     if bad == 'bool_control': kw['exclude_poisson'] = 1
-    with patch('sctidy._sct_glmgampoi_pipeline._outliers', side_effect=AssertionError('smoothing started')) as smooth:
+    with patch('sctidy._kernels.sct_glmgampoi_pipeline._outliers', side_effect=AssertionError('smoothing started')) as smooth:
         with pytest.raises(ValueError): _regularize_batch(raw, y, obs, design, **kw)
         smooth.assert_not_called()
 
@@ -370,7 +370,7 @@ def nonreg_fixture(sampled=False, categorical=False, batches=2):
 
 @pytest.mark.parametrize('sampled,categorical,batches', [(False, False, 2), (True, False, 2), (True, True, 3)])
 def test_actual_r_batch_nonreg_correct(sampled, categorical, batches, tmp_path):
-    from sctidy._sct_glmgampoi_pipeline import _fit_batch_nonreg, _derive_batch
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fit_batch_nonreg, _derive_batch
     c, obs, latent, terms, pars = nonreg_fixture(sampled, categorical, batches)
     ids = [f'gene_{j*11}' for j in range(c.shape[1])]
     original = obs.copy(deep=True); pp = pars.copy(); cc = c.copy()
@@ -469,7 +469,7 @@ def test_actual_r_batch_nonreg_correct(sampled, categorical, batches, tmp_path):
 
 def test_batch_nonreg_poisson_isolation_schema(tmp_path):
     import anndata as ad
-    from sctidy._sct_glmgampoi_pipeline import _fit_batch_nonreg, _derive_batch
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fit_batch_nonreg, _derive_batch
     c, obs, latent, terms, pars = nonreg_fixture()
     pars[2, 0] = np.inf
     ids = [f'g{i}' for i in range(c.shape[1])]
@@ -507,7 +507,7 @@ def test_batch_nonreg_poisson_isolation_schema(tmp_path):
 
 @pytest.mark.parametrize('bad', ['rank', 'missing', 'ids', 'shape', 'theta', 'smooth', 'count', 'nonreg', 'scale', 'floor', 'flag'])
 def test_batch_nonreg_output_preflight(bad):
-    from sctidy._sct_glmgampoi_pipeline import _fit_batch_nonreg, _derive_batch
+    from sctidy._kernels.sct_glmgampoi_pipeline import _fit_batch_nonreg, _derive_batch
     c, obs, latent, terms, pars = nonreg_fixture()
     kw = dict(gene_ids=[f'g{i}' for i in range(c.shape[1])])
     if bad == 'rank': obs['w'] = 1.
@@ -517,7 +517,7 @@ def test_batch_nonreg_output_preflight(bad):
     if bad == 'theta': pars[0, 0] = -1
     if bad == 'smooth': pars[0, 1] = np.nan
     if bad == 'count': c.data[0] = -1
-    with patch('sctidy._sct_glmgampoi_model.fit_glmgampoi', side_effect=AssertionError('fit started')) as fitter:
+    with patch('sctidy._kernels.sct_glmgampoi_model.fit_glmgampoi', side_effect=AssertionError('fit started')) as fitter:
         if bad in ['rank', 'missing', 'ids', 'shape', 'theta', 'smooth', 'count']:
             with pytest.raises(ValueError): _fit_batch_nonreg(c, pars, obs, latent, terms, 'batch', **kw)
         else:

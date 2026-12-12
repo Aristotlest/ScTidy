@@ -4,7 +4,13 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from anndata import AnnData
-from sctidy.monocle3_models import fit_monocle3_models, get_monocle3_coefficient_table, evaluate_monocle3_fits, compare_monocle3_models, predict_monocle3_models
+from sctidy.trajectory.monocle3_models import (
+    fit_monocle3_models,
+    get_monocle3_coefficient_table,
+    evaluate_monocle3_fits,
+    compare_monocle3_models,
+    predict_monocle3_models,
+)
 
 
 def simulated(seed=17, family='zinegbinomial', alpha=.7, n=800):

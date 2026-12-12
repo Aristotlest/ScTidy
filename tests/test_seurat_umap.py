@@ -15,7 +15,7 @@ import anndata as ad
 import numpy as np
 import pytest
 
-from sctidy.sc_snn_clustering import run_seurat_umap
+from sctidy.pp.snn_graph import run_seurat_umap
 
 R = _paths.RSCRIPT
 warnings.filterwarnings('ignore', message='Tensorflow not installed')
@@ -72,7 +72,7 @@ def test_outputs_record_determinism_and_nonmutation():
 
 
 def test_scdtidy_object_and_rejections():
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     x, _ = embedding(n_per=20, groups=2)
     obj = sctidy_object(adata(x))
     out = run_seurat_umap(obj, dims=5, n_neighbors=10, reduction_name='umap5')
@@ -130,8 +130,8 @@ def test_neighbourhood_preservation_matches_seurat(tmp_path):
 
 def test_object_and_dict_methods_rerun_only_the_umap():
     import pandas as pd
-    from sctidy.sc_tidy_dict import sctidy_dict
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_dict import sctidy_dict
+    from sctidy.core.tidy_object import sctidy_object
     x, labels = embedding(n_per=40)
     base = adata(x)
     base.obs['seurat_louvain_res_0_5'] = pd.Categorical(labels.astype(str))
@@ -161,8 +161,8 @@ def test_object_and_dict_methods_rerun_only_the_umap():
 
 def test_dict_inplace_is_all_or_nothing():
     # A sample that fails leaves every sample of the dict unchanged.
-    from sctidy.sc_tidy_dict import sctidy_dict
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_dict import sctidy_dict
+    from sctidy.core.tidy_object import sctidy_object
     x, _ = embedding(n_per=40)
     good, bad = sctidy_object(adata(x[:80])), sctidy_object(adata(x[80:, :5]))   # 5 < dims=10
     samples = sctidy_dict(good=good, bad=bad)

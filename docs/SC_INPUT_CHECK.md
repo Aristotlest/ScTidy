@@ -38,7 +38,7 @@ The example below builds its input fully and linearly and does not read real res
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.sc_input import check_sc_input
+from sctidy.io.input_checks import check_sc_input
 
 X = np.array([[3, 0, 1], [0, 2, 0]], dtype=float)
 adata = ad.AnnData(

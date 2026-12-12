@@ -20,8 +20,8 @@ import sys
 import numpy as np
 import pytest
 
-from sctidy import _knncolle_kmknn as km
-from sctidy._mt19937_64 import MT19937_64, standard_uniform
+from sctidy._r import knncolle_kmknn as km
+from sctidy._r.mt19937_64 import MT19937_64, standard_uniform
 
 R = _paths.RSCRIPT
 R_ENV = _paths.r_env()
@@ -193,7 +193,7 @@ def test_tie_order_is_index_order_not_input_order():
 
 _PURE = r'''
 import sys, numpy as np
-from sctidy import _knncolle_kmknn as km
+from sctidy._r import knncolle_kmknn as km
 x = np.load(sys.argv[1]); idx = km.KmknnIndex(x); i, d = idx.query(x[::7], 12)
 np.savez(sys.argv[2], centers=idx.centers, obs=idx.observation_id, i=i, d=d)
 '''

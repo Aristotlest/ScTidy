@@ -16,9 +16,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.history import get_history, methods_text
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.spatial_banksy import build_banksy_matrix
+from sctidy.core.history import get_history, methods_text
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.spatial.banksy import build_banksy_matrix
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'sctidy' / '_vendor' / 'banksy'
@@ -180,7 +180,7 @@ def test_runtime_closure_imports_no_upstream_and_vendor_provenance(tmp_path):
                     raise AssertionError('Forbidden import: ' + fullname)
         sys.meta_path.insert(0, Reject())
         import numpy as np, pandas as pd, anndata as ad
-        from sctidy.spatial_banksy import build_banksy_matrix
+        from sctidy.spatial.banksy import build_banksy_matrix
         rng = np.random.default_rng(1)
         a = ad.AnnData(np.log1p(rng.poisson(2., (40, 5)).astype(float)))
         a.obsm['spatial'] = rng.uniform(0, 10, (40, 2))
@@ -345,8 +345,9 @@ def test_validation_errors_do_not_mutate():
 
 @pytest.mark.skipif(importlib.util.find_spec('scanpy') is None, reason='scanpy not installed')
 def test_chains_into_existing_pca_neighbors_and_leiden():
-    from sctidy.dimensionality import build_neighbors, find_clusters, run_pca
-    from sctidy.sc_annotation_transfer import transfer_cell_labels
+    from sctidy.pp.dimensionality import build_neighbors, run_pca
+    from sctidy.clustering.graph_clusters import find_clusters
+    from sctidy.annotation.label_transfer import transfer_cell_labels
     a = _adata()
     b = build_banksy_matrix(a, source='X', coordinate_key='spatial', lambda_value=0.8,
                             n_neighbors=10)

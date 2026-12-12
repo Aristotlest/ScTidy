@@ -21,7 +21,7 @@ are bundled in `licenses/cellchat/` and wheel data under
 ## API and inputs
 
 ```python
-from sctidy.sc_cellchat import infer_cellchat_communication
+from sctidy.communication.cellchat import infer_cellchat_communication
 result = infer_cellchat_communication(
     data, source="X", groupby="cell_type", species="human", resource=resource,
     n_boot=100, random_seed=1, aggregator="triMean", kh=0.5, hill_n=1,
@@ -136,7 +136,7 @@ single dictionary return to `result`.
 ## Official native database import and useful selection
 
 ```python
-from sctidy.sc_cellchat import import_cellchat_db, select_cellchat_resource, infer_cellchat_native
+from sctidy.communication.cellchat import import_cellchat_db, select_cellchat_resource, infer_cellchat_native
 metadata = dict(species='human', package_version='2.2.0',
     source_commit='623f48f7bb0ddf3b317055d1581150fcc5fad4e3',
     schema='CellChatDB-2.2.0-native', database_version='CellChatDB v1+v2',

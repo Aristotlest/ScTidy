@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from anndata import AnnData
-from sctidy.spatial_deconvolution import run_rctd
+from sctidy.spatial.deconvolution import run_rctd
 
 rng = np.random.default_rng(81)
 profiles = np.ones((30, 2))

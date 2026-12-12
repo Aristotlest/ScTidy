@@ -4,7 +4,7 @@ The copies differ in wording, exception type and range options, which is allowed
 on the input types: NumPy scalars are accepted like Python scalars, ``bool`` is never a number,
 NaN/inf are never real numbers, and a returned value is a Python scalar. ``KNOWN`` lists the
 copies that exist today; a new module-level copy fails ``test_no_new_copies`` (use
-``sctidy._checks`` instead), and a removed copy must be removed from ``KNOWN``.
+``sctidy._utils.checks`` instead), and a removed copy must be removed from ``KNOWN``.
 """
 import ast
 import importlib
@@ -17,24 +17,28 @@ import pytest
 PACKAGE = Path(__file__).resolve().parents[1] / 'sctidy'
 NAMES = ('_bool', '_positive_int', '_real')
 KNOWN = {
-    '_bool': {'gene_positions', 'sc_annotated_heatmap', 'verbs'},
-    '_positive_int': {'_checks', 'sc_ambient_rna', 'sc_markers', 'sc_regulon_cistarget',
-                      'trajectory_sample_statistics'},
-    '_real': {'_checks', 'fgsea_gsea', 'marker_similarity', 'sc_cellphonedb', 'sc_expression_comparison',
-              'sc_fastmnn', 'sc_nichenet', 'sc_regulon_cistarget', 'sc_sample_density',
-              'sc_singler', 'sc_snn_clustering', 'sc_workflow', 'trajectory_differential_expression'},
+    '_bool': {'core.gene_positions', 'annotation.annotated_heatmap', 'core.verbs'},
+    '_positive_int': {'_utils.checks', 'qc.ambient_rna', 'annotation.markers', 'regulon.cistarget',
+                      'trajectory.sample_statistics'},
+    '_real': {'_utils.checks', 'stats.fgsea_gsea', 'annotation.marker_similarity', 'communication.cellphonedb',
+              'stats.expression_comparison', 'integration.fastmnn', 'communication.nichenet', 'regulon.cistarget',
+              'stats.sample_density', 'annotation.singler', 'pp.snn_graph', 'workflows.samples_workflow',
+              'trajectory.differential_expression'},
 }
 # Same name, different job: checks a whole numeric column, not one scalar argument.
-NOT_SCALAR = {('_real', 'sc_regulon_evidence')}
+NOT_SCALAR = {('_real', 'regulon.evidence')}
 
 
 def _defined():
     found = {name: set() for name in NAMES}
-    for path in sorted(PACKAGE.glob('*.py')):
+    for path in sorted(PACKAGE.rglob('*.py')):
+        module = '.'.join(path.relative_to(PACKAGE).with_suffix('').parts)
+        if module.startswith('_vendor'):
+            continue
         for node in ast.parse(path.read_text()).body:
             if isinstance(node, ast.FunctionDef) and node.name in NAMES:
-                if (node.name, path.stem) not in NOT_SCALAR:
-                    found[node.name].add(path.stem)
+                if (node.name, module) not in NOT_SCALAR:
+                    found[node.name].add(module)
     return found
 
 

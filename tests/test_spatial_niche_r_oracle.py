@@ -25,8 +25,8 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy._r_kmeans import r_kmeans
-from sctidy.spatial_niche import build_niche_assay
+from sctidy._r.kmeans import r_kmeans
+from sctidy.spatial.niche import build_niche_assay
 
 RSCRIPT = _paths.RSCRIPT
 

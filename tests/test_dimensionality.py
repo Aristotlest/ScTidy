@@ -16,7 +16,8 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 from scipy import sparse
 
-from sctidy import dimensionality as d
+from sctidy.clustering import graph_clusters as gc
+from sctidy.pp import dimensionality as d
 
 HAS_SCANPY = importlib.util.find_spec('scanpy') is not None
 
@@ -80,7 +81,7 @@ class ImportContract(unittest.TestCase):
         code = """
 import sys
 sys.modules['scanpy'] = None
-from sctidy import dimensionality as d
+from sctidy.pp import dimensionality as d
 import anndata as ad
 import numpy as np
 assert 'scanpy' in sys.modules and sys.modules['scanpy'] is None
@@ -124,7 +125,7 @@ class DimensionalityTests(unittest.TestCase):
 
     def leiden_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
-        return d._cluster_leiden(a, **kw)
+        return gc._cluster_leiden(a, **kw)
 
     def pca_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
@@ -547,11 +548,11 @@ class DimensionalityTests(unittest.TestCase):
             (d.run_pca, dict(source='X', n_comps=3), 'obsm', 'X_pca'),
             (d.build_neighbors, dict(route='scanpy', reduction='rep', n_neighbors=5), 'obsp', 'connectivities'),
             (d.run_scanpy_umap, dict(neighbors_key='neighbors'), 'obsm', 'X_umap'),
-            (d._cluster_leiden, dict(neighbors_key='neighbors'), 'obs', 'scanpy_leiden_res_1_0'),
+            (gc._cluster_leiden, dict(neighbors_key='neighbors'), 'obs', 'scanpy_leiden_res_1_0'),
         ]
         for func, kw, axis, key in cases:
             with self.subTest(operation=func.__name__):
-                a = self.graphcopy() if func in (d.run_scanpy_umap, d._cluster_leiden) else fixture()
+                a = self.graphcopy() if func in (d.run_scanpy_umap, gc._cluster_leiden) else fixture()
                 old = copy.deepcopy(a)
                 b = func(a, **kw)  # Exercise the actual production default.
                 self.assertIsNot(a, b)

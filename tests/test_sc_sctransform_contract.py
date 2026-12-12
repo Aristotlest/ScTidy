@@ -8,9 +8,9 @@ import pytest
 from scipy import sparse
 
 from sctidy import sctidy_object
-from sctidy import sc_sctransform as sct
-from sctidy._r_random import _RUnif, _sample_prob, _sample_prob_certified
-from sctidy.sc_sctransform import run_sctransform
+from sctidy.pp import sctransform as sct
+from sctidy._r.random import _RUnif, _sample_prob, _sample_prob_certified
+from sctidy.pp.sctransform import run_sctransform
 
 FAST = dict(n_genes=5, variable_features_n=6)
 

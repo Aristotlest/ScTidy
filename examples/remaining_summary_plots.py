@@ -8,8 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
-from sctidy.sc_regulon_group_plotting import prepare_pyscenic_auc_by_group, plot_pyscenic_auc_by_group
-from sctidy.monocle2_volcano_plotting import prepare_monocle2_branch_volcano, plot_monocle2_branch_volcano
+from sctidy.regulon.group_plotting import prepare_pyscenic_auc_by_group, plot_pyscenic_auc_by_group
+from sctidy.trajectory.monocle2_volcano_plotting import (
+    prepare_monocle2_branch_volcano,
+    plot_monocle2_branch_volcano,
+)
 
 auc = pd.DataFrame({'TF_A(+)':[0.,.1,.4,.6], 'TF_B(+)':[.3,.2,.1,0.]},index=['c1','c2','c3','c4'])
 metadata = pd.DataFrame({'celltype':['T','T','B','B'],'State':['1','1','2','2']},index=auc.index)

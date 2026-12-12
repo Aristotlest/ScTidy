@@ -84,7 +84,7 @@ The package is not released yet, so no compatibility aliases are kept: old names
 
 **Reduction naming.** User parameters use lowercase reduction names: `reduction='umap'`/`'pca'` (`_api_utils.resolve_reduction`; storage is still `obsm['X_umap']`). `'X_umap'` and `'UMAP'` raise an error that suggests the lowercase name; there is no guessing. Embedding column names in `fetch` are `umap_1`/`umap_2` (starting at 1); `UMAP_1`/`X_umap_1` raise an error. There is no `PC_k` shortcut name.
 
-**Species convention.** User values accept only `'human'`/`'mouse'`. `'hsa'`, `'mmu'`, `'mm'`, `'mm10'`, `'Homo sapiens'` and similar raise `ValueError` and state the value to pass. `target_species` (formerly `species_conversion='hsa2mmu'/'mmu2hsa'`) is `None` or the other species. Functions that depend on gene naming rules default to `species='human'` (sentinel `_species.DEFAULT_SPECIES`, which behaves the same as `'human'`). The mouse-like check runs only when the caller **omits** species, and it only emits a `UserWarning`; it never switches species automatically. An explicit `species='human'` or `'mouse'` skips the check. Heuristic thresholds (`_species.py`):
+**Species convention.** User values accept only `'human'`/`'mouse'`. `'hsa'`, `'mmu'`, `'mm'`, `'mm10'`, `'Homo sapiens'` and similar raise `ValueError` and state the value to pass. `target_species` (formerly `species_conversion='hsa2mmu'/'mmu2hsa'`) is `None` or the other species. Functions that depend on gene naming rules default to `species='human'` (sentinel `_species.DEFAULT_SPECIES`, which behaves the same as `'human'`). The mouse-like check runs only when the caller **omits** species, and it only emits a `UserWarning`; it never switches species automatically. An explicit `species='human'` or `'mouse'` skips the check. Heuristic thresholds (`core/_species.py`):
 - `MIN_SYMBOLS = 10`: the Title-case rule is evaluated only when there are at least 10 symbols that start with a letter (Ensembl IDs and names not starting with a letter are excluded). This avoids false alarms on small panels;
 - `TITLE_FRACTION = 0.5`: the data is called mouse-like only when the fraction of Title-case symbols (such as `Actb`) is **strictly greater** than one half (5/10 does not warn, 6/11 warns);
 - Separate rule: if there is a `^mt-` gene and no `^MT-` gene at all, the data is called mouse-like (not subject to the minimum symbol count).
@@ -200,8 +200,8 @@ User decision: the two marker functions do the same job (one-vs-rest cluster mar
 
 ## NicheNet (2026-11-25)
 
-New: `sc_nichenet.py` (port of nichenetr 2.2.1.1), `nichenet_prior.py` (prior download/conversion/loading) and the private
-`_rds_reader.py`; the facade `sctidy_object.run_nichenet` has the same parameters as `run_nichenet`. See `docs/NICHENET.md` for details.
+New: `communication/nichenet.py` (port of nichenetr 2.2.1.1), `communication/nichenet_prior.py` (prior download/conversion/loading) and the private
+`io/_rds_reader.py`; the facade `sctidy_object.run_nichenet` has the same parameters as `run_nichenet`. See `docs/NICHENET.md` for details.
 
 - The object entry point's first parameter is `data`, and all other parameters are keyword-only. The expression source must be given explicitly as `source=` (registered as
   `log1p_normalized`), the group column is `groupby`, and the species is `species` (normalized by `_species`; only human/mouse accepted).
@@ -500,11 +500,11 @@ Record keys that were already written follow the public parameter renames (2026-
 
 **Record keys named the same as public parameters (2026-12-01, user approved)**: keys in parameter/provenance records that copied old public parameter names were renamed to the current public names. Values are unchanged, and the old keys are not kept: `ncenter`->`n_centers` (DDRTree); `sample_key`->`sample_column` (differential expression, pseudobulk, sample analysis, monocle2 sample extension); `condition_key`->`condition_column`; `donor_key`/`label_key`->`donor_column`/`label_column`; `pair_key`->`pair_column`; `capture_key`/`cluster_key`->`capture_column`/`cluster_column` (SoupX record); `clusters_column`->`cluster_column`, `n_iterations`->`n_iter` (scDblFinder config); `library_key`->`library_column` (sctransform metadata); `fold_change_threshold`->`fold_change_cutoff` (monocle2 differential/BEAM/volcano); `num_paths`->`n_paths`; `num_dim`->`n_dims` (monocle3 UMAP); `norm_method`/`normalization`->`normalization_method` (monocle2/monocle3, expression comparison, sample object); `qval_thresh`/`partition_qval`->`adjusted_p_value_cutoff`/`partition_adjusted_p_value_cutoff` (monocle3 Holm cutoffs); `summarize_celltype_qc` attrs `sample_key`/`celltype_key`->`sample_column`/`cell_type_column`; NicheNet `lfc_cutoff`/`geneset`->`log2_fc_cutoff`/`regulation`; `npcs`->`n_pcs` (anchor transfer); `niters`->`n_iter` (cell calling); CellPhoneDB `iterations`/`pvalue`->`n_permutations`/`p_value_cutoff`; spatial niche `nstart`/`iter_max`->`n_start`/`max_iter`; `nfolds`->`n_folds`; `num_workers`->`n_jobs`; `max_fdr`->`fdr_cutoff`; `minimum_cells_per_group`->`min_cells_per_group` (CellChat). Keys that copy backend fields are kept: CellChat `nboot`/`Kh`, seurat_umap `seed_use`, `batch_key` in Scanpy `uns['hvg']`, mfuzz `maxiter`, qc `nmads`, fastmnn `ndist`, singler `tune_thresh`, sctransform `ncells`, leiden `n_iterations`. Private function parameters and backend call keywords (such as `r_kmeans(nstart=, iter_max=)`) are unchanged. Checked by `tests/test_api_parameter_names.py::test_no_retired_record_keys`.
 
-**DataFrame functions, first batch (2026-12-01, user approved)**: `sctidy.verbs` adds the value functions `case_when`, `recode`, `coalesce`, `str_c`, `n` and the table functions `slice_head`, `slice_sample`, `distinct`, `rename`, `join` (the function forms accept sctidy_object/AnnData/DataFrame, with same-named `sctidy_object` methods). `filter`/`subset` gain `drop_levels=False`, `arrange` gains `na_position='last'`, and `mutate`/`summarise` gain `by=None`. Defaults and behavior of existing parameters are unchanged; `mutate` also copies arrays/Series passed in by the caller (object cells are deep-copied, as in the former `mutate_columns`). `rename_columns`, `mutate_columns`, `arrange_rows` and `distinct_rows` of `tidy_table` were deleted with no aliases (see the "Deleted functions" table above for the mapping). The pure pandas implementation moved to the private `_tidy_frame.py`; the public names live only in `verbs`. Deliberate differences from dplyr: `slice_head(order_by=)` merges `slice_max`/`slice_min` (`with_ties = FALSE`); `join` defaults to `relationship='many-to-one'` and checks it, NA keys do not match, key types must match, and non-key columns with the same name require `suffix`; `recode` checks for keys that do not exist; `case_when`/`coalesce` raise an error on mixed value types, and string results are categorical (levels in case order); `slice_sample` uses `random_seed` (NumPy `default_rng`).
+**DataFrame functions, first batch (2026-12-01, user approved)**: `sctidy.core.verbs` adds the value functions `case_when`, `recode`, `coalesce`, `str_c`, `n` and the table functions `slice_head`, `slice_sample`, `distinct`, `rename`, `join` (the function forms accept sctidy_object/AnnData/DataFrame, with same-named `sctidy_object` methods). `filter`/`subset` gain `drop_levels=False`, `arrange` gains `na_position='last'`, and `mutate`/`summarise` gain `by=None`. Defaults and behavior of existing parameters are unchanged; `mutate` also copies arrays/Series passed in by the caller (object cells are deep-copied, as in the former `mutate_columns`). `rename_columns`, `mutate_columns`, `arrange_rows` and `distinct_rows` of `tidy_table` were deleted with no aliases (see the "Deleted functions" table above for the mapping). The pure pandas implementation moved to the private `core/_tidy_frame.py`; the public names live only in `verbs`. Deliberate differences from dplyr: `slice_head(order_by=)` merges `slice_max`/`slice_min` (`with_ties = FALSE`); `join` defaults to `relationship='many-to-one'` and checks it, NA keys do not match, key types must match, and non-key columns with the same name require `suffix`; `recode` checks for keys that do not exist; `case_when`/`coalesce` raise an error on mixed value types, and string results are categorical (levels in case order); `slice_sample` uses `random_seed` (NumPy `default_rng`).
 
-**DataFrame functions, second batch (2026-12-01, user requested)**: `sctidy.verbs` adds `bind_rows`, `pivot_longer`, `pivot_wider`. They accept only DataFrames (an object raises `TypeError` with a hint to use `obj.meta`/`fetch`) and have no `sctidy_object` methods. Parameter names follow tidyr's `names_to`/`values_to`/`names_from`/`values_from`/`values_fill`/`names_sep`; `.id` -> `id_column`, `id_cols` -> `id_columns`, `values_drop_na` -> `drop_na`, plus new `index_to` (keeps the original row names) and `ignore_index`. Deliberate differences from dplyr/tidyr: `bind_rows` raises an error when column value types differ (no conversion to object/character), row names must be unique (otherwise an error with a hint to use `ignore_index=True`), and ordered categoricals with different levels raise an error; the result of `pivot_longer` has a `RangeIndex`, and `names_to` is categorical; in `pivot_wider`, new columns from a categorical `names_from` follow the level order (only levels that occur, like tidyr `names_sort = TRUE`), several `names_from` columns follow column-by-column nested order (tidyr uses the order in which combinations first appear), duplicate combinations raise an error directly (tidyr warns and creates a list column), missing values in `names_from` raise an error, the type of `values_fill` must match the column, and integer columns with no NA after filling stay `int64`.
+**DataFrame functions, second batch (2026-12-01, user requested)**: `sctidy.core.verbs` adds `bind_rows`, `pivot_longer`, `pivot_wider`. They accept only DataFrames (an object raises `TypeError` with a hint to use `obj.meta`/`fetch`) and have no `sctidy_object` methods. Parameter names follow tidyr's `names_to`/`values_to`/`names_from`/`values_from`/`values_fill`/`names_sep`; `.id` -> `id_column`, `id_cols` -> `id_columns`, `values_drop_na` -> `drop_na`, plus new `index_to` (keeps the original row names) and `ignore_index`. Deliberate differences from dplyr/tidyr: `bind_rows` raises an error when column value types differ (no conversion to object/character), row names must be unique (otherwise an error with a hint to use `ignore_index=True`), and ordered categoricals with different levels raise an error; the result of `pivot_longer` has a `RangeIndex`, and `names_to` is categorical; in `pivot_wider`, new columns from a categorical `names_from` follow the level order (only levels that occur, like tidyr `names_sort = TRUE`), several `names_from` columns follow column-by-column nested order (tidyr uses the order in which combinations first appear), duplicate combinations raise an error directly (tidyr warns and creates a list column), missing values in `names_from` raise an error, the type of `values_fill` must match the column, and integer columns with no NA after filling stay `int64`.
 
-**DataFrame functions, third batch (2026-12-01, user requested)**: `sctidy.verbs` adds `separate` and `unite` (the function forms accept sctidy_object/AnnData/DataFrame, with same-named `sctidy_object` methods that act on obs). `separate` is designed after tidyr `separate_wider_delim`: `sep` matches literally (not a regular expression; the old tidyr `separate` defaults to the regex `[^[:alnum:]]+`), the values and default (`'error'`) of `too_few`/`too_many` are the same as in tidyr, `names` -> `into` (`None` skips a piece), and `cols_remove` -> `remove`. Categorical columns split into categoricals (levels in the original level order), and with `remove=False` the new columns follow right after the original column (tidyr puts the original column last). `unite` renames `col` -> `column` and `na.rm` -> `skip_na`. Deliberate differences from tidyr: missing values give NA by default (tidyr writes the string `"NA"`), and with `skip_na=True` an all-missing row gives NA (tidyr gives `""`); a new column name that clashes with an existing column not being united raises an error. Removing the registered idents column on an object raises an error.
+**DataFrame functions, third batch (2026-12-01, user requested)**: `sctidy.core.verbs` adds `separate` and `unite` (the function forms accept sctidy_object/AnnData/DataFrame, with same-named `sctidy_object` methods that act on obs). `separate` is designed after tidyr `separate_wider_delim`: `sep` matches literally (not a regular expression; the old tidyr `separate` defaults to the regex `[^[:alnum:]]+`), the values and default (`'error'`) of `too_few`/`too_many` are the same as in tidyr, `names` -> `into` (`None` skips a piece), and `cols_remove` -> `remove`. Categorical columns split into categoricals (levels in the original level order), and with `remove=False` the new columns follow right after the original column (tidyr puts the original column last). `unite` renames `col` -> `column` and `na.rm` -> `skip_na`. Deliberate differences from tidyr: missing values give NA by default (tidyr writes the string `"NA"`), and with `skip_na=True` an all-missing row gives NA (tidyr gives `""`); a new column name that clashes with an existing column not being united raises an error. Removing the registered idents column on an object raises an error.
 
 **Record key `threads` -> `n_jobs` (2026-12-01, user approved)**: the plan field `threads` of `plan_stereoseq_workflow` (the replay check in `execute_stereoseq_workflow` updated to match), `provenance['threads']` of `run_cellphonedb_statistical`, and `threads=1` in the diagnostics of `reduce_monocle2_dimension` and `order_monocle2_ica_cells` were unified to `n_jobs`; values unchanged. Vendor CLI flags (SAW `--threads-num`), backend call keywords (gseapy `threads=`, `_cellphonedb_native.call(threads=)`), `_vendor_env.vendor_env(threads=)` and the STARsolo plan field `index_threads` (the number of extra samtools `-@` threads) are unchanged.
 
@@ -550,7 +550,7 @@ Record keys that were already written follow the public parameter renames (2026-
 
 | Public function | Mapping constant | Vendor name -> scTidy name |
 | --- | --- | --- |
-| `full_results` of `run_overrepresentation_analysis`, `annotate_pyscenic_regulons_go_kegg` | `sctidy._ora_stats.PUBLIC_COLUMNS` | `ID`->`term_id`, `Description`->`term_description`, `GeneRatio`->`gene_ratio`, `BgRatio`->`bg_ratio`, `geneID`->`genes`, `Count`->`overlap`, `SetSize`->`gene_set_size`, `DESize`->`query_size`, `UniverseSize`->`background_size`, `ONTOLOGY`->`ontology` |
+| `full_results` of `run_overrepresentation_analysis`, `annotate_pyscenic_regulons_go_kegg` | `sctidy.stats._ora_stats.PUBLIC_COLUMNS` | `ID`->`term_id`, `Description`->`term_description`, `GeneRatio`->`gene_ratio`, `BgRatio`->`bg_ratio`, `geneID`->`genes`, `Count`->`overlap`, `SetSize`->`gene_set_size`, `DESize`->`query_size`, `UniverseSize`->`background_size`, `ONTOLOGY`->`ontology` |
 | `regulon_annotation` of `annotate_pyscenic_regulons_go_kegg` | Same as above | `GeneRatio`->`gene_ratio`, `BgRatio`->`bg_ratio` |
 | `run_fgsea_gsea` | `fgsea_gsea.GSEA_PUBLIC_COLUMNS` | `ID`->`term_id` (also the index), `Description`->`term_description`, `setSize`->`gene_set_size` |
 | `fgsea_multilevel` | `fgsea_gsea.FGSEA_PUBLIC_COLUMNS` | `pathway`->`term_id`, `size`->`gene_set_size`, `leadingEdge`->`leading_edge_genes` (a gene list; clusterProfiler's `leading_edge` is `tags=..%` text, so the two do not mean the same thing) |
@@ -608,7 +608,7 @@ Old names used as input raise an error that gives the new name (`_api_utils.RETI
 | `monocle2_cal_ncenter` | `calculate_monocle2_n_centers` |
 | `monocle2_fit_fixed_size_nb_glm` | `fit_monocle2_fixed_size_nb_glm` |
 
-No old function-name aliases are kept. The `_methods_registry` method keys (`monocle3_preprocess`, `monocle3_clusters` and so on) are record keys and stay unchanged; only the function names they map to were updated. Module names (including `monocle3_graph_test.py`) are unchanged. The R-style method names of `sctidy_object` (`cluster_monocle3_cells`, `preprocess_monocle3_cds` and so on) are unchanged.
+No old function-name aliases are kept. The `_methods_registry` method keys (`monocle3_preprocess`, `monocle3_clusters` and so on) are record keys and stay unchanged; only the function names they map to were updated. Module names (including `trajectory/monocle3_graph_test.py`) are unchanged. The R-style method names of `sctidy_object` (`cluster_monocle3_cells`, `preprocess_monocle3_cds` and so on) are unchanged.
 
 **Marker parameters**: `final_min_log2fc` of `find_all_markers`/`filter_all_markers`/`sctidy_object.find_all_markers` -> `final_min_log2_fc` (word split consistent with `final_min_pct_in_group`). The other parameters with the same names as in Seurat `FindAllMarkers` (`logfc_threshold`, `return_thresh`, `min_cells_group`, `min_pct`) are kept.
 
@@ -861,13 +861,13 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 ### `params`: parameter tables of every function and method (2026-12-10, user request)
 
-- Rule: new public `sctidy.function_params.params(function, parameter=None)`, exported as `st.params`. It returns one row per parameter (`parameter`, `default`, `required`, the value each workflow profile fills in for routed functions, `description` from the docstring). Every public function and public class method carries the same query as `function.params(parameter=None)`, so `st.find_clusters.params()`, `obj.run_pca.params('route')` and `df.f_filter.params()` work.
+- Rule: new public `sctidy.core.function_params.params(function, parameter=None)`, exported as `st.params`. It returns one row per parameter (`parameter`, `default`, `required`, the value each workflow profile fills in for routed functions, `description` from the docstring). Every public function and public class method carries the same query as `function.params(parameter=None)`, so `st.find_clusters.params()`, `obj.run_pca.params('route')` and `df.f_filter.params()` work.
 - Name: `params` was chosen over `options`, `help` (shadows the builtin `help`) and `details` (vague). The workflow-dependent values that a former `options()` idea was meant to show are the profile columns of this table.
 - How: `import sctidy` puts a finder on `sys.meta_path` for `sctidy.*` source modules; after a module runs, its public functions and the public methods of its classes get a `params` attribute (a small callable bound to the function; bound methods forward function attributes). Modules keep their `SourceFileLoader`; a function with its own `params` attribute is left alone. Classes do not get the attribute (an instance would see it).
 
 ### `remove_ambient_rna` on a `sctidy_dict` (2026-12-08, user request)
 
-- Rule: `remove_ambient_rna(data, raw, ...)` (new module `sctidy.sc_ambient_workflow`, top-level `st.remove_ambient_rna`) replaces the helper defined in README quick start 3. It accepts one object or a `{sample_id: object}` mapping and processes every sample separately (one profile and one `rho` per sample), returning a `sctidy_dict` in input order. It only composes `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` and the quick clustering of the README (Seurat LogNormalize, 2000 Seurat HVGs, `max_value=10` scaling, 30 PCs, SNN, Louvain 0.5); the clean-room module is unchanged.
+- Rule: `remove_ambient_rna(data, raw, ...)` (new module `sctidy.workflows.ambient_workflow`, top-level `st.remove_ambient_rna`) replaces the helper defined in README quick start 3. It accepts one object or a `{sample_id: object}` mapping and processes every sample separately (one profile and one `rho` per sample), returning a `sctidy_dict` in input order. It only composes `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` and the quick clustering of the README (Seurat LogNormalize, 2000 Seurat HVGs, `max_value=10` scaling, 30 PCs, SNN, Louvain 0.5); the clean-room module is unchanged.
 - Rule: `raw` is a `{sample_id: path or object}` mapping, a path template with `{sample}`, or (one sample) one path/object. Paths are 10x `raw_feature_bc_matrix` directories read with `load_10x_samples(min_cells=0, min_features=0)`; the raw genes are aligned to the cell genes by name.
 - Rule: no silent fallback. An unavailable automatic estimate raises (the caller supplies `contamination` for that sample); a low-support estimate (< 10 evidence pairs) warns. A second call on a corrected object raises unless `overwrite=True`.
 - Rule: the corrected counts replace `source` (default `layers['counts']`), and also `X` (or `layers['counts']` for `source='X'`) when that held the same matrix, so no uncorrected counts are left under another name. Existing nCount/nFeature/pct_* columns are recomputed (`recompute_qc=True`). Other layers, embeddings and graphs are left alone (run them after correction). Each object records `obs['ambient_removed_fraction']` and `uns['sctidy']['ambient_rna']`.
@@ -881,8 +881,8 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 ### h5ad as the main format, plus session files (2026-12-08, user request)
 
 - Rule: h5ad stays the storage format for data. `sctidy_object.write_h5ad(filename, **kwargs)` checks `uns`, `obs` and `var` first and writes a converted copy (the object is not changed): values with an unambiguous h5ad form are converted and listed in one `UserWarning` (non-string keys, tuples, sets, lists holding `None` or containers -> dict keyed by position, Series, dates, paths, DataFrame columns of mixed objects or missing values); values with no h5ad form (figures, bytes, functions, other objects) raise one `TypeError` listing every location before anything is written. Writes go to a temporary file renamed over the target only when complete (backed objects are written in place).
-- Rule: `sctidy_dict.write_h5ad(directory, *, overwrite=False, **kwargs)` writes a dict of objects as one h5ad per key plus `sctidy_dict.json` (keys in order, file per key, format version); `read_h5ad_dict(directory)` (`sctidy.object_io`, also `st.read_h5ad_dict`) reads it back as a `sctidy_dict` of `sctidy_object`. Keys must be strings; other values raise and point to `save_session`; existing targets need `overwrite=True`, and no file is ever deleted.
-- Rule: `save_session(objects, path, *, overwrite=False, compress=True)` / `load_session(path)` (`sctidy.session_io`, also `st.save_session`/`st.load_session`) save and load any object, including plotnine figures, as R `save`/`load` do. The payload is pickled with `cloudpickle` (stdlib `pickle`, `dill` and `joblib` failed on the `run_qc_report` plots); `cloudpickle` is not declared in `pyproject.toml` but installed with the pinned `joblib`. A header records format version, time and package versions; `load_session` warns on version differences. Documented as a trusted, short-term checkpoint for the same environment, not an archive. `overwrite=False` by default, as for the other scTidy writers.
+- Rule: `sctidy_dict.write_h5ad(directory, *, overwrite=False, **kwargs)` writes a dict of objects as one h5ad per key plus `sctidy_dict.json` (keys in order, file per key, format version); `read_h5ad_dict(directory)` (`sctidy.io.object_io`, also `st.read_h5ad_dict`) reads it back as a `sctidy_dict` of `sctidy_object`. Keys must be strings; other values raise and point to `save_session`; existing targets need `overwrite=True`, and no file is ever deleted.
+- Rule: `save_session(objects, path, *, overwrite=False, compress=True)` / `load_session(path)` (`sctidy.io.session_io`, also `st.save_session`/`st.load_session`) save and load any object, including plotnine figures, as R `save`/`load` do. The payload is pickled with `cloudpickle` (stdlib `pickle`, `dill` and `joblib` failed on the `run_qc_report` plots); `cloudpickle` is not declared in `pyproject.toml` but installed with the pinned `joblib`. A header records format version, time and package versions; `load_session` warns on version differences. Documented as a trusted, short-term checkpoint for the same environment, not an archive. `overwrite=False` by default, as for the other scTidy writers.
 
 ### One-row QC overview with a cut `pct_mt` axis (2026-12-08, user request)
 
@@ -892,13 +892,13 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 ### scTidy types at the function boundary, `sctidy_dict` and `df.f_<verb>` (2026-12-07, user request)
 
-- Rule (target convention, rolled out module by module): public functions take and return scTidy types at the call boundary and compute on native objects inside. The `sctidy._boundary.sctidy_io` decorator replaces every `sctidy_object` argument (also inside dict/list/tuple arguments) by its AnnData, then converts the result: AnnData -> `sctidy_object` (no copy; the same wrapper when the function edited the caller's object in place), `dict` -> `sctidy_dict`, recursively through dict values and list/tuple items. DataFrames, figures and other values are unchanged. A call from inside the `sctidy` package that passes no `sctidy_object` is not converted, so internal code keeps working on AnnData and plain dicts.
-- Rule: `sctidy_dict` (`sctidy.sctidy_dict`, module `sctidy.sc_tidy_dict`) is a plain `dict` subclass with `pick_sub_dict(keys, *, missing='error')`: one key or a list of keys, result in the order given as a `sctidy_dict`; missing keys raise `KeyError` listing them, `missing='ignore'` skips them.
-- Rule: DataFrames stay native pandas (no DataFrame subclass). Besides `df.peek()`, sctidy attaches the table verbs of `sctidy.verbs` to `pandas.DataFrame` as methods (`df.mutate(...)` is `verbs.mutate(df, ...)`). Only the four verbs whose names pandas already uses carry an `f_` prefix: `f_filter`, `f_count`, `f_rename`, `f_join` (user decision 2026-12-07, replacing first a `df.tidy` namespace and then an `f_` prefix on every verb); the list is fixed so method names do not depend on the pandas version. Each returns a new DataFrame, so calls chain (`df.f_filter(...).arrange(...)`). `@name` resolves in the caller's scope as with the function form: the forwarding and boundary wrapper frames are skipped. An existing pandas attribute of the same name is never replaced (a `UserWarning` names it).
+- Rule (target convention, rolled out module by module): public functions take and return scTidy types at the call boundary and compute on native objects inside. The `sctidy.core._boundary.sctidy_io` decorator replaces every `sctidy_object` argument (also inside dict/list/tuple arguments) by its AnnData, then converts the result: AnnData -> `sctidy_object` (no copy; the same wrapper when the function edited the caller's object in place), `dict` -> `sctidy_dict`, recursively through dict values and list/tuple items. DataFrames, figures and other values are unchanged. A call from inside the `sctidy` package that passes no `sctidy_object` is not converted, so internal code keeps working on AnnData and plain dicts.
+- Rule: `sctidy_dict` (`sctidy.sctidy_dict`, module `sctidy.core.tidy_dict`) is a plain `dict` subclass with `pick_sub_dict(keys, *, missing='error')`: one key or a list of keys, result in the order given as a `sctidy_dict`; missing keys raise `KeyError` listing them, `missing='ignore'` skips them.
+- Rule: DataFrames stay native pandas (no DataFrame subclass). Besides `df.peek()`, sctidy attaches the table verbs of `sctidy.core.verbs` to `pandas.DataFrame` as methods (`df.mutate(...)` is `verbs.mutate(df, ...)`). Only the four verbs whose names pandas already uses carry an `f_` prefix: `f_filter`, `f_count`, `f_rename`, `f_join` (user decision 2026-12-07, replacing first a `df.tidy` namespace and then an `f_` prefix on every verb); the list is fixed so method names do not depend on the pandas version. Each returns a new DataFrame, so calls chain (`df.f_filter(...).arrange(...)`). `@name` resolves in the caller's scope as with the function form: the forwarding and boundary wrapper frames are skipped. An existing pandas attribute of the same name is never replaced (a `UserWarning` names it).
 - Rule: `sctidy_object(obj)` with a `sctidy_object` shares its AnnData (no copy unless `copy=True`).
 - Pilot (2026-12-07): `run_scrublet`, `run_scdblfinder`, `remove_doublets`, `remove_doublets_scdblfinder` and `run_qc_report` carry `sctidy_io`, so they return `sctidy_object` (and `sctidy_dict` for dict results) for AnnData input too; `inplace=True` on an AnnData edits that AnnData and returns a wrapper of it (`result.adata is adata`). `load_10x_samples` returns a `sctidy_dict`. `sctidy_object` gains `copy()` and `write_h5ad(filename, **kwargs)` so AnnData-style code on the results keeps working. Other modules follow in later batches.
 - Batch 2 (2026-12-07, user request): every public function documented as returning a `dict` (134 more, in 77 modules: workflow plans, QC/ambient reports, markers, label transfer, trajectories, regulons, communication, spatial, bulk) carries `sctidy_io`, so its dict results are `sctidy_dict` and AnnData results `sctidy_object`. `find_10x_sample_paths` returns a `sctidy_dict`. Not converted: `exec_pipeline` (returns the caller's own namespace), `fastq_to_h5ad` (documented to return native AnnData) and `get_history` (DataFrame). `sctidy_dict` gains `remove_doublets_scdblfinder(...)` (method form of `remove_doublets_scdblfinder(samples, ...)`) for batch doublet removal.
-- Rule: at the boundary a `sctidy_dict` argument reaches the function body as a plain `dict` (like `sctidy_object` -> AnnData), so anything the body stores in `uns` stays writable by anndata's h5ad/zarr writers, which know only `dict`. Writing: sctidy registers `sctidy_dict` with anndata's h5ad and zarr writers using the `dict` encoding and writer (`sctidy._h5ad_io`, done when `sctidy_object` is imported), so `sctidy_dict` values a user stores in `uns` are written by `obj.write_h5ad`, `adata.write_h5ad`, `write_zarr` and `scanpy.write`, and read back as plain `dict`. The registry is anndata-internal (no public API in the pinned anndata 0.12.0); if registration fails, one `UserWarning` is emitted and `sctidy_object.write_h5ad` falls back to converting those values to `dict` (`sctidy._boundary.plain_dicts`) for the write. Chosen over the fallback alone because the fallback left `adata.write_h5ad`, `write_zarr`, `sc.write` and concatenated objects raising `IORegistryError`.
+- Rule: at the boundary a `sctidy_dict` argument reaches the function body as a plain `dict` (like `sctidy_object` -> AnnData), so anything the body stores in `uns` stays writable by anndata's h5ad/zarr writers, which know only `dict`. Writing: sctidy registers `sctidy_dict` with anndata's h5ad and zarr writers using the `dict` encoding and writer (`sctidy.core._h5ad_io`, done when `sctidy_object` is imported), so `sctidy_dict` values a user stores in `uns` are written by `obj.write_h5ad`, `adata.write_h5ad`, `write_zarr` and `scanpy.write`, and read back as plain `dict`. The registry is anndata-internal (no public API in the pinned anndata 0.12.0); if registration fails, one `UserWarning` is emitted and `sctidy_object.write_h5ad` falls back to converting those values to `dict` (`sctidy.core._boundary.plain_dicts`) for the write. Chosen over the fallback alone because the fallback left `adata.write_h5ad`, `write_zarr`, `sc.write` and concatenated objects raising `IORegistryError`.
 - Rule: dict-typed inputs are checked with `isinstance(x, dict)`, so a `sctidy_dict` is accepted wherever a dict is (`run_velocity_batch(datasets, output_h5ad)`, `prepare_velocity_input(barcode_map)`, `run_cellrank_fate(terminal_states)` previously required `type(x) is dict`).
 
 ### `run_samples_integration` without doublet removal; `run_qc_report` on a sample dict (2026-12-07, user request)
@@ -1010,6 +1010,10 @@ No alias is kept for the old meaning of `run_monocle2_trajectory`: a call with a
 
 **Pseudotime column named `Pseudotime` everywhere (2026-12-04, user request).** The 2026-12-01 change above set the `pseudotime_column` defaults to `'Pseudotime'`, but the DDRTree ordering output (`order_monocle2_cells` / `fit_monocle2_trajectory` / `run_monocle2_trajectory` `cells`) still wrote `pseudotime`, so a DDRTree result passed to `fit_monocle2_gene_trends` with defaults failed (seen in `examples/monocle2_heatmap_example.py`). Every column that holds pseudotime itself is now `Pseudotime`, matching `State`, the ICA ordering output and R Monocle 2 `pData`: the Monocle 2 `cells` table; the gene-trend `predictions` / `observations` long tables (the 12-01 note kept them lowercase; they now follow); the per-gene `detect_monocle2_bifurcation_points` table; heatmap `column_metadata`; the `monocle2_ext_qc` table and `monocle2_ext_sample` units; the `sc_pseudotime_composition` cell tables and the composition-plot marker table; the Monocle 3 ordering DataFrame (`order_monocle3_cells(...)['pseudotime']['Pseudotime']`) and the `prepare_monocle_trajectory` / `plot_monocle3_trajectory` colour column (`color_column='Pseudotime'`). Unchanged: compound names (`monocle3_pseudotime`, `beam_pseudotime`, `geometric_pseudotime`, `mean_pseudotime`, `{key_added}_pseudotime`, `pseudotime_min`/`pseudotime_max`), the `pseudotime_column` parameter name, result-dict keys (`'pseudotime'` of the Monocle 3 ordering dict, slingshot storage keys), and pySCENIC evidence labels. No alias column is written.
 
+## Subpackage layout (2026-12-12, user approved)
+
+The flat package and its five layers (next section) were replaced by subpackages with an import level each (`_utils` -> `_r` -> `core`, `_kernels` -> `pp`, `plotting`, `integration` -> `qc`, `stats`, `clustering`, `annotation`, `trajectory`, `spatial` -> `io`, `regulon` -> `fastq`, `communication`, `workflows`; see [MODULE_LAYERS.md](MODULE_LAYERS.md)). Module paths changed (for example `sctidy.sc_qc` is `sctidy.qc.metrics`, `sctidy.dimensionality` is `sctidy.pp.dimensionality`); the top-level `sctidy` names are unchanged. No old module path is kept as an alias. Two pieces of code moved: Leiden/Louvain and `find_clusters` from `dimensionality` to `clustering.graph_clusters`, and Seurat FindClusters from `sc_snn_clustering` (now `pp.snn_graph`) to `clustering.snn_clusters`. Results and stored record keys are unchanged; histories saved before the change still resolve facade methods in methods text.
+
 ## Module layers and shared helpers (2026-12-08, user approved)
 
 The package is organised in five layers by import direction (see [MODULE_LAYERS.md](MODULE_LAYERS.md), enforced by `tests/test_module_layers.py`): core (types, tables, IO, shared R numerics) -> analysis and plotting -> single cell -> spatial. `sctidy_object` and `sctidy_dict` stay in core as the object shared by single cell and spatial and keep all their methods; the methods load higher layers lazily.
@@ -1056,7 +1060,7 @@ Output shape rule for later steps (not yet applied to every function): one objec
 
 ## Prepared plot data with plot methods (2026-12-08, user approved)
 
-`prepare_*(...).plot_*()` is the chained form of `plot_*(prepare_*(...))` for every `prepare_*` that has a plot function. A user call returns a `sctidy_plot_dict` (a `sctidy_dict`) for dict results or a `sctidy_plot_table` (a `pandas.DataFrame`) for table results (`sctidy.plot_data`, core layer). The values are unchanged: same keys, columns, index, dtypes and `attrs`, and `plot_*(prepared)` works as before. The data name the `prepare_*` that made them (`prepared_by`) and have one method per plot function that draws them; any other `plot_*` method raises `TypeError` naming the right one, rather than drawing data of another plot. Calls from inside the package get the native result (as with `sctidy_io`), so internal code that prepares and draws (QC report, nested UMAP feature panels) is unchanged.
+`prepare_*(...).plot_*()` is the chained form of `plot_*(prepare_*(...))` for every `prepare_*` that has a plot function. A user call returns a `sctidy_plot_dict` (a `sctidy_dict`) for dict results or a `sctidy_plot_table` (a `pandas.DataFrame`) for table results (`sctidy.core.plot_data`, core layer). The values are unchanged: same keys, columns, index, dtypes and `attrs`, and `plot_*(prepared)` works as before. The data name the `prepare_*` that made them (`prepared_by`) and have one method per plot function that draws them; any other `plot_*` method raises `TypeError` naming the right one, rather than drawing data of another plot. Calls from inside the package get the native result (as with `sctidy_io`), so internal code that prepares and draws (QC report, nested UMAP feature panels) is unchanged.
 
 - Table selection, copies and arithmetic give a plain `DataFrame` (`_constructor`), so plot methods appear only on the prepared table itself.
 - No generic `.plot()` (2026-12-08, user decision): figures are drawn by the specific method name, so `.plot` on a prepared table stays pandas' plot accessor and no "default plot" order is implied when a `prepare_*` has several plot functions (`prepare_qc_plots`, `prepare_monocle_trajectory`). `native()` returns the plain dict or DataFrame.
@@ -1066,7 +1070,7 @@ Output shape rule for later steps (not yet applied to every function): one objec
 
 ## Analysis results as plot data; object plot and workflow methods (2026-12-08, user approved)
 
-- Analysis functions whose result a plot function draws as it is return plot data on a user call, exactly like `prepare_*`: `run_mfuzz` (`plot_mfuzz_clusters`), `correlate_gene_scores` and `calculate_gene_score_correlation` (`plot_gene_score_correlation`), `infer_cellchat_communication` (`plot_cellchat_communication_dotplot`), `tidy_cellphonedb_interactions` (`plot_cellphonedb_interactions`), `run_nichenet` (`plot_nichenet_ligand_target_heatmap`), `summarize_expression` (`plot_expression_summary`), `summarize_composition` (`plot_composition`). The registry is `sctidy.plot_data._PLOTS`; the producer carries `@plot_data` above `sctidy_io`.
+- Analysis functions whose result a plot function draws as it is return plot data on a user call, exactly like `prepare_*`: `run_mfuzz` (`plot_mfuzz_clusters`), `correlate_gene_scores` and `calculate_gene_score_correlation` (`plot_gene_score_correlation`), `infer_cellchat_communication` (`plot_cellchat_communication_dotplot`), `tidy_cellphonedb_interactions` (`plot_cellphonedb_interactions`), `run_nichenet` (`plot_nichenet_ligand_target_heatmap`), `summarize_expression` (`plot_expression_summary`), `summarize_composition` (`plot_composition`). The registry is `sctidy.core.plot_data._PLOTS`; the producer carries `@plot_data` above `sctidy_io`.
 - Three results are plot data in one form only (`_WHEN`): `summarize_expression` without `sample_column` (the per-group table `plot_expression_summary` draws; per-sample summaries stay plain DataFrames), `summarize_pyscenic_auc` with `level='sample'` (the table `plot_pyscenic_sample_diagnostics` reads; `level='group'` stays a plain DataFrame), and `learn_monocle3_graph` on a DataFrame (the graph dict; on an AnnData/`sctidy_object` the result is the object with the graph in `uns`, unchanged).
 - `sctidy_io` looks through the `plot_data` wrapper to the real caller (`_boundary._TRANSPARENT_CODE`), so `learn_monocle3_graph(adata, ...)` from user code still returns a `sctidy_object`.
 - Plots drawn straight from the object are `sctidy_object` methods: `plot_embedding`, `plot_feature`, `plot_qc_overview`, `plot_expression_violin`, `plot_annotated_heatmap` (with the existing `plot_velocity_result`, `plot_cellrank_result`). `summarize_expression`, `summarize_composition` are object methods returning plot data; the object methods `run_nichenet` and `calculate_gene_score_correlation` also return plot data.
@@ -1097,7 +1101,7 @@ Output shape rule for later steps (not yet applied to every function): one objec
 ## Step 2, analysis and plotting batch; scalar-check contract (2026-12-08, user approved)
 
 - Rule: `run_pseudobulk_de`, `run_pseudobulk_design_de`, `summarize_composition`, `summarize_expression`, `plot_embedding` and `plot_feature` accept a `sctidy_object` (`@sctidy_io(wrap='input')`); they raised `TypeError: expected native AnnData` before. Their tables and figures are returned unwrapped, and a native call is unchanged. Found by calling every public function whose first parameter is `data`/`adata` with an AnnData and with its wrapper and comparing the errors; the other functions already unwrap the object themselves.
-- Rule: same-named scalar checks are not merged (their wording, exception type and range options differ). `tests/test_check_helper_contract.py` instead holds every module-level `_bool`, `_positive_int` and `_real` to one input contract: NumPy scalars are accepted like Python ones, `bool` is never a number, NaN/inf are never real, returned values are Python scalars; the list of copies may only shrink (new code uses `sctidy._checks`). The contract found two copies that rejected NumPy scalars, now fixed: `gene_positions._bool` (`np.bool_` for `overwrite`/`inplace`) and `trajectory_sample_statistics._positive_int` (`np.int64` for `spline_df`, `min_donors`, `min_cells`, `min_cells_per_donor`, `max_dense_bytes`).
+- Rule: same-named scalar checks are not merged (their wording, exception type and range options differ). `tests/test_check_helper_contract.py` instead holds every module-level `_bool`, `_positive_int` and `_real` to one input contract: NumPy scalars are accepted like Python ones, `bool` is never a number, NaN/inf are never real, returned values are Python scalars; the list of copies may only shrink (new code uses `sctidy._utils.checks`). The contract found two copies that rejected NumPy scalars, now fixed: `gene_positions._bool` (`np.bool_` for `overwrite`/`inplace`) and `trajectory_sample_statistics._positive_int` (`np.int64` for `spline_df`, `min_donors`, `min_cells`, `min_cells_per_donor`, `max_dense_bytes`).
 
 ## Multi-platform readers, one naming convention (0.4.0, 2026-12-08, user request)
 
@@ -1164,7 +1168,7 @@ Output shape rule for later steps (not yet applied to every function): one objec
 
 Each row is one function. Parameters are listed in source order. `/` is the positional-only separator and a bare `*` is the keyword-only separator; `*args` / `**kwargs` keep their prefixes. Separators are not parameters and have no status. Functions without parameters are recorded as "no parameters". This table records full parameter names without expanding defaults or annotations, and does not change the original signatures.
 
-### `_api_utils.py`
+### `core/_api_utils.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1176,14 +1180,14 @@ Each row is one function. Parameters are listed in source order. `/` is the posi
 | `_api_utils.accepts_sctidy_object` | `function` [K] |
 | `_api_utils.nonempty_strings` | `values` [K], `name` [K], `*`, `unique` [K] |
 
-### `_cellchat_native.py`
+### `communication/_cellchat_native.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_cellchat_native.import_cellchat_db` | `*`, `species` [K], `metadata` [K], `tables` [K], `directory` [K] |
 | `_cellchat_native.select_cellchat_resource` | `data` [K], `*`, `database` [K], `source` [B], `groupby` [U], `species` [K], `min_pct` [K], `log_fc_cutoff` [K], `p_value_cutoff` [K], `only_pos` [K], `variable_both` [K], `do_fast` [K], `design` [K], `memory_budget_mb` [B] |
 
-### `_cellphonedb_native.py`
+### `communication/_cellphonedb_native.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1216,7 +1220,7 @@ Each row is one function. Parameters are listed in source order. `/` is the posi
 | `_cellphonedb_native.build_results` | `interactions` [K], `interactions_original` [K], `counts_relations` [K], `real_mean_analysis` [K], `result_percent` [K], `clusters_means` [K], `clusters_percents` [K], `complex_compositions` [K], `counts` [K], `genes` [U], `result_precision` [K], `pvalue` [K], `counts_data` [K], `separator` [K] |
 | `_cellphonedb_native.call` | `*`, `cpdb_file_path` [K], `meta` [K], `counts` [K], `counts_data` [K], `iterations` [K], `threshold` [K], `threads` [U], `debug_seed` [K], `result_precision` [K], `pvalue` [K], `separator` [K] |
 
-### `_ctxcore_native.py`
+### `regulon/_ctxcore_native.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1230,7 +1234,7 @@ Each row is one function. Parameters are listed in source order. `/` is the posi
 | `_ctxcore_native.is_feather_v1_or_v2` | `path` [B] |
 | `_ctxcore_native.get_ct_db_type_from_ct_db_filename` | `path` [B] |
 
-### `_destiny_diffmap.py`
+### `pp/_destiny_diffmap.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1239,7 +1243,7 @@ Each row is one function. Parameters are listed in source order. `/` is the posi
 | `_destiny_diffmap.knn_graph` | `x` [K], `metric` [K], `k` [K] |
 | `_destiny_diffmap.diffusion_map` | `x` [K], `*`, `metric` [K], `distance` [K], `n_eigs` [K], `random_state` [U] |
 
-### `_fgsea_core.py`
+### `stats/_fgsea_core.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1254,7 +1258,7 @@ Each row is one function. Parameters are listed in source order. `/` is the posi
 | `_fgsea_core.enrichit_signed_es` | `ranks` [K], `sample` [K] |
 | `_fgsea_core.enrichit_gsea_multilevel_cpp` | `ranks` [K], `gene_sets` [K], `sample_size` [K], `seed` [U], `eps` [K], `n_perm_simple` [K], `score_type` [K] |
 
-### `_gam_cs.py`
+### `_r/gam_cs.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1283,7 +1287,7 @@ Each row is one function. Parameters are listed in source order. `/` is the posi
 
 No top-level public (non-underscore) functions.
 
-### `_glmgampoi_122.py`
+### `_kernels/glmgampoi_122.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1311,14 +1315,14 @@ No top-level public (non-underscore) functions.
 | `_glmgampoi_122.test_de_contrast` | `fit` [K], `Y` [K], `coef_index` [K], `max_lfc` [K] |
 | `_glmgampoi_122.p_adjust_bh` | `p` [K] |
 
-### `_glmnet_binomial.py`
+### `_r/glmnet_binomial.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_glmnet_binomial.fit_glmnet_binomial` | `x` [K], `y` [K], `w` [K], `alpha` [K], `nlam` [K], `lambda_user` [K], `flmin` [K], `thresh` [K], `intr` [K], `isd` [K], `max_passes` [K], `cl_lower` [K], `cl_upper` [K], `penalty_factor` [K] |
 | `_glmnet_binomial.cv_glmnet_binomial` | `x` [K], `y` [K], `w` [K], `foldid` [K], `nfolds` [K], `seed` [U], `prob_min` [K], `**kwargs` [K] |
 
-### `_glmnet_irls.py`
+### `_r/glmnet_irls.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1326,7 +1330,7 @@ No top-level public (non-underscore) functions.
 | `_glmnet_irls.binomial_deviance` | `y` [K], `w` [K], `prob` [K], `pmin` [K] |
 | `_glmnet_irls.irls_wls_binomial` | `x` [K], `y` [K], `w` [K], `alpha` [K], `lam` [K], `penalty` [K], `cl_lower` [K], `cl_upper` [K], `intr` [K], `thresh` [K], `max_irls` [K], `max_cd` [K], `exmx` [K], `pmin` [K], `beta_init` [K], `intercept_init` [K] |
 
-### `_grn_native.py`
+### `regulon/_grn_native.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1337,47 +1341,47 @@ No top-level public (non-underscore) functions.
 | `_grn_native.infer_partial_network` | `regressor_type` [K], `regressor_kwargs` [K], `tf_matrix` [K], `tf_matrix_gene_names` [K], `target_gene_name` [K], `target_gene_expression` [K], `early_stop_window_length` [K], `seed` [U], `max_retries` [K] |
 | `_grn_native.infer_network` | `expression_matrix` [K], `gene_names` [K], `tf_names` [K], `*`, `method` [K], `seed` [U], `n_jobs` [U] |
 
-### `_icu_han_order.py`
+### `_utils/icu_han_order.py`
 
 No top-level public (non-underscore) functions.
 
-### `_kernel_pls.py`
+### `_r/kernel_pls.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_kernel_pls.kernel_pls` | `x` [K], `y` [K], `ncomp` [K] |
 | `_kernel_pls.pls_r2_rmsep` | `y` [K], `fitted` [K] |
 
-### `_mgi_homology.py`
+### `core/_mgi_homology.py`
 
 No top-level public (non-underscore) functions.
 
-### `_monocle3_core.py`
+### `trajectory/_monocle3_core.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_monocle3_core.search_nn_matrix` | `data` [K], `query` [K], `k` [K], `nn_control` [K] |
 | `_monocle3_core.pnorm_over_mat` | `num` [K], `var` [K] |
 
-### `_monocle3_mnn.py`
+### `trajectory/_monocle3_mnn.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_monocle3_mnn.reduced_mnn` | `x` [R], `batch` [K], `*`, `k` [K], `ndist` [K], `batch_order` [K] |
 
-### `_ora_data.py`
+### `stats/_ora_data.py`
 
 No top-level public (non-underscore) functions.
 
-### `_ora_go.py`
+### `stats/_ora_go.py`
 
 No top-level public (non-underscore) functions.
 
-### `_ora_stats.py`
+### `stats/_ora_stats.py`
 
 No top-level public (non-underscore) functions.
 
-### `_plotnine_compat.py`
+### `plotting/_plotnine_compat.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1385,7 +1389,7 @@ No top-level public (non-underscore) functions.
 | `_plotnine_compat.free_facet_wrap` | `*args` [K], `**kwargs` [K] |
 | `_plotnine_compat.free_facet_grid` | `*args` [K], `**kwargs` [K] |
 
-### `_pyscenic_native.py`
+### `regulon/_pyscenic_native.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1404,7 +1408,7 @@ No top-level public (non-underscore) functions.
 | `_pyscenic_native.prune2df` | `dbs` [K], `modules` [K], `motif_annotations` [K], `*`, `rank_threshold` [K], `auc_threshold` [K], `nes_threshold` [K], `weighted_recovery` [K], `filter_for_annotation` [K] |
 | `_pyscenic_native.df2regulons` | `df` [K] |
 
-### `_qvalue.py`
+### `_r/qvalue.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1413,7 +1417,7 @@ No top-level public (non-underscore) functions.
 | `_qvalue.qvalue` | `p` [K], `lambda_` [K], `pi0_method` [K] |
 | `_qvalue.calculate_qvalue` | `p` [K] |
 
-### `_r_hclust.py`
+### `_r/hclust.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1421,11 +1425,11 @@ No top-level public (non-underscore) functions.
 | `_r_hclust.r_hclust` | `distance` [K], `method` [K] |
 | `_r_hclust.r_cutree` | `merge` [K], `k` [K] |
 
-### `_r_random.py`
+### `_r/random.py`
 
 No top-level public (non-underscore) functions.
 
-### `_r_stats.py`
+### `_r/stats.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1436,7 +1440,7 @@ No top-level public (non-underscore) functions.
 | `_r_stats.p_adjust_bh` | `p` [K], `n` [K] |
 | `_r_stats.r_wilcox_test_p` | `x` [K], `y` [K], `exact` [K], `correct` [K] |
 
-### `_rds_reader.py`
+### `io/_rds_reader.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1445,14 +1449,14 @@ No top-level public (non-underscore) functions.
 | `_rds_reader.column_to_numpy` | `obj` [K] |
 | `_rds_reader.to_pandas` | `obj` [K] |
 
-### `_regulon_memory.py`
+### `regulon/_memory.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_regulon_memory.dense_bytes` | `shape` [K], `itemsize` [K] |
 | `_regulon_memory.expression_preflight` | `expression` [K], `stage` [K], `memory_budget_mb` [B], `*`, `edges` [K], `regulons` [K], `mask_dropouts` [K] |
 
-### `_rplot_scales.py`
+### `plotting/_rplot_scales.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1470,11 +1474,11 @@ No top-level public (non-underscore) functions.
 | `_rplot_scales.r_hue_pal_cl` | `n` [K], `c` [K], `l` [K] |
 | `_rplot_scales.r_alpha` | `colours` [K], `alpha` [K] |
 
-### `_scdblfinder.py`
+### `qc/_scdblfinder.py`
 
 No top-level public (non-underscore) functions.
 
-### `_scdblfinder_cluster.py`
+### `qc/_scdblfinder_cluster.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1488,43 +1492,43 @@ No top-level public (non-underscore) functions.
 | `_scdblfinder_cluster.difficulty` | `values` [K], `nreal` [K], `origins` [K], `*`, `postfit` [K], `active` [K] |
 | `_scdblfinder_cluster.expected_fn` | `artificial_ids` [K], `clusters` [K] |
 
-### `_scran_markers.py`
+### `annotation/_scran_markers.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_scran_markers.group_stats_and_auc` | `indptr` [K], `indices` [K], `data` [K], `codes` [K], `ncells` [K], `left` [K], `right` [K] |
 
-### `_scslide_core.py`
+### `stats/_scslide_core.py`
 
 No top-level public (non-underscore) functions.
 
-### `_sct_glmgampoi_design.py`
+### `_kernels/sct_glmgampoi_design.py`
 
 No top-level public (non-underscore) functions.
 
-### `_sct_glmgampoi_model.py`
+### `_kernels/sct_glmgampoi_model.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_sct_glmgampoi_model.fit_glmgampoi` | `counts` [K], `design` [K], `*`, `offset` [K], `size_factors` [K], `overdispersion` [K], `overdispersion_shrinkage` [K], `do_cox_reid_adjustment` [K], `gene_ids` [K], `cell_ids` [K], `mean_max_iter` [K], `dispersion_max_iter` [K] |
 
-### `_sct_glmgampoi_pipeline.py`
+### `_kernels/sct_glmgampoi_pipeline.py`
 
 No top-level public (non-underscore) functions.
 
-### `_sct_glmgampoi_shrinkage.py`
+### `_kernels/sct_glmgampoi_shrinkage.py`
 
 No top-level public (non-underscore) functions.
 
-### `_sct_kernels.py`
+### `_kernels/sct_kernels.py`
 
 No top-level public (non-underscore) functions.
 
-### `_sct_sampling.py`
+### `_kernels/sct_sampling.py`
 
 No top-level public (non-underscore) functions.
 
-### `_seurat_louvain.py`
+### `_kernels/seurat_louvain.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1534,14 +1538,14 @@ No top-level public (non-underscore) functions.
 | `_seurat_louvain.run_modularity_clustering` | `snn` [K], `*`, `resolution` [K], `algorithm` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `random_seed` [U] |
 | `_seurat_louvain.group_singletons` | `ids` [K], `snn` [K], `*`, `group_singletons` [K] |
 
-### `_smooth_spline.py`
+### `_r/smooth_spline.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `_smooth_spline.smooth_spline_df` | `x` [K], `y` [K], `df` [K] |
 | `_smooth_spline.predict_fitted` | `spline` [K], `x` [K] |
 
-### `_species.py`
+### `core/_species.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1553,7 +1557,7 @@ No top-level public (non-underscore) functions.
 | `_species.feature_names` | `data` [K] |
 | `_species.resolve_species` | `species` [K], `features` [U], `*`, `caller` [K] |
 
-### `bulk_limma.py`
+### `stats/bulk_limma.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1562,7 +1566,7 @@ No top-level public (non-underscore) functions.
 | `bulk_limma.run_bulk_limma_expression` | `expression_data` [K], `sample_metadata` [U], `comparisons` [K], `*`, `gene_column` [K], `sample_column` [K], `groupby` [R], `log_transform` [K], `log2_fc_cutoff` [K], `p_value_cutoff` [K], `p_value_column` [K], `label_log2_fc_up` [K], `label_log2_fc_down` [K] |
 | `bulk_limma.run_bulk_limma_design` | `expression_data` [K], `design` [K], `contrasts` [K], `*`, `log_transform` [K], `log2_fc_cutoff` [K], `p_value_cutoff` [K], `p_value_column` [K], `label_log2_fc_up` [K], `label_log2_fc_down` [K] |
 
-### `cellrank_analysis.py`
+### `trajectory/cellrank_analysis.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1570,19 +1574,19 @@ No top-level public (non-underscore) functions.
 | `cellrank_analysis.run_cellrank_fate` | `data` [K], `*`, `terminal_states` [K], `transition_key` [K], `n_jobs` [U], `overwrite` [B], `inplace` [B] |
 | `cellrank_analysis.plot_cellrank_result` | `data` [K] |
 
-### `ddrtree.py`
+### `trajectory/ddrtree.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `ddrtree.ddrtree` | `x` [K], `*`, `dimensions` [K], `n_centers` [R], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `initial_centers` [K], `max_memory_bytes` [B] |
 
-### `differential_expression.py`
+### `stats/differential_expression.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `differential_expression.run_pseudobulk_de` | `adata` [K], `*`, `source` [B], `group` [K], `condition` [K], `biological_unit` [K], `reference` [K], `contrast` [K], `design_mode` [K], `sample_column` [R], `groupby` [R], `categorical_covariates` [K], `numeric_covariates` [K], `min_count` [K], `min_samples` [K], `alpha` [K], `max_values` [K] |
 
-### `dimensionality.py`
+### `pp/dimensionality.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1592,14 +1596,14 @@ No top-level public (non-underscore) functions.
 | `dimensionality.find_clusters` | `data` [R], `*`, `route` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `leiden_method` [K] (added 2026-12-10), `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_diffusion_map` | `data` [R], `*`, `source` [B], `mask_var` [K], `n_comps` [U], `metric` [K], `distance_matrix` [K], `weight_by_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 
-### `emt_scoring.py`
+### `pp/emt_scoring.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `emt_scoring.score_emt_signed_z` | `expression` [K], `signature` [K], `*`, `expression_scale` [B], `memory_budget_mb` [B] |
 | `emt_scoring.score_emt_ks` | `expression` [K], `signature` [K], `*`, `observation_unit` [K], `expression_scale` [B], `ks_method` [K], `memory_budget_mb` [B] |
 
-### `expression_violin.py`
+### `plotting/expression_violin.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1610,13 +1614,13 @@ No top-level public (non-underscore) functions.
 | `expression_violin.plot_sc_violin` | `table` [K], `*`, `stats` [K], `point_size` [K], `plot_n_columns` [K], `p_value_label_offset` [K], `random_seed` [U], `color_values` [K], `facet_n_columns` [K] |
 | `expression_violin.plot_expression_violin` | `data` [R], `features` [U], `groupby` [R], `comparisons` [K], `*`, `sample_metadata` [U], `source` [B], `group_order` [K], `plot_n_columns` [K], `point_size` [K], `p_value_label_offset` [K], `random_seed` [U], `color_values` [K], `gene_column` [K], `sample_column` [K], `log_transform` [K], `feature_aliases` [K], `row_names` [K], `sample_names` [K], `facet_column` [K], `facet_n_columns` [K] |
 
-### `fastq_resources.py`
+### `fastq/resources.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `fastq_resources.resolve_fastq_resources` | `*`, `memory_gb` [B], `total_memory_gb` [K], `n_jobs` [R], `bam_sort_memory_gb` [B], `reference_index_bytes` [K] |
 
-### `fastq_workflow.py`
+### `fastq/omics_workflow.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1629,20 +1633,20 @@ No top-level public (non-underscore) functions.
 | `fastq_workflow.run_cellranger_workflow` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [K], `*`, `cellranger` [K], `n_jobs` [R], `memory_gb` [K], `include_introns` [K], `chemistry` [K], `total_memory_gb` [K], `run` [K] |
 | `fastq_workflow.fastq_to_object` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [B], `*`, `backend` [K], `cellranger` [K], `samtools` [K], `n_jobs` [R], `memory_gb` [B], `include_introns` [K], `chemistry` [K], `output_h5ad` [K], `run` [K], `star` [K], `starsolo_genome_dir` [K], `starsolo_whitelist` [K], `starsolo_chemistry` [K], `starsolo_strand` [K], `bam_sort_memory_gb` [B], `total_memory_gb` [K] |
 
-### `feature_statistics.py`
+### `pp/feature_statistics.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `feature_statistics.feature_cv` | `data` [K], `*`, `source` [B], `feature_ids` [U], `max_values` [K] |
 
-### `fgsea_gsea.py`
+### `stats/fgsea_gsea.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `fgsea_gsea.fgsea_multilevel` | `stats` [K], `gene_sets` [K], `*`, `sample_size` [K], `min_gene_set_size` [R], `max_gene_set_size` [R], `eps` [K], `score_type` [K], `gsea_param` [K], `n_perm_simple` [K], `random_seed` [U] |
 | `fgsea_gsea.run_fgsea_gsea` | `ranking` [K], `*`, `gene_sets` [K], `term_names` [K], `exponent` [K], `min_gene_set_size` [R], `max_gene_set_size` [R], `eps` [K], `p_value_cutoff` [R], `p_adjust_method` [K], `random_seed` [U], `enrichit_seed` [R], `sample_size` [K], `n_perm_simple` [K], `score_type` [K], `report_na` [K] |
 
-### `gene_annotation_db.py`
+### `core/gene_annotation_db.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1655,27 +1659,27 @@ No top-level public (non-underscore) functions.
 | `gene_positions.genes_on_chromosomes` | `data` [K], `chromosomes` [K], `*`, `column` [K] |
 | `gene_positions.sex_genes` | `*`, `species` [K], `gtf` [K], `gene_key` [K] |
 
-### `gene_score_correlation.py`
+### `stats/gene_score_correlation.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `gene_score_correlation.correlate_gene_scores` | `cell_scores` [K], `*`, `score_names` [K], `groupby` [R], `sample_column` [K], `correlation_method` [K], `facet_column` [K] |
 | `gene_score_correlation.calculate_gene_score_correlation` | `data` [K], `gene_vec1` [K], `gene_vec2` [K], `*`, `score_names` [K], `source` [B], `groupby` [R], `sample_column` [K], `correlation_method` [K], `max_rank` [K], `facet_column` [K] |
 
-### `gene_score_correlation_plotting.py`
+### `stats/gene_score_correlation_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `gene_score_correlation_plotting.plot_gene_score_correlation` | `result` [K], `*`, `sample_level` [K], `plot_n_columns` [K] |
 
-### `gsea_plotting.py`
+### `stats/gsea_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `gsea_plotting.prepare_preranked_gsea_curve` | `ranking` [K], `*`, `gene_sets` [K], `gene_set_id` [K], `weight` [K], `gsea_result` [K], `result_format` [K] |
 | `gsea_plotting.plot_preranked_gsea_gene` | `curve` [K], `*`, `gene_set_id` [K], `gene_id` [K], `gene_label` [K], `gene_symbol` [K], `species` [K], `show_pvalue` [K], `symbol_map` [K] |
 
-### `gsva_analysis.py`
+### `stats/gsva_analysis.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1683,13 +1687,13 @@ No top-level public (non-underscore) functions.
 | `gsva_analysis.compare_gsva_groups` | `gsva_scores` [K], `sample_metadata` [U], `comparisons` [K], `*`, `adjusted_p_value_cutoff` [K], `sample_column` [K], `groupby` [R], `pathway_column` [K] |
 | `gsva_analysis.compare_score_conditions` | `scores` [K], `*`, `sample_metadata` [K], `condition` [K], `biological_unit` [K], `reference` [K], `contrast` [K], `design` [K], `descriptive` [K], `memory_budget_mb` [K] |
 
-### `marker_similarity.py`
+### `annotation/marker_similarity.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `marker_similarity.compare_marker_sets` | `query` [K], `reference` [K], `*`, `background` [K], `adjusted_p_value_cutoff` [R], `min_fraction` [K], `top_n` [K] |
 
-### `monocle2_beam.py`
+### `trajectory/monocle2_beam.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1697,7 +1701,7 @@ No top-level public (non-underscore) functions.
 | `monocle2_beam.run_monocle2_branch_test` | `branch_dataset` [K], `*`, `dispersion_function` [K], `df` [K], `grid_points` [K], `max_iter` [K], `tol` [K] |
 | `monocle2_beam.identify_monocle2_branch_genes` | `trajectory` [K], `counts` [K], `*`, `state_values` [K], `dispersion_function` [K], `size_factors` [K], `gene_ids` [K], `cell_ids` [K], `branch_point` [K], `fold_change_cutoff` [R], `adjusted_p_value_cutoff` [K], `pseudocount` [K], `group_names` [K], `count_mode` [B], `genes` [U], `state_column` [K], `gene_detection_minimum_expression` [K] |
 
-### `monocle2_branch_metrics.py`
+### `trajectory/monocle2_branch_metrics.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1705,14 +1709,14 @@ No top-level public (non-underscore) functions.
 | `monocle2_branch_metrics.calculate_monocle2_ilrs` | `source` [B], `*`, `n_grid_points` [R], `grid` [K], `limit` [K], `mode` [K], `branches` [K], `output_type` [K], `ancestor_anchor` [K], `dispersion_function` [K] |
 | `monocle2_branch_metrics.detect_monocle2_bifurcation_points` | `ilrs` [K], `*`, `threshold` [K], `detect_all` [K], `return_cross_point` [K], `ancestor_anchor` [K] |
 
-### `monocle2_clustering.py`
+### `trajectory/monocle2_clustering.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle2_clustering.prepare_monocle2_knn_graph` | `embedding` [K], `metadata` [K], `*`, `cell_ids` [K], `k` [K], `weight` [K], `neighbors` [K], `max_memory_bytes` [B] |
 | `monocle2_clustering.cluster_monocle2_cells` | `embedding` [K], `metadata` [K], `*`, `method` [K], `cell_ids` [K], `k` [K], `weight` [K], `louvain_iter` [K], `resolution` [R], `random_seed` [R], `explicit_cluster` [R], `principal_result` [K], `counts` [K], `ordering_genes` [K], `n_clusters` [R], `max_memory_bytes` [B], `ddrtree_options` [K], `graph_result` [K] |
 
-### `monocle2_differential.py`
+### `trajectory/monocle2_differential.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1722,7 +1726,7 @@ No top-level public (non-underscore) functions.
 | `monocle2_differential.add_monocle2_custom_group` | `data` [R], `state_to_group` [K], `*`, `output_column` [K], `default_group_label` [K], `state_column` [K], `overwrite` [B], `inplace` [B] |
 | `monocle2_differential.select_monocle2_ordering_genes` | `prepared` [K], `*`, `cell_type_column` [K], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `relative_expression` [K], `count_mode` [B] |
 
-### `monocle2_heatmap.py`
+### `trajectory/monocle2_heatmap.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1730,13 +1734,13 @@ No top-level public (non-underscore) functions.
 | `monocle2_heatmap.prepare_monocle2_branched_heatmap` | `source` [B], `*`, `genes` [U], `dispersion_function` [K], `n_grid_points` [R], `grid` [K], `mode` [K], `branches` [K], `ancestor_anchor` [K], `pseudocount` [K], `scale_min` [K], `scale_max` [K], `cluster_rows` [K], `n_clusters` [R], `hclust_method` [K], `symbols` [K] |
 | `monocle2_heatmap.plot_monocle2_heatmap` | `prepared` [K], `*`, `show_gene_names` [K] |
 
-### `monocle2_ica_ordering.py`
+### `trajectory/monocle2_ica_ordering.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle2_ica_ordering.order_monocle2_ica_cells` | `embedding` [K], `metadata` [K], `*`, `n_paths` [R], `root_cell` [K], `root_state` [K], `previous` [K], `reverse` [K], `max_permutations` [K], `max_nodes` [K], `max_memory_bytes` [B] |
 
-### `monocle2_models.py`
+### `trajectory/monocle2_models.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1744,13 +1748,13 @@ No top-level public (non-underscore) functions.
 | `monocle2_models.predict_monocle2_models` | `result` [K], `newdata` [K], `*`, `response_type` [K], `max_dense_bytes` [B] |
 | `monocle2_models.run_monocle2_model_tests` | `expression` [K], `metadata` [K], `full_formula` [K], `reduced_formula` [K], `*`, `return_detail` [K], `fdr_cutoff` [R], `**kwargs` [K] |
 
-### `monocle2_plotting.py`
+### `trajectory/monocle2_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle2_plotting.plot_monocle2_gene_trends` | `expression` [K], `cell_metadata` [K], `feature_metadata` [K], `gene_ids` [K], `state_values` [K], `*`, `color_column` [K], `trend_mode` [K], `free_y_scale` [K], `point_size` [K], `point_alpha` [K], `smooth_method` [K], `gam_k` [K], `line_width` [K], `show_curve_outline` [K], `show_point_legend` [K], `point_colors` [K], `line_colors` [K], `overall_curve_color` [K], `cell_id_column` [K], `pseudotime_column` [K], `state_column` [K], `gene_name_column` [K], `gam_weight_column` [K], `facet_column` [K] |
 
-### `monocle2_preprocessing.py`
+### `trajectory/monocle2_preprocessing.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1758,7 +1762,7 @@ No top-level public (non-underscore) functions.
 | `monocle2_preprocessing.select_monocle2_hvgs` | `feature_stats` [K], `*`, `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `relax_if_fewer_than` [K] |
 | `monocle2_preprocessing.prepare_monocle2` | `counts` [K], `metadata` [K], `*`, `ordering_genes` [K], `gene_ids` [K], `cell_ids` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `max_memory_bytes` [B] |
 
-### `monocle2_reduction.py`
+### `trajectory/monocle2_reduction.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1766,7 +1770,7 @@ No top-level public (non-underscore) functions.
 | `monocle2_reduction.prepare_monocle2_expression` | `expression` [K], `metadata` [K], `*`, `size_factors` [K], `normalization_method` [R], `asympt_disp` [K], `extra_pois` [K], `relative_expression` [K], `pseudo_expression` [K], `residual_formula` [K], `scaling` [K], `round_vals` [K], `genes` [U], `gene_ids` [K], `cell_ids` [K], `max_memory_bytes` [B] |
 | `monocle2_reduction.reduce_monocle2_dimension` | `prepared` [K], `*`, `method` [K], `n_components` [U], `random_seed` [R], `n_dims` [R], `algorithm` [K], `fun` [K], `alpha` [K], `row_norm` [K], `max_iter` [K], `tol` [K], `perplexity` [K], `tsne_init` [K], `learning_rate` [K], `early_exaggeration` [K], `max_memory_bytes` [B] |
 
-### `monocle2_smooth.py`
+### `trajectory/monocle2_smooth.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1775,7 +1779,7 @@ No top-level public (non-underscore) functions.
 | `monocle2_smooth.fit_monocle2_gene_trends` | `counts` [K], `metadata` [K], `*`, `size_factors` [K], `dispersion_function` [K], `gene_ids` [K], `cell_ids` [K], `pseudotime_column` [K], `relative_expression` [K], `count_mode` [B], `df` [K], `grid_points` [K], `max_iter` [K], `tol` [K] |
 | `monocle2_smooth.compare_monocle2_smooth_groups` | `counts` [K], `metadata` [K], `*`, `groupby` [R], `size_factors` [K], `dispersion_function` [K], `test` [K], `gene_ids` [K], `cell_ids` [K], `pseudotime_column` [K], `relative_expression` [K], `count_mode` [B], `df` [K], `grid_points` [K], `max_iter` [K], `tol` [K] |
 
-### `monocle2_trajectory.py`
+### `trajectory/monocle2_trajectory.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1783,34 +1787,34 @@ No top-level public (non-underscore) functions.
 | `monocle2_trajectory.run_monocle2_trajectory` | `data` [K], `*`, `source` [B], `cell_type_column` [K], `target_cells` [K], `fraction` [K], `balance_samples` [K], `sample_column` [K], `rng` [U], `min_cells_expressed` [K], `min_mean_counts` [K], `ordering_genes` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
 | `monocle2_trajectory.order_monocle2_cells` | `ddrtree_result` [K], `metadata` [K], `*`, `cell_ids` [K], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B] |
 
-### `monocle2_volcano_plotting.py`
+### `trajectory/monocle2_volcano_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle2_volcano_plotting.prepare_monocle2_branch_volcano` | `differential_result` [K], `group_1_name` [K], `group_2_name` [K], `*`, `highlighted_genes` [K], `fold_change_cutoff` [R], `adjusted_p_value_cutoff` [K], `facet_column` [K] |
 | `monocle2_volcano_plotting.plot_monocle2_branch_volcano` | `table` [K] |
 
-### `monocle3_alignment.py`
+### `trajectory/monocle3_alignment.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle3_alignment.align_monocle3_cds` | `data` [R], `*`, `reduction` [R], `alignment_group` [K], `alignment_k` [K], `residual_model_formula_str` [K], `batch_order` [K], `output_key` [K], `result_key` [K], `inplace` [K] |
 
-### `monocle3_clustering.py`
+### `trajectory/monocle3_clustering.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle3_clustering.compute_monocle3_partitions` | `graph` [K], `membership` [K], `*`, `adjusted_p_value_cutoff` [R] |
 | `monocle3_clustering.cluster_monocle3_cells` | `data` [R], `*`, `reduction` [R], `k` [K], `cluster_method` [K], `n_iter` [R], `resolution` [K], `partition_adjusted_p_value_cutoff` [R], `weight` [K], `metric` [K], `random_seed` [R], `cluster_column` [K], `partition_column` [K], `result_key` [K], `max_memory_bytes` [K], `inplace` [K] |
 
-### `monocle3_gene_modules.py`
+### `trajectory/monocle3_gene_modules.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle3_gene_modules.find_monocle3_gene_modules` | `data` [R], `*`, `preprocessing_key` [K], `k` [K], `umap_n_neighbors` [K], `umap_metric` [K], `umap_min_dist` [K], `resolution` [K], `leiden_iter` [K], `partition_adjusted_p_value_cutoff` [R], `random_seed` [R], `inplace` [K], `result_key` [K] |
 | `monocle3_gene_modules.aggregate_monocle3_gene_expression` | `data` [R], `gene_groups` [K], `cell_groups` [K], `*`, `source` [B], `size_factor_column` [K], `normalization_method` [R], `pseudocount` [K], `gene_agg_fun` [K], `cell_agg_fun` [K], `scale_agg_values` [K], `min_agg_value` [K], `max_agg_value` [K], `max_dense_bytes` [K] |
 
-### `monocle3_graph_test.py`
+### `trajectory/monocle3_graph_test.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1818,7 +1822,7 @@ No top-level public (non-underscore) functions.
 | `monocle3_graph_test.compute_monocle3_spatial_statistic` | `values` [K], `weights` [K], `*`, `method` [K], `alternative` [K] |
 | `monocle3_graph_test.run_monocle3_graph_test` | `data` [R], `*`, `source` [B], `reduction` [R], `neighbor_graph` [K], `k` [K], `method` [K], `alternative` [K], `size_factor_column` [K], `expression_transform` [K] |
 
-### `monocle3_models.py`
+### `trajectory/monocle3_models.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1828,14 +1832,14 @@ No top-level public (non-underscore) functions.
 | `monocle3_models.compare_monocle3_models` | `full` [K], `reduced` [K] |
 | `monocle3_models.predict_monocle3_models` | `result` [K], `newdata` [K], `*`, `offset` [K], `response_type` [K] |
 
-### `monocle3_preprocessing.py`
+### `trajectory/monocle3_preprocessing.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle3_preprocessing.preprocess_monocle3_cds` | `data` [R], `*`, `source` [B], `method` [K], `n_dims` [R], `normalization_method` [R], `use_genes` [K], `scaling` [K], `random_seed` [R], `output_key` [K], `size_factor_column` [K], `result_key` [K], `inplace` [K] |
 | `monocle3_preprocessing.reduce_monocle3_dimension` | `data` [R], `*`, `reduction` [R], `output_key` [K], `result_key` [K], `n_neighbors` [K], `min_dist` [K], `metric` [K], `n_dims` [R], `random_seed` [R], `inplace` [K] |
 
-### `monocle3_trajectory.py`
+### `trajectory/monocle3_trajectory.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1846,7 +1850,7 @@ No top-level public (non-underscore) functions.
 | `monocle3_trajectory.run_monocle3_trajectory` | `data` [K], `*`, `source` [B], `cell_type_column` [K], `root_cell_type_label` [K], `root_cell_ids` [K], `umap_coordinates_file` [K], `n_dims` [K], `n_centers` [K], `n_neighbors` [K], `k` [K], `resolution` [K], `graph_test_k` [K], `adjusted_p_value_cutoff` [K], `add_pseudotime` [K], `random_seed` [K], `inplace` [B], `overwrite` [B] |
 | `monocle3_trajectory.plot_monocle3_graph` | `graph` [K], `ordering` [K] |
 
-### `monocle_trajectory_plotting.py`
+### `trajectory/monocle_trajectory_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1855,20 +1859,20 @@ No top-level public (non-underscore) functions.
 | `monocle_trajectory_plotting.plot_monocle3_trajectory` | `prepared` [K], `color_column` [K], `*`, `facet_column` [K], `facet_n_columns` [K], `color_order` [K], `color_values` [K], `reduction_method` [K], `point_size` [K], `show_trajectory_graph` [K], `trajectory_graph_color` [K], `trajectory_graph_segment_size` [K], `label_cell_groups` [K], `label_leaves` [K], `label_branch_points` [K], `label_principal_points` [K], `graph_label_size` [K], `cluster_column` [K] |
 | `monocle_trajectory_plotting.plot_monocle_trajectory` | `prepared` [K], `*`, `method` [K], `color_column` [K], `**kwargs` [K] |
 
-### `nichenet_prior.py`
+### `communication/nichenet_prior.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `nichenet_prior.download_nichenet_prior` | `*`, `species` [K], `cache_dir` [K], `source_dir` [K], `overwrite` [B] |
 | `nichenet_prior.load_nichenet_prior` | `*`, `species` [K], `cache_dir` [K] |
 
-### `object_display.py`
+### `core/object_display.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `object_display.glimpse` | `obj` [K], `*`, `max_items` [K], `max_columns` [K], `width` [K] |
 
-### `object_io.py`
+### `io/object_io.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1876,7 +1880,7 @@ No top-level public (non-underscore) functions.
 | `object_io.create_sc_object` | `counts` [K], `*`, `obs` [K], `var` [K], `obs_ids` [K], `feature_ids` [U], `data_type` [K], `value_type` [K] |
 | `object_io.read_sc_object` | `path` [B], `*`, `platform` [K], `format` [K], `object_name` [K], `assay` [B], `source_kind` [K], `rscript` [K], `timeout` [K], `matrix_file` [K], `feature_file` [K], `barcode_file` [K], `metadata_file` [K], `orientation` [K], `metadata_id_column` [K], `counts_layer` [K], `data_layer` [K], `scale_layer` [K], `x` [K], `reductions` [K], `feature_policy` [K], `value_type` [K], `samples` [U], `gene_column` [K], `**platform_options` [K] |
 
-### `overrepresentation.py`
+### `stats/overrepresentation.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1884,7 +1888,7 @@ No top-level public (non-underscore) functions.
 | `overrepresentation.enrich_gene_sets` | `gene_list` [K], `*`, `gene_sets` [K], `background` [K], `min_gene_set_size` [R], `max_gene_set_size` [R] |
 | `overrepresentation.run_overrepresentation_analysis` | `marker_table` [K], `*`, `pathway_database` [K], `species` [K], `log2_fc_cutoff` [K], `adjusted_p_value_cutoff` [K], `top_n` [R], `ontology` [K], `simplify_go` [K], `simplify_cutoff` [K], `cluster_column` [K], `gene_column` [K], `adjusted_p_value_column` [K], `log2_fc_column` [K], `p_value_cutoff` [K], `q_value_cutoff` [K], `min_gene_set_size` [K], `max_gene_set_size` [K], `universe_genes` [K] |
 
-### `pipeline.py`
+### `core/pipeline.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1892,7 +1896,7 @@ No top-level public (non-underscore) functions.
 | `pipeline.exec_pipeline` | `source` [B], `namespace` [K], `filename` [K] |
 | `pipeline.main` | no parameters |
 
-### `pipeline_interactive.py`
+### `core/pipeline_interactive.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1900,36 +1904,36 @@ No top-level public (non-underscore) functions.
 | `pipeline_interactive.disable_pipeline` | `shell` [K] |
 | `pipeline_interactive.pipeline_enabled` | `shell` [K] |
 
-### `preranked_gsea.py`
+### `stats/preranked_gsea.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `preranked_gsea.run_preranked_gsea` | `ranking` [K], `*`, `gene_sets` [K], `min_gene_set_size` [R], `max_gene_set_size` [R], `n_permutations` [R], `weight` [K], `random_seed` [R], `n_jobs` [R] |
 
-### `pseudobulk_design.py`
+### `stats/pseudobulk_design.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `pseudobulk_design.build_pseudobulk_design` | `samples` [U], `*`, `condition` [K], `biological_unit` [K], `design_mode` [K], `categorical_references` [K], `numeric_terms` [K], `interactions` [K], `subject_reference` [K], `sample_column` [R], `groupby` [R] |
 | `pseudobulk_design.run_pseudobulk_design_de` | `adata` [K], `*`, `source` [B], `group` [K], `condition` [K], `biological_unit` [K], `design_mode` [K], `design` [K], `contrast` [K], `sample_column` [R], `groupby` [R], `min_count` [K], `min_samples` [K], `alpha` [K], `max_values` [K] |
 
-### `pseudotime_composition_plotting.py`
+### `trajectory/pseudotime_composition_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `pseudotime_composition_plotting.plot_monocle2_pseudotime_composition_breakpoints` | `prepared` [K], `*`, `color_column` [K], `pseudotime_column` [K], `max_bins` [K], `color_order` [K], `color_values` [K], `facet_column` [K], `point_order` [K], `facet_by_color_column` [K], `mark_boundary_cells` [K], `marker_merge_distance` [K], `state_column` [K], `binning` [K], `auto_merge` [K], `bin_candidates` [K], `min_cells_candidates` [K], `sample_column` [K] |
 
-### `r_object_bridge.py`
+### `io/r_object_bridge.py`
 
 No top-level public (non-underscore) functions.
 
-### `records.py`
+### `core/records.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `records.tidy_records` | `data` [K], `path` [K], `*`, `keys` [K] |
 
-### `reference_mapping_validation.py`
+### `annotation/reference_mapping_validation.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1937,7 +1941,7 @@ No top-level public (non-underscore) functions.
 | `reference_mapping_validation.summarize_reference_mapping` | `predictions` [K] |
 | `reference_mapping_validation.evaluate_reference_mapping` | `data` [K], `*`, `donor_column` [R], `label_column` [R], `genes` [U], `source` [B], `expression_scale` [B], `n_components` [U], `k` [K], `random_seed` [R], `max_dense_bytes` [B], `train_donors` [K], `calibration_donors` [K], `evaluation_donors` [K], `thresholds` [K], `max_empirical_error` [K], `withheld_label` [K], `batch_size` [K] |
 
-### `sample_analysis.py`
+### `stats/sample_analysis.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1945,13 +1949,13 @@ No top-level public (non-underscore) functions.
 | `sample_analysis.aggregate_pseudobulk` | `adata` [K], `*`, `sample_column` [R], `groupby` [U], `source` [B], `samples` [U], `groups` [K], `min_cells` [K], `missing` [K] |
 | `sample_analysis.check_sample_design` | `samples` [U], `*`, `condition` [K], `biological_unit` [K], `sample_column` [R], `categorical_covariates` [K], `numeric_covariates` [K], `pair_column` [R], `reference` [K] |
 
-### `sample_differential_abundance.py`
+### `stats/sample_differential_abundance.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sample_differential_abundance.run_sample_differential_abundance` | `adata` [K], `*`, `sample_column` [R], `groupby` [U], `samples` [U], `condition` [K], `biological_unit` [K], `reference` [K], `contrast` [K], `pair_column` [R], `categorical_covariates` [K], `numeric_covariates` [K], `groups` [K], `denominator` [K], `missing` [K], `alpha` [K] |
 
-### `sc_ambient_rna.py`
+### `qc/ambient_rna.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1960,7 +1964,7 @@ No top-level public (non-underscore) functions.
 | `sc_ambient_rna.auto_estimate_ambient_contamination` | `cells` [K], `*`, `profile` [K], `source` [B], `capture_column` [R], `cluster_column` [R], `counts_source` [B], `tfidf_min` [K], `soup_quantile` [K], `max_markers` [K], `marker_fdr_cutoff` [R], `expression_cut` [K], `maximum_contamination` [K], `rho_fdr_cutoff` [R], `prior_rho` [K], `prior_sd` [K], `credible_level` [K], `min_cluster_cells` [K], `min_expected` [K], `min_evidence` [K], `max_dense_bytes` [B] |
 | `sc_ambient_rna.correct_ambient_counts` | `cells` [K], `*`, `profile` [K], `contamination` [K], `source` [B], `capture_column` [R], `counts_source` [B], `cluster_column` [R], `round_to_int` [K], `random_seed` [R], `max_dense_bytes` [B] |
 
-### `sc_anchor_transfer.py`
+### `annotation/anchor_transfer.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1968,13 +1972,13 @@ No top-level public (non-underscore) functions.
 | `sc_anchor_transfer.run_seurat_label_transfer` | `reference` [K], `reference_label_column` [K], `query` [K], `*`, `features` [U], `reference_source` [K], `query_source` [K], `expression_scale` [B], `return_type` [K], `metadata_prefix` [K], `overwrite` [B], `min_prediction_score` [K], `min_score_margin` [K], `rejection_label` [K], `inplace` [B], `n_pcs` [R], `k_anchor` [K], `k_score` [K], `k_filter` [K], `k_weight` [K], `sd_weight` [K], `max_dense_bytes` [B], `reduction` [K], `weight_reduction` [K] |
 | `sc_anchor_transfer.transfer_anchor_labels` | `anchor_set` [K], `reference_labels` [K], `*`, `k_weight` [K], `sd_weight` [K], `weight_reduction` [K], `l2_norm` [K], `max_dense_bytes` [B] |
 
-### `sc_annotated_heatmap.py`
+### `annotation/annotated_heatmap.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_annotated_heatmap.plot_annotated_heatmap` | `adata` [K], `*`, `features` [U], `sort_by` [K], `source` [B], `annotation_columns` [K], `annotation_colors` [K], `limits` [K], `colors` [K], `cluster_rows` [K], `cluster_columns` [K], `show_column_names` [K], `row_font_size` [K] |
 
-### `sc_annotation.py`
+### `annotation/manual_labels.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -1982,33 +1986,33 @@ No top-level public (non-underscore) functions.
 | `sc_annotation.annotate_cells_manual` | `data` [K], `*`, `groupby` [U], `mapping` [K], `column` [K], `evidence` [K], `unmapped` [K], `uncertain_label` [K], `overwrite` [B], `inplace` [B] |
 | `sc_annotation.summarize_celltype_qc` | `data` [K], `*`, `sample_column` [R], `cell_type_column` [R], `qc_flag_column` [K], `qc_review_column` [K], `qc_missing_column` [K], `doublet_column` [K], `missing` [K] |
 
-### `sc_annotation_transfer.py`
+### `annotation/label_transfer.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_annotation_transfer.transfer_cell_labels` | `data` [K], `source` [B], `*`, `columns` [K], `overwrite` [B], `unmatched` [K], `source_only` [K], `missing_labels` [K], `inplace` [B], `output_column` [K], `fallback_column` [K] |
 
-### `sc_aucell_thresholds.py`
+### `annotation/aucell_thresholds.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_aucell_thresholds.explore_aucell_thresholds` | `auc` [K], `*`, `random_seed` [R], `threshold_p_value` [K], `smallest_pop_percent` [K], `dens_adjust` [K] |
 
-### `sc_cell_calling.py`
+### `qc/cell_calling.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_cell_calling.call_droplet_cells` | `data` [K], `*`, `raw_droplets` [K], `source` [B], `library_column` [U], `lower` [K], `retain` [K], `null_model` [K], `n_iter` [R], `random_seed` [R], `batch_size` [K], `test_ambient` [K] |
 | `sc_cell_calling.select_droplet_cells` | `result` [K], `*`, `fdr_cutoff` [R] |
 
-### `sc_cell_cycle.py`
+### `pp/cell_cycle.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_cell_cycle.add_module_score` | `data` [K], `*`, `source` [B], `features` [U], `pool` [K], `n_bins` [K], `n_ctrl` [K], `random_seed` [R], `split_column` [K], `overwrite` [B], `inplace` [B] |
 | `sc_cell_cycle.score_cell_cycle` | `data` [K], `*`, `source` [B], `species` [K], `s_genes` [K], `g2m_genes` [K], `n_ctrl` [K], `n_bins` [K], `random_seed` [R], `split_column` [K], `overwrite` [B], `inplace` [B] |
 
-### `sc_cellchat.py`
+### `communication/cellchat.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2018,7 +2022,7 @@ No top-level public (non-underscore) functions.
 | `sc_cellchat.summarize_cellchat_pathways` | `result` [K] |
 | `sc_cellchat.summarize_cellchat_network` | `result` [K] |
 
-### `sc_cellphonedb.py`
+### `communication/cellphonedb.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2026,38 +2030,38 @@ No top-level public (non-underscore) functions.
 | `sc_cellphonedb.tidy_cellphonedb_interactions` | `significant_means` [K], `*`, `separator` [K] |
 | `sc_cellphonedb.plot_cellphonedb_interactions` | `interactions` [K], `*`, `top_n` [K], `ax` [K] |
 
-### `sc_cluster_visualization.py`
+### `clustering/cluster_plots.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_cluster_visualization.summarize_cluster_transitions` | `data` [K], `*`, `prefix` [K], `reduction` [R], `dims` [K] |
 
-### `sc_clustering.py`
+### `clustering/scanpy_clustering.py`
 
 No top-level public (non-underscore) functions (since 2026-12-09; `run_clustering` became `_run_clustering`, reached through `run_samples_clustering(route='scanpy')`).
 
-### `sc_clustree_plotting.py`
+### `clustering/clustree_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_clustree_plotting.prepare_clustree_overlay` | `data` [K], `*`, `prefix` [K], `reduction` [K], `components` [K], `library_column` [U] |
 | `sc_clustree_plotting.plot_clustree_overlay` | `prepared` [K], `*`, `point_alpha` [K], `point_size` [K], `prop_filter` [K], `label_nodes` [K], `label_size` [K], `node_size_range` [K], `edge_width` [K], `title` [K], `base_size` [K], `stretch` [K] |
 
-### `sc_composition_plotting.py`
+### `stats/composition_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_composition_plotting.prepare_cell_type_percentage` | `metadata` [K], `groupby` [R], `cell_type_column` [K], `*`, `group_order` [K], `cell_type_order` [K], `facet_column` [K] |
 | `sc_composition_plotting.plot_cell_type_percentage` | `prepared` [K], `*`, `color_values` [K], `show_value` [K], `show_line` [K], `bar_width` [K], `legend_position` [K], `title` [K] |
 
-### `sc_dotplot.py`
+### `plotting/dotplot.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_dotplot.prepare_dotplot` | `data` [R], `*`, `source` [B], `cell_type_column` [K], `features` [U], `additional_features` [K], `group_order` [K], `input_scale` [B], `scale` [K], `scale_min` [K], `scale_max` [K], `sort_by_percent` [K], `facet_column` [K], `feature_label` [K] |
 | `sc_dotplot.plot_dotplot` | `table` [K], `*`, `point_size` [K], `legend_position` [K], `x_axis_text_angle` [K], `title` [K], `color_values` [K] |
 
-### `sc_doublets.py`
+### `qc/doublets.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2065,45 +2069,45 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_doublets.run_scdblfinder` | `data` [K], `*`, `source` [B], `library_column` [U], `expected_doublet_rate` [K], `cluster_column` [R], `n_features` [K], `n_components` [U], `n_artificial` [K], `n_iter` [R], `min_cells` [K], `random_seed` [R], `n_jobs` [U], `overwrite` [B], `inplace` [B] |
 | `sc_doublets.remove_doublets` | `data` [K], `*`, `method` [K], `unassessed` [K], `inplace` [B] |
 
-### `sc_embedding_plotting.py`
+### `plotting/embedding_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_embedding_plotting.prepare_umap` | `adata` [K], `*`, `reduction` [R], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `split_levels` [K], `filter_unassigned` [K], `order` [K], `facet_column` [K] |
 | `sc_embedding_plotting.plot_umap` | `prepared` [K], `*`, `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `label_repel` [K], `show_counts` [K], `count_position` [K], `axis_labels` [K], `facet_n_columns` [K], `legend_position` [K], `plot_n_columns` [K] |
 
-### `sc_expression_comparison.py`
+### `stats/expression_comparison.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_expression_comparison.summarize_celltype_state_expression` | `data` [K], `*`, `source` [B], `group_1` [K], `group_2` [K], `cell_type_column` [K], `state_column` [K], `sample_column` [K], `expression_scale` [B], `normalization_method` [R], `size_factor_column` [K], `pseudocount` [K], `feature_ids` [U], `max_values` [K] |
 | `sc_expression_comparison.summarize_state_expression` | `data` [K], `*`, `source` [B], `state_values` [K], `state_column` [K], `sample_column` [K], `expression_scale` [B], `normalization_method` [R], `size_factor_column` [K], `pseudocount` [K], `feature_ids` [U], `max_values` [K] |
 
-### `sc_features.py`
+### `pp/features.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_features.annotate_sc_features` | `data` [K], `*`, `species` [K], `from_type` [K], `strip_ensembl_version` [K], `qc_feature_sets` [K], `overwrite` [B], `inplace` [B] |
 
-### `sc_input.py`
+### `io/input_checks.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_input.check_sc_input` | `data` [K], `*`, `source` [B], `sample_column` [K], `library_column` [U], `gene_symbol_column` [R], `species` [K], `cell_calling` [K] |
 
-### `sc_integration.py`
+### `integration/harmony.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_integration.run_harmony` | `data` [K], `*`, `batch_column` [K], `reduction` [R], `key_added` [K], `random_seed` [R], `theta` [K], `lamb` [K], `sigma` [K], `n_clusters` [R], `max_iter_harmony` [K], `max_iter_kmeans` [K], `epsilon_harmony` [K], `epsilon_cluster` [K], `backend` [K], `overwrite` [B], `inplace` [B] |
 
-### `sc_ingest_transfer.py`
+### `annotation/ingest_transfer.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_ingest_transfer.run_scanpy_label_transfer` | `reference` [K], `reference_label_column` [K], `query` [K], `*`, `query_source` [K], `neighbors_key` [K], `embedding_method` [K], `n_neighbors` [K], `metadata_prefix` [K], `overwrite` [B], `random_seed` [R], `inplace` [B] |
 
-### `sc_label_prediction.py`
+### `annotation/label_prediction.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2112,7 +2116,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_label_prediction.fit_reference_mapping` | `reference` [K], `*`, `label_column` [R], `source` [B], `genes` [U], `expression_scale` [B], `n_components` [U], `random_seed` [R], `max_dense_bytes` [B] |
 | `sc_label_prediction.map_query_labels` | `query` [K], `*`, `reference_model` [K], `source` [B], `expression_scale` [B], `k` [K], `min_support` [K], `max_distance` [K], `batch_size` [K], `max_dense_bytes` [B] |
 
-### `sc_markers.py`
+### `annotation/markers.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2121,7 +2125,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_markers.score_markers` | `data` [R], `*`, `source` [B], `groupby` [U], `features` [U] |
 | `sc_markers.summarize_marker_consistency` | `data` [R], `*`, `source` [B], `groupby` [U], `sample_column` [K], `markers` [K], `min_cells` [K] |
 
-### `sc_nichenet.py`
+### `communication/nichenet.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2136,7 +2140,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_nichenet.generate_prioritization_tables` | `sender_receiver_info` [K], `*`, `sender_receiver_de` [K], `ligand_activities` [K], `lr_condition_de` [K], `prioritizing_weights` [K], `scenario` [K] |
 | `sc_nichenet.plot_nichenet_ligand_target_heatmap` | `result_or_tables` [K], `*`, `color` [K], `legend_title` [K], `x_label` [K], `y_label` [K] |
 
-### `sc_pseudotime_composition.py`
+### `trajectory/pseudotime_composition.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2144,7 +2148,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_pseudotime_composition.compare_pseudotime_composition_bin_sensitivity` | `data` [K], `*`, `pseudotime_column` [K], `groupby` [U], `sample_column` [K], `bin_candidates` [K], `min_cells_values` [K], `max_bins` [K], `auto_merge` [K], `group_order` [K] |
 | `sc_pseudotime_composition.apply_pseudotime_composition_bins` | `data` [K], `*`, `binning` [K], `pseudotime_column` [K], `groupby` [U], `sample_column` [K], `group_order` [K] |
 
-### `sc_qc.py`
+### `qc/metrics.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2154,7 +2158,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_qc.preview_qc` | `data` [K], `*`, `method` [K], `thresholds` [K], `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `min_cells` [K], `missing` [K] |
 | `sc_qc.add_qc_metrics` | `data` [R], `*`, `source` [B], `species` [K], `mitochondrial_column` [K], `hemoglobin_column` [K], `ribosomal_column` [K], `preserve_existing_mitochondrial` [K], `overwrite` [B], `inplace` [B] |
 
-### `sc_qc_filter.py`
+### `qc/filtering.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2163,7 +2167,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_qc_filter.filter_qc_mad` | `data` [K], `*`, `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `return_table` [K], `overwrite` [B], `inplace` [B] |
 | `sc_qc_filter.run_qc_report` | `data` [K], `*`, `sample_name` [K], `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `scatter_x` [K], `scatter_y` [K], `facet_column` [K], `overwrite` [B] |
 
-### `sc_qc_flags.py`
+### `qc/flags.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2171,7 +2175,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_qc_flags.filter_flagged_cells` | `data` [K], `*`, `flag_column` [K], `review_column` [K], `exclude_review` [K], `sample_column` [K], `overwrite` [B], `inplace` [B] |
 | `sc_qc_flags.summarize_cell_retention` | `data` [K], `*`, `sample_column` [K] |
 
-### `sc_qc_plotting.py`
+### `qc/plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2179,7 +2183,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_qc_plotting.plot_qc_scatter` | `table` [K], `*`, `x` [K], `y` [K], `point_size` [K], `point_alpha` [K], `facet_column` [K] |
 | `sc_qc_plotting.plot_qc_metrics` | `table` [K], `*`, `qc_columns` [K], `batch_column` [K], `plot_type` [K], `facet_n_columns` [K], `point_size` [K], `point_alpha` [K], `random_seed` [R], `facet_column` [K] |
 
-### `sc_regulon_annotation.py`
+### `regulon/annotation.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2187,76 +2191,76 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_regulon_annotation.annotate_pyscenic_regulons` | `targets` [K], `*`, `gene_sets` [K], `background` [K], `regulon_names` [K], `min_target_genes` [K], `min_gene_set_size` [R], `max_gene_set_size` [R] |
 | `sc_regulon_annotation.annotate_pyscenic_regulons_go_kegg` | `regulons` [K], `*`, `regulon_names` [K], `species` [K], `enrichment_type` [K], `p_value_cutoff` [R], `q_value_cutoff` [R], `top_n_terms` [K], `min_target_genes` [K], `gene_id_type` [K], `apply_cutoffs` [K] |
 
-### `sc_regulon_auc_plotting.py`
+### `regulon/auc_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_auc_plotting.prepare_pyscenic_auc` | `activity_result` [K], `data` [K], `*`, `cell_type_column` [K], `top_n` [K], `regulon_names` [K], `group_order` [K], `scale_rows` [K], `cluster_rows` [K], `row_cluster_k` [K], `cluster_number` [K], `row_distance_method` [K], `row_hclust_method` [K], `max_plot_entries` [K], `facet_column` [K] |
 | `sc_regulon_auc_plotting.plot_pyscenic_auc` | `prepared` [K], `*`, `legend_limits` [K], `color_palette` [K], `show_row_names` [K], `row_name_size` [K], `group_label_size` [K] |
 
-### `sc_regulon_cistarget.py`
+### `regulon/cistarget.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_cistarget.run_pyscenic_cistarget` | `expression` [K], `adjacency` [K], `*`, `ranking_paths` [K], `motif_annotations_path` [K], `expression_scale` [B], `rank_threshold` [K], `auc_threshold` [K], `nes_threshold` [K], `min_genes` [K], `thresholds` [K], `top_n_targets` [K], `top_n_regulators` [K], `rho_threshold` [K], `mask_dropouts` [K], `keep_only_activating` [K], `motif_similarity_fdr_cutoff` [R], `orthologous_identity_threshold` [K], `weighted_recovery` [K], `n_jobs` [R], `memory_budget_mb` [B] |
 | `sc_regulon_cistarget.finalize_pyscenic_regulons` | `motif_enrichment` [K] |
 
-### `sc_regulon_conditions.py`
+### `regulon/conditions.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_conditions.analyze_pyscenic_conditions` | `auc` [K], `metadata` [K], `*`, `sample_design` [K], `genotype_levels` [K], `treatment_levels` [K], `cell_type_column` [K], `sample_column` [K], `min_cells_per_sample_group` [K], `module_table` [K], `cell_policy` [K] |
 
-### `sc_regulon_elastic_net.py`
+### `regulon/elastic_net.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_elastic_net.select_pyscenic_elastic_net` | `auc` [K], `metadata` [K], `*`, `cell_type_column` [K], `sample_column` [K], `alpha` [K], `n_folds` [R], `n_repeats` [K], `cs` [R], `selection_rule` [K], `min_selection_frequency` [K], `random_seed` [U], `class_balance` [K], `max_iter` [K], `tol` [K], `cell_policy` [K], `backend` [K] |
 
-### `sc_regulon_evidence.py`
+### `regulon/evidence.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_evidence.integrate_pyscenic_evidence` | `table` [K], `pseudotime` [K], `*`, `hc_min_gap` [K], `hc_require_candidate` [K], `hc_require_module` [K], `pseudotime_require_dynamic` [K] |
 
-### `sc_regulon_group_plotting.py`
+### `regulon/group_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_group_plotting.prepare_pyscenic_auc_by_group` | `auc` [K], `metadata` [K], `cell_type_column` [K], `regulon_names` [K], `*`, `thresholds` [K], `group_order` [K], `facet_column` [K] |
 | `sc_regulon_group_plotting.plot_pyscenic_auc_by_group` | `prepared` [K], `*`, `warning_label` [K] |
 
-### `sc_regulon_heatmap.py`
+### `regulon/heatmap.py`
 
 No top-level public (non-underscore) functions.
 
-### `sc_regulon_inference.py`
+### `regulon/inference.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_inference.run_pyscenic_aucell` | `expression` [K], `regulons` [K], `*`, `expression_scale` [B], `auc_threshold` [K], `noweights` [K], `normalize` [K], `random_seed` [U], `n_jobs` [R], `memory_budget_mb` [B] |
 | `sc_regulon_inference.run_pyscenic_grn` | `expression` [K], `*`, `tf_names` [K], `expression_scale` [B], `method` [K], `random_seed` [U], `n_jobs` [R], `memory_budget_mb` [B] |
 
-### `sc_regulon_io.py`
+### `regulon/regulon_io.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_io.binarize_pyscenic_activity` | `auc` [K], `thresholds` [K], `*`, `missing_threshold` [K] |
 
-### `sc_regulon_module_plotting.py`
+### `regulon/module_plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_module_plotting.prepare_pyscenic_modules_heatmap` | `module_result` [K], `*`, `regulon_names` [K], `group_order` [K], `cluster_number` [K], `cluster_columns` [K], `column_distance_method` [K], `column_hclust_method` [K], `max_plot_entries` [K] |
 | `sc_regulon_module_plotting.plot_pyscenic_modules` | `table` [K], `*`, `show_row_names` [K], `legend_limits` [K], `color_palette` [K], `row_name_size` [K], `group_label_size` [K] |
 
-### `sc_regulon_plotting.py`
+### `regulon/plotting.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_regulon_plotting.plot_pyscenic_sample_diagnostics` | `sample_summary` [K], `*`, `regulon_names` [K], `cell_groups` [K], `sample_order` [K], `sample_metadata` [U], `condition_columns` [K], `show_mean_line` [K], `point_size` [K], `facet_scales` [K], `facet_column` [K] |
 
-### `sc_regulon_pseudotime.py`
+### `regulon/pseudotime.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2264,7 +2268,7 @@ No top-level public (non-underscore) functions.
 | `sc_regulon_pseudotime.summarize_pyscenic_pseudotime` | `auc` [K], `metadata` [K], `*`, `cell_type_column` [K], `state_column` [K], `pseudotime_column` [K], `sample_column` [K], `level` [K], `binning` [K], `n_bins` [K], `min_cells_per_bin` [K], `group_weighting` [K], `cell_policy` [K] |
 | `sc_regulon_pseudotime.analyze_pyscenic_pseudotime_by_cell` | `auc` [K], `metadata` [K], `*`, `cell_type_column` [K], `state_column` [K], `pseudotime_column` [K], `sample_column` [K], `min_cells_for_association` [K], `min_cells_per_bin` [K], `min_pt_range` [K], `min_abs_rho` [K], `fdr_cutoff` [R], `row_cluster_k` [K], `row_distance_method` [K], `row_hclust_method` [K], `cell_policy` [K] |
 
-### `sc_regulon_resources.py`
+### `regulon/resources.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2272,7 +2276,7 @@ No top-level public (non-underscore) functions.
 | `sc_regulon_resources.register_resources` | `db_path` [K], `resources` [K] |
 | `sc_regulon_resources.query_resources` | `db_path` [K], `*`, `species` [K], `assembly` [K], `resource_kind` [K], `verify_hash` [K], `limit` [K] |
 
-### `sc_regulon_specificity.py`
+### `regulon/specificity.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2280,7 +2284,7 @@ No top-level public (non-underscore) functions.
 | `sc_regulon_specificity.analyze_pyscenic_modules` | `auc` [K], `metadata` [K], `*`, `cell_type_column` [K], `sample_column` [K], `min_cells_per_sample_group` [K], `row_cluster_k` [K], `row_distance_method` [K], `row_hclust_method` [K], `cell_policy` [K], `leaf_order` [K] |
 | `sc_regulon_specificity.select_pyscenic_candidates` | `table` [K], `*`, `min_delta_auc` [K], `min_rss` [K], `min_consistency` [K], `min_comparable_samples` [K], `min_nearest_group_gap` [K], `group_specificity` [K] |
 
-### `sc_sample_density.py`
+### `stats/sample_density.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2295,7 +2299,7 @@ No top-level public (non-underscore) functions.
 | `sc_sample_density.generate_sample_object` | `adata` [K], `*`, `neighbors` [K], `groupby` [U], `k_nn` [K], `normalization_method` [R], `scale_factor` [K], `rename_column` [K], `add_metadata` [K], `cells` [K] |
 | `sc_sample_density.prepare_sample_object` | `adata` [K], `*`, `source` [B], `response` [K], `variable_features` [K], `modality` [K], `reduction` [R], `n_dims` [K], `add_hvg` [K], `groupby_cor_test` [K], `sketch_training` [K], `groupby_sketch` [K], `n_cells_per_group` [K], `training_sketch_method` [K], `n_cells_landmark` [K], `landmark_sketch_method` [K], `n_comps` [U], `k_nn` [K], `knn_range` [K], `l2_norm` [K], `fix_wnn_weights` [K], `training_cells` [K], `landmark_cells` [K] |
 
-### `sc_sample_split.py`
+### `qc/sample_split.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2304,38 +2308,38 @@ No top-level public (non-underscore) functions.
 | `sc_sample_split.remove_cell_prefix` | `data` [K], `*`, `prefix` [K], `identity_column` [K] |
 | `sc_sample_split.split_by_ident` | `data` [K], `*`, `source` [B], `identity_column` [K], `species` [K], `keep_metadata_columns` [K], `preserve_existing_mitochondrial` [K], `run_qc` [K], `qc_columns` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `return_qc_report` [K] |
 
-### `sc_snn_clustering.py`
+### `pp/snn_graph.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_snn_clustering.run_seurat_umap` | `data` [K], `*`, `reduction` [K], `dims` [K], `n_neighbors` [K], `n_components` [U], `metric` [K], `n_epochs` [K], `learning_rate` [K], `min_dist` [K], `spread` [K], `set_op_mix_ratio` [K], `local_connectivity` [K], `repulsion_strength` [K], `negative_sample_rate` [K], `a` [K], `b` [K], `random_seed` [K], `reduction_name` [K], `overwrite` [B], `inplace` [B] |
 
-### `sc_spatial_plotting.py`
+### `spatial/spatial_plots.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_spatial_plotting.prepare_spatial` | `data` [R], `*`, `coordinate_key` [K], `coordinate_columns` [K], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `max_cell_count` [K], `random_seed` [R], `order` [K], `library_column` [U], `image_mapping` [K], `facet_column` [K], `visium` [K] |
 | `sc_spatial_plotting.plot_spatial` | `prepared` [K], `*`, `y_direction` [K], `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `plot_n_columns` [K], `title` [K], `image` [K], `image_extent` [K] |
 
-### `sc_subcluster.py`
+### `clustering/subcluster.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_subcluster.find_subclusters` | `data` [K], `*`, `groupby` [U], `groups` [K], `resolutions` [K], `route` [K], `cluster_method` [K], `leiden_method` [K], `graph_key` [K], `cluster_prefix` [K], `random_seed` [R], `overwrite` [K], `inplace` [K] |
 | `sc_subcluster.rerun_subclustering` | `data` [K], `*`, `groupby` [U], `groups` [K], `counts_source` [B], `resolutions` [K], `n_top_genes` [K], `n_comps` [U], `n_neighbors` [K], `output_prefix` [K], `target_sum` [K], `scale` [K], `allow_dense` [K], `max_dense_bytes` [R], `integration_method` [K], `batch_column` [K], `harmony_n_clusters` [R], `min_dist` [K], `spread` [K], `random_seed` [R], `hvg_route` [K] |
 
-### `sc_tidy_object.py`
+### `core/tidy_object.py`
 
 No top-level public (non-underscore) functions.
 
-### `sc_trajectory.py`
+### `trajectory/paga.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `sc_trajectory.run_paga` | `data` [K], `*`, `groupby` [U], `neighbors_key` [K], `key_added` [K], `inplace` [B] |
 | `sc_trajectory.run_dpt` | `data` [K], `*`, `root_cell` [K], `neighbors_key` [K], `n_components` [U], `n_dcs` [K], `random_seed` [R], `key_added` [K], `inplace` [B] |
 
-### `sc_trajectory_input.py`
+### `trajectory/inputs.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2343,7 +2347,7 @@ No top-level public (non-underscore) functions.
 | `sc_trajectory_input.build_trajectory_input` | `data` [K], `*`, `source` [B], `groupby` [U], `min_cells_expressed` [K], `min_mean_counts` [K] |
 | `sc_trajectory_input.prepare_trajectory_input` | `data` [K], `*`, `source` [B], `groupby` [U], `target_cells` [K], `fraction` [K], `balance_samples` [K], `sample_column` [K], `random_seed` [R], `min_cells_expressed` [K], `min_mean_counts` [K], `rng` [U] |
 
-### `scanpy_workflow.py`
+### `pp/scanpy_workflow.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2352,7 +2356,7 @@ No top-level public (non-underscore) functions.
 | `scanpy_workflow.scale_data` | `data` [R], `*`, `source` [B], `layer` [B], `zero_center` [K], `max_value` [K], `mask_var` [K], `allow_dense` [K], `max_dense_bytes` [R], `route` [K], `vars_to_regress` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.select_highly_variable` | `data` [R], `*`, `source` [B], `route` [K], `n_top_genes` [K], `batch_column` [R], `n_bins` [K], `span` [K], `batch_combine` [K], `exclude_genes` [K], `overwrite` [B], `inplace` [B] |
 
-### `single_cell.py`
+### `core/single_cell.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2366,7 +2370,7 @@ No top-level public (non-underscore) functions.
 | `single_cell.map_annotations` | `adata` [K], `*`, `groupby` [U], `mapping` [K], `column` [K], `overwrite` [B], `unmapped` [K], `inplace` [B] |
 | `single_cell.transfer_annotations` | `parent` [K], `child` [K], `*`, `columns` [K], `overwrite` [B], `inplace` [B] |
 
-### `spatial_analysis.py`
+### `spatial/analysis.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2374,13 +2378,13 @@ No top-level public (non-underscore) functions.
 | `spatial_analysis.spatial_autocorrelation` | `data` [K], `*`, `source` [B], `graph_key` [K], `library_column` [U], `features` [U], `n_permutations` [K], `random_seed` [R] |
 | `spatial_analysis.summarize_spatial_neighborhoods` | `data` [K], `*`, `graph_key` [K], `library_column` [U], `annotation_column` [K] |
 
-### `spatial_deconvolution.py`
+### `spatial/deconvolution.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `spatial_deconvolution.run_rctd` | `reference` [K], `spatial` [K], `*`, `cell_type_column` [K], `reference_source` [K], `spatial_source` [K], `coordinate_key` [K], `library_column` [U], `library` [U], `units` [K], `mode` [K], `genes` [U], `gene_cutoff` [K], `fc_cutoff` [K], `gene_cutoff_reg` [K], `fc_cutoff_reg` [K], `random_seed` [R], `max_dense_bytes` [R], `max_multi_types` [K], `confidence_threshold` [K], `doublet_threshold` [K], `cell_type_classes` [K], `return_type` [K], `metadata_prefix` [K], `overwrite` [B], `inplace` [B] |
 
-### `spatial_fastq.py`
+### `fastq/spatial_fastq.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2396,7 +2400,7 @@ No top-level public (non-underscore) functions.
 | `spatial_fastq.run_stereoseq_workflow` | `*args` [K], `run` [K], `return_result` [K], `**kwargs` [K] |
 | `spatial_fastq.import_stereoseq_result` | `path` [B], `*`, `sample_id` [K], `bin_size` [K], `**kwargs` [K] |
 
-### `spatial_io.py`
+### `io/spatial_io.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2404,14 +2408,14 @@ No top-level public (non-underscore) functions.
 | `spatial_io.read_visium_hd` | `path` [B], `*`, `sample_id` [K], `bin_size` [K], `library_id` [U], `tissue_only` [K], `matrix_file` [K], `positions_file` [K], `load_images` [K], `image_resolution` [K] |
 | `spatial_io.read_stereoseq` | `path` [B], `*`, `sample_id` [K], `bin_size` [K], `library_id` [U], `lattice_pitch` [K], `lattice_pitch_unit` [K], `origin` [K], `y_direction` [K] |
 
-### `spatial_neighborhood_statistics.py`
+### `spatial/neighborhood_statistics.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `spatial_neighborhood_statistics.spatial_neighborhood_enrichment` | `data` [K], `*`, `graph_key` [K], `library_column` [U], `annotation_column` [K], `n_permutations` [K], `random_seed` [R], `exchangeability_strata` [K], `type_pairs` [K], `missing` [K], `max_working_bytes` [K] |
 | `spatial_neighborhood_statistics.compare_spatial_neighborhoods` | `library_statistics` [K], `*`, `libraries` [K], `patient_column` [K], `sample_column` [K], `condition_column` [K], `reference` [K], `contrast` [K], `design` [K], `library_replicates` [K], `categorical_covariates` [K], `numeric_covariates` [K], `alpha` [K] |
 
-### `spatial_sct.py`
+### `spatial/sct.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2422,13 +2426,13 @@ No top-level public (non-underscore) functions.
 | `spatial_sct.sctransform_nb` | `adata` [K], `*`, `source` [B], `library_column` [R], `covariates` [K], `random_seed` [R], `min_cells` [K] |
 | `spatial_sct.sctransform_nb_theta_given` | `adata` [K], `*`, `source` [B], `library_column` [R], `predictors` [K], `covariates` [K], `random_seed` [R], `theta_given` [K], `min_cells` [K], `n_cells` [K], `n_genes` [K], `theta_regularization` [K], `bw_adjust` [K], `min_variance` [K], `res_clip_range` [K], `scale_factor` [K], `nonreg_predictors` [K], `do_regularize` [K], `exclude_poisson` [K], `residual_type` [K], `return_corrected_umi` [K], `as_is` [K], `do_round` [K], `do_pos` [K], `gmean_eps` [K], `use_geometric_mean` [K], `use_geometric_mean_offset` [K], `fix_intercept` [K], `fix_slope` [K], `batch_column` [K] |
 
-### `spatial_variable_features.py`
+### `spatial/variable_features.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `spatial_variable_features.find_spatially_variable_features` | `data` [K], `*`, `source` [B], `features` [U], `coordinate_key` [K], `library_column` [U], `library` [U], `units` [K], `r_metric` [K], `n_features` [K], `max_pairs` [K] |
 
-### `starsolo_workflow.py`
+### `fastq/starsolo_workflow.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2436,36 +2440,36 @@ No top-level public (non-underscore) functions.
 | `starsolo_workflow.run_starsolo` | `sample_id` [K], `fastq_dir` [K], `genome_dir` [K], `whitelist` [K], `output_dir` [B], `*`, `chemistry` [K], `strand` [K], `star` [K], `samtools` [K], `n_jobs` [R], `memory_gb` [B], `bam_sort_memory_gb` [B], `total_memory_gb` [K], `run` [K] |
 | `starsolo_workflow.read_starsolo_velocity` | `run_dir` [K], `*`, `sample_id` [K], `output_h5ad` [K], `overwrite` [B] |
 
-### `tidy_table.py`
+### `_utils/tidy_table.py`
 
 No top-level public (non-underscore) functions (since 2026-12-01; the former four functions now live in `verbs`).
 
-### `timecourse_analysis.py`
+### `stats/timecourse_analysis.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `timecourse_analysis.run_mfuzz` | `expression` [K], `*`, `n_clusters` [K], `m` [K], `min_membership` [K], `min_std` [R], `random_seed` [R], `error` [K], `max_iter` [R], `memory_budget_mb` [B] |
 
-### `trajectory_differential_expression.py`
+### `trajectory/differential_expression.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `trajectory_differential_expression.run_trajectory_de` | `adata` [K], `*`, `trajectory_column` [K], `counts_source` [B], `data_source` [K], `latent_columns` [K], `cells` [K], `features` [U], `log2_fc_cutoff` [R], `quantile_breaks` [K], `min_pct` [K], `min_count` [K], `pseudocount` [K], `complete_results` [K] |
 
-### `trajectory_sample_statistics.py`
+### `trajectory/sample_statistics.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `trajectory_sample_statistics.trajectory_sample_statistics` | `data` [K], `metadata` [K], `*`, `source` [B], `response_scale` [K], `pseudotime_column` [K], `donor_column` [K], `sample_column` [K], `features` [U], `numeric_covariates` [K], `categorical_covariates` [K], `branch_column` [K], `branches` [K], `group_column` [U], `group_value` [K], `spline_df` [K], `min_donors` [K], `min_cells` [K], `min_cells_per_donor` [K], `exploratory` [K], `max_dense_bytes` [B] |
 
-### `ucell_scoring.py`
+### `pp/ucell_scoring.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `ucell_scoring.add_ucell_score` | `data` [R], `*`, `signatures` [K], `source` [B], `max_rank` [K], `ties_method` [K], `missing_genes` [K], `chunk_size` [K], `w_neg` [K], `suffix` [K], `n_jobs` [U], `overwrite` [B], `inplace` [B], `store_ranks` [K], `ranks` [K] |
 | `ucell_scoring.score_ucell_bulk` | `expression` [K], `*`, `signatures` [K], `gene_column` [K], `sample_metadata` [U], `sample_column` [K], `groupby` [R], `max_rank` [K], `ties_method` [K], `missing_genes` [K], `chunk_size` [K], `w_neg` [K], `suffix` [K], `n_jobs` [U], `store_ranks` [K], `ranks` [K], `overwrite` [B] |
 
-### `velocity_analysis.py`
+### `trajectory/velocity_analysis.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
@@ -2475,13 +2479,13 @@ No top-level public (non-underscore) functions (since 2026-12-01; the former fou
 | `velocity_analysis.plot_velocity_result` | `data` [K], `*`, `method` [K], `annotation_column` [K], `smooth` [K], `min_mass` [K], `time_cmap` [K] |
 | `velocity_analysis.run_velocity_batch` | `datasets` [K], `*`, `method` [K], `annotation_column` [K], `n_jobs` [U], `random_seed` [U], `min_shared_counts` [K], `n_top_genes` [K], `n_pcs` [K], `n_neighbors` [K], `dynamical` [K], `counts_source` [B], `add_metrics` [K], `overwrite` [B], `output_h5ad` [K] |
 
-### `velocity_loom.py`
+### `trajectory/velocity_loom.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `velocity_loom.add_velocity_layers_from_loom` | `data` [K], `loom_files` [K], `*`, `sample_column` [K], `gene_attribute` [K], `var_column` [K], `layers` [K], `min_cell_fraction` [K], `overwrite` [B] |
 
-### `verbs.py`
+### `core/verbs.py`
 
 dplyr/Seurat-style metadata verbs (added 2026-11-24, see [TIDY_VERBS.md](TIDY_VERBS.md)). The `sctidy_object` methods with the same names are class methods and are not in this table. In `subset`, `features` is a feature ID/selector/var condition, so by the rules it is still marked U.
 
@@ -2521,7 +2525,7 @@ dplyr/Seurat-style metadata verbs (added 2026-11-24, see [TIDY_VERBS.md](TIDY_VE
 | `verbs.pivot_longer` | `data` [K], `/`, `columns` [K], `*`, `names_to` [K], `values_to` [K], `index_to` [K], `drop_na` [K] (added 2026-12-01; 2026-12-04: one list argument, as R `c(...)`) |
 | `verbs.pivot_wider` | `data` [K], `/`, `names_from` [K], `values_from` [K], `*`, `id_columns` [K], `values_fill` [K], `names_sep` [K] (added 2026-12-01) |
 
-### `visualization.py`
+### `plotting/visualization.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |

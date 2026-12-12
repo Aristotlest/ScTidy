@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.history import clear_session_history, set_history_recording
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.history import clear_session_history, set_history_recording
+from sctidy.core.tidy_object import sctidy_object
 
 
 @pytest.fixture(autouse=True)

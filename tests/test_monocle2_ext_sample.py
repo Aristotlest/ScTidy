@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from scipy import sparse, stats
 
-from sctidy.monocle2_ext_sample import run_monocle2_sample_pseudotime_test as run
+from sctidy.trajectory.monocle2_ext_sample import run_monocle2_sample_pseudotime_test as run
 
 N_NULL, N_SIGNAL, N_BINS = 240, 60, 5
 

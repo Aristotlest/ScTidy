@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sctidy import _qvalue as Q
-from sctidy import _smooth_spline as S
+from sctidy._r import qvalue as Q
+from sctidy._r import smooth_spline as S
 
 FIX = Path(__file__).parent / 'fixtures' / 'qvalue' / 'fixture'
 RTOL = 1e-10

@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy._monocle2_ext_common import EXTENSION_NOTE
-from sctidy.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.trajectory._monocle2_ext_common import EXTENSION_NOTE
+from sctidy.trajectory.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
+from sctidy.core.tidy_object import sctidy_object
 
 from _monocle2_ext_synthetic import clean_trajectory, stability
 

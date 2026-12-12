@@ -9,8 +9,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_integration import run_harmony
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.integration.harmony import run_harmony
 
 
 def fixture(n=90):
@@ -62,7 +62,7 @@ class HarmonyTests(unittest.TestCase):
                 c=run_harmony(obj,batch_column='batch',inplace=True)
             self.assertIs(c,obj); self.assertIsInstance(b,type(obj))
             if wrapped:
-                with patch('sctidy.sc_integration.run_harmony', return_value='delegated') as m:
+                with patch('sctidy.integration.harmony.run_harmony', return_value='delegated') as m:
                     self.assertEqual(obj.run_harmony(batch_column='batch'),'delegated')
                     self.assertIs(m.call_args.args[0], obj)
 
@@ -159,7 +159,7 @@ class HarmonyTests(unittest.TestCase):
             np.testing.assert_array_equal(a.obsm['X_pca'],original)
 
     def test_real_backend_roundtrip_downstream(self):
-        from sctidy.dimensionality import build_neighbors, run_scanpy_umap
+        from sctidy.pp.dimensionality import build_neighbors, run_scanpy_umap
         a=fixture(); original=a.copy()
         b=run_harmony(a,batch_column='batch',n_clusters=3,max_iter_harmony=3)
         c=run_harmony(a,batch_column='batch',n_clusters=3,max_iter_harmony=3)
@@ -210,7 +210,7 @@ class HarmonyTests(unittest.TestCase):
 
     def test_backend_version_and_raised_mutation(self):
         a=fixture(); original=a.obsm['X_pca'].copy(); obs=a.obs.copy()
-        with patch('sctidy.sc_integration.UPSTREAM_VERSION','unknown'):
+        with patch('sctidy.integration.harmony.UPSTREAM_VERSION','unknown'):
             with self.assertRaisesRegex(ValueError,'0.0.10'): run_harmony(a,batch_column='batch')
         def broken(x,m,k,**kw):
             x[:]=0; m.iloc[0,0]='changed'; np.random.seed(999)
@@ -261,7 +261,7 @@ class HarmonyTests(unittest.TestCase):
 
     def test_pca_physical_family_boundaries(self):
         import scanpy as sc
-        from sctidy.dimensionality import run_pca
+        from sctidy.pp.dimensionality import run_pca
         for kind in ('native_default', 'native_custom', 'sctidy_custom', 'name_only'):
             with self.subTest(kind=kind):
                 a = fixture(24)

@@ -27,7 +27,7 @@ The neighbour search is pynndescent's approximate search, not the exact search o
 `sc_label_prediction` offers reference-only PCA followed by exact Euclidean kNN with uniform votes. It is not anchor transfer, integration, calibrated probability, accuracy validation, or OOD detection. The caller must assert `same_scale=True` and describe shared units and preprocessing; no transformation is inferred.
 
 ```python
-from sctidy.sc_label_prediction import predict_cell_labels, apply_cell_label_prediction
+from sctidy.annotation.label_prediction import predict_cell_labels, apply_cell_label_prediction
 
 predictions = predict_cell_labels(
     reference, query, label_column="cell_type",

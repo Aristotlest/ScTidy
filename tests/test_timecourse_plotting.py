@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.timecourse_analysis import calculate_fpc, run_mfuzz
-from sctidy.timecourse_plotting import plot_mfuzz_clusters, plot_mfuzz_fpc
+from sctidy.stats.timecourse_analysis import calculate_fpc, run_mfuzz
+from sctidy.stats.timecourse_plotting import plot_mfuzz_clusters, plot_mfuzz_fpc
 
 
 def expression(genes=24, timepoints=4, seed=0):

@@ -1,7 +1,7 @@
 # Split by sample (7.2)
 
 ```python
-from sctidy.sc_sample_split import split_by_sample
+from sctidy.qc.sample_split import split_by_sample
 items = split_by_sample(parent, sample_column='sample', missing='error')
 sample_b = items[0]
 sample_a = items[1]
@@ -21,7 +21,7 @@ A complete small synthetic example is in `examples/split_by_sample_workflow.ipyn
 ## R split_seurat_by_ident composition
 
 ```python
-from sctidy.sc_sample_split import split_by_ident, rename_cells_to_barcode, remove_cell_prefix
+from sctidy.qc.sample_split import split_by_ident, rename_cells_to_barcode, remove_cell_prefix
 samples = split_by_ident(parent, source='layer:counts', identity_column='sample_id', species='human',
                          keep_metadata_columns=['celltype'])
 # {'S1': AnnData, 'S2': AnnData, ...}; sctidy_object: obj.split_by_ident(source='layer:counts')

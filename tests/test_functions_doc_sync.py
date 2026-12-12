@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NOT_DEFINITIONS = {('verbs', 'col')}      # module-level object, documented without a signature
+NOT_DEFINITIONS = {('core.verbs', 'col')}      # module-level object, documented without a signature
 
 
 @pytest.fixture(scope='module')
@@ -45,7 +45,7 @@ def _documented():
 
 
 def _public(current):
-    return {(module, name): value for module, record in current.items() if not module.startswith('_')
+    return {(module, name): value for module, record in current.items() if not any(part.startswith('_') for part in module.split('.'))
             for name, value in record.get('public', {}).items()}
 
 
@@ -97,7 +97,7 @@ def test_parameter_table_defaults_match_source():
     entries = ds.parse_functions_md()
     wrong = []
     for key, module, path in ds.public_definitions():
-        node = ds._find(ast.parse((ds.PACKAGE / f'{module}.py').read_text()), path)
+        node = ds._find(ast.parse((ds.PACKAGE / f"{module.replace('.', '/')}.py").read_text()), path)
         if isinstance(node, ast.ClassDef):
             node = ds._class_init(node)
             if node is None:

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sctidy.overrepresentation import enrich_gene_sets
+from sctidy.stats.overrepresentation import enrich_gene_sets
 
 
 class OverrepresentationTests(unittest.TestCase):
@@ -109,7 +109,7 @@ class OverrepresentationTests(unittest.TestCase):
     def test_independent_scipy_oracle_and_pipeline(self):
         import numpy as np
         from scipy.stats import hypergeom, false_discovery_control
-        from sctidy.pipeline import exec_pipeline
+        from sctidy.core.pipeline import exec_pipeline
         query = ["a", "b", "c"]
         sets = {"z": ["d", "e"], "hit": ["a", "b"], "mixed": ["a", "f", "g"]}
         background = list("abcdefghij")

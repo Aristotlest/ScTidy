@@ -9,7 +9,7 @@ capture library, not a previously cell-called matrix.
 ## API
 
 ```python
-from sctidy.sc_cell_calling import call_droplet_cells, select_droplet_cells
+from sctidy.qc.cell_calling import call_droplet_cells, select_droplet_cells
 
 result = call_droplet_cells(
     droplets, raw_droplets=True, source='X', library_column='capture',

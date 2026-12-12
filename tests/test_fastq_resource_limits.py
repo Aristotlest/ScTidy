@@ -1,9 +1,9 @@
 """Synthetic planning only: no vendor executables or actual machine RAM."""
 import json
 import pytest
-from sctidy import fastq_resources as fr
-from sctidy import fastq_workflow as fw
-from sctidy import starsolo_workflow as sw
+from sctidy.fastq import resources as fr
+from sctidy.fastq import omics_workflow as fw
+from sctidy.fastq import starsolo_workflow as sw
 from test_fastq_workflow import setup_paths
 from test_starsolo_workflow import inputs
 
@@ -178,7 +178,7 @@ def test_starsolo_mandatory_bam_stages(tmp_path,monkeypatch,mode,failure):
 @pytest.mark.parametrize('value', [None, False, True, 'false'])
 def test_removed_public_parameter(tmp_path, value):
     import inspect
-    from sctidy import spatial_fastq as sf
+    from sctidy.fastq import spatial_fastq as sf
     from test_spatial_fastq import inputs as space_inputs
     from test_omics_fastq import prepare
     fq,ref,g,w=inputs(tmp_path)
@@ -285,7 +285,7 @@ def test_cpu_probe_prefers_affinity(monkeypatch):
 
 @pytest.mark.parametrize('hd', [False, True])
 def test_space_ranger_resources(tmp_path,monkeypatch,hd):
-    from sctidy import spatial_fastq as sf
+    from sctidy.fastq import spatial_fastq as sf
     from test_spatial_fastq import inputs as space_inputs
     monkeypatch.setattr(fr,'_physical_memory_gb',lambda:pytest.fail('host probe'))
     monkeypatch.setattr(fr,'_available_cpus',lambda:16)
@@ -315,7 +315,7 @@ def test_space_ranger_resources(tmp_path,monkeypatch,hd):
 
 
 def test_stereoseq_threads_follow_policy(tmp_path,monkeypatch):
-    from sctidy import spatial_fastq as sf
+    from sctidy.fastq import spatial_fastq as sf
     from test_spatial_fastq import saw_inputs
     monkeypatch.setattr(fr,'_physical_memory_gb',lambda:pytest.fail('host probe'))
     monkeypatch.setattr(fr,'_available_cpus',lambda:16)
@@ -350,7 +350,7 @@ def _renamed(plan, key, where):
 
 @pytest.mark.parametrize('where', ['plan', 'resources'])
 def test_renamed_plan_fields_give_clear_error(tmp_path, monkeypatch, where):
-    from sctidy import spatial_fastq as sf
+    from sctidy.fastq import spatial_fastq as sf
     from test_spatial_fastq import inputs as space_inputs, saw_inputs
     monkeypatch.setattr(fr, '_available_cpus', lambda: 16)
     fq, ref = setup_paths(tmp_path)

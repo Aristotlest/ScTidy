@@ -1,4 +1,4 @@
-"""Live R oracle for the native CellChat communication core (sctidy.sc_cellchat).
+"""Live R oracle for the native CellChat communication core (sctidy.communication.cellchat).
 
 Reference: CellChat 2.2.0.9001 at GitHub commit
 75253cd0c9e68410e6e721a6d3a0419a1d7e358f (installed from that tarball, so its
@@ -70,7 +70,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import sc_cellchat as cc
+from sctidy.communication import cellchat as cc
 
 RSCRIPT = _paths.RSCRIPT
 pytestmark = pytest.mark.skipif(not os.path.exists(RSCRIPT), reason='reference Rscript missing')

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from scipy import sparse
 
-from sctidy.pipeline import compile_pipeline
+from sctidy.core.pipeline import compile_pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK = ROOT / 'examples/basic_mainline_workflow.ipynb'
@@ -29,7 +29,7 @@ def parse(cell):
 def workflow():
     namespace = {'__name__': '__basic_mainline__'}
     # enable_pipeline needs a live IPython shell; compile_pipeline handles >>> here.
-    with mock.patch('sctidy.pipeline_interactive.enable_pipeline', lambda shell=None: None):
+    with mock.patch('sctidy.core.pipeline_interactive.enable_pipeline', lambda shell=None: None):
         for cell in code_cells():
             exec(compile_pipeline(cell.source, f'{NOTEBOOK.name}:{cell.id}'), namespace)
     return namespace

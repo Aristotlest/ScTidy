@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_markers import filter_all_markers
+from sctidy.annotation.markers import filter_all_markers
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = str(_paths.r_script('find_all_cluster_markers.R'))

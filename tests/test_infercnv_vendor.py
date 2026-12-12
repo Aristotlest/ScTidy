@@ -14,9 +14,9 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.history import get_history, methods_text
-from sctidy.sc_cnv import run_infercnv, score_cnv, score_ithcna, score_ithgex
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.core.history import get_history, methods_text
+from sctidy.annotation.cnv import run_infercnv, score_cnv, score_ithcna, score_ithgex
+from sctidy.core.tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 needs_infercnvpy = pytest.mark.skipif(importlib.util.find_spec('infercnvpy') is None,
@@ -181,7 +181,7 @@ def test_scanpy_free_runtime_and_vendor_provenance(tmp_path):
         sys.meta_path.insert(0, Reject())
         import warnings
         import numpy as np, pandas as pd, anndata as ad
-        from sctidy.sc_cnv import run_infercnv, score_cnv, score_ithcna, score_ithgex
+        from sctidy.annotation.cnv import run_infercnv, score_cnv, score_ithcna, score_ithgex
         rng = np.random.default_rng(1)
         var = pd.DataFrame({'chromosome': ['chr1'] * 30 + ['chr2'] * 30, 'start': np.arange(60),
                             'end': np.arange(60) + 1}, index=[f'g{i}' for i in range(60)])

@@ -10,9 +10,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.pipeline import exec_pipeline
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_pseudotime_composition import (
+from sctidy.core.pipeline import exec_pipeline
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.trajectory.pseudotime_composition import (
     select_pseudotime_composition_bins as select,
     compare_pseudotime_composition_bin_sensitivity as sensitivity,
     apply_pseudotime_composition_bins as apply,
@@ -359,7 +359,7 @@ class CompositionTests(unittest.TestCase):
 
     def test_unexpected_evaluator_failure_propagates(self):
         from unittest.mock import patch
-        with patch('sctidy.sc_pseudotime_composition._optimize', side_effect=RuntimeError('coding error')):
+        with patch('sctidy.trajectory.pseudotime_composition._optimize', side_effect=RuntimeError('coding error')):
             with self.assertRaisesRegex(RuntimeError, 'coding error'):
                 run()
 
@@ -368,7 +368,7 @@ class CompositionTests(unittest.TestCase):
         current = inventory()
         recorded = json.loads((Path(__file__).resolve().parents[1] / 'docs/api_manifest.json').read_text())
         self.assertEqual(recorded, current)
-        public = current['sc_pseudotime_composition']['public']
+        public = current['trajectory.pseudotime_composition']['public']
         self.assertEqual(set(public), {select.__name__, sensitivity.__name__, apply.__name__})
         for method in (select, sensitivity, apply):
             signature = inspect.signature(method)

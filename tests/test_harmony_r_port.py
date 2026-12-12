@@ -11,9 +11,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy import _harmony_r as h
-from sctidy._r_random import _RUnif
-from sctidy.sc_integration import run_harmony
+from sctidy.integration import _harmony_r as h
+from sctidy._r.random import _RUnif
+from sctidy.integration.harmony import run_harmony
 
 F = Path(__file__).parent / 'fixtures' / 'harmony_r' / 'fixture'
 PROV = json.loads((F / 'provenance.json').read_text())

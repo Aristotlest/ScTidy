@@ -5,10 +5,10 @@ import anndata as ad
 import numpy as np
 import pytest
 
-from sctidy.history import methods_text
-from sctidy.sc_tidy_dict import sctidy_dict
-from sctidy.sc_tidy_object import sctidy_object
-from sctidy.sc_workflow import rerun_umap
+from sctidy.core.history import methods_text
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
+from sctidy.workflows.samples_workflow import rerun_umap
 
 warnings.filterwarnings('ignore', message='Tensorflow not installed')
 
@@ -47,8 +47,8 @@ def test_rerun_reproduces_and_a_new_seed_matches_a_full_rerun(method):
 
 
 def test_rerun_of_run_seurat_and_run_scanpy_umap_calls():
-    from sctidy.dimensionality import build_neighbors, run_scanpy_umap
-    from sctidy.sc_snn_clustering import run_seurat_umap
+    from sctidy.pp.dimensionality import build_neighbors, run_scanpy_umap
+    from sctidy.pp.snn_graph import run_seurat_umap
     a = run_seurat_umap(_adata(), reduction='pca', dims=8, min_dist=0.2, reduction_name='u8')
     out = rerun_umap(a, umap_key='u8', random_seed=5)
     assert isinstance(out, ad.AnnData) and 'X_u8' in a.obsm
@@ -73,7 +73,7 @@ def test_rerun_refuses_unrecorded_replaced_or_foreign_umaps():
         rerun_umap(a, umap_key='other')
     with pytest.raises(ValueError, match="without the 'X_' prefix"):
         rerun_umap(a, umap_key='X_umap')
-    from sctidy.dimensionality import build_neighbors
+    from sctidy.pp.dimensionality import build_neighbors
     regraphed = build_neighbors(_clustered('scanpy').adata, route='scanpy', reduction='pca', dims=5,
                                 overwrite=True)
     with pytest.raises(ValueError, match="graph 'neighbors' may have changed"):

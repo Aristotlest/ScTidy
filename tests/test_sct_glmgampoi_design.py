@@ -6,8 +6,8 @@ from scipy import sparse
 from scipy.optimize._numdiff import approx_derivative
 from scipy.stats import nbinom, poisson
 
-from sctidy._sct_glmgampoi_model import fit_glmgampoi
-from sctidy._sct_glmgampoi_design import _cr_objective_score, _mean_state
+from sctidy._kernels.sct_glmgampoi_model import fit_glmgampoi
+from sctidy._kernels.sct_glmgampoi_design import _cr_objective_score, _mean_state
 import r_oracle_switch
 
 

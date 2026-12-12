@@ -4,9 +4,12 @@ import pandas as pd
 import pytest
 import anndata as ad
 from scipy import sparse
-from sctidy.spatial_analysis import (build_spatial_neighbors, spatial_autocorrelation,
-                              summarize_spatial_neighborhoods)
-from sctidy.sc_tidy_object import sctidy_object
+from sctidy.spatial.analysis import (
+    build_spatial_neighbors,
+    spatial_autocorrelation,
+    summarize_spatial_neighborhoods,
+)
+from sctidy.core.tidy_object import sctidy_object
 
 
 def fixture():
@@ -196,7 +199,7 @@ def test_graph_validation_and_empty_annotation():
 def test_native_h5ad_and_plot(tmp_path):
     import matplotlib
     matplotlib.use('Agg')
-    from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+    from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
     a = graph(k=1)
     path = tmp_path / 'graph.h5ad'
     a.write_h5ad(path)

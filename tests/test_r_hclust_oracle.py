@@ -12,7 +12,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from sctidy._r_hclust import DIST_METHODS, HCLUST_METHODS, r_cutree, r_dist, r_hclust
+from sctidy._r.hclust import DIST_METHODS, HCLUST_METHODS, r_cutree, r_dist, r_hclust
 
 R = _paths.RSCRIPT
 pytestmark = pytest.mark.skipif(not os.path.exists(R), reason='reference Rscript missing')

@@ -20,13 +20,13 @@ The author did **not** open, print, grep, diff, list the contents of, or summari
 - `spec/probes/command_log.md`, `spec/probes/render_help*.R` and `render_help*.out`. They are not on the allowed list and were not opened.
 - Any glmnet source code: the installed package's `R/`, `mortran/` and `libs/` directories, source tarballs, GitHub or CRAN source pages. No directory of the installed glmnet package was listed.
 - In R, no function body was printed: no bare function names, `body()`, `deparse()`, `getAnywhere()`, `:::`, `trace()`, `debug()`, `browser()` or `edit()`. Only `glmnet()` was called, and only `length(f$lambda)`, `f$lambda[1]`, `f$df`, `f$jerr`, warnings and error messages were inspected.
-- Anything under `<scTidy>` other than `sctidy/_glmnet_irls.py` and `docs/cleanroom/glmnet/{SPEC.md,DECISIONS.md,PROVENANCE.md}`. In particular:
-  - no file named `_glmnet_binomial.py`;
-  - no scTidy tests, `benchmarks/glmnet_binomial/`, `tests/fixtures/glmnet_binomial/`, `sc_regulon_elastic_net.py` or `docs/REGULON_RESPONSE_AND_ENET.md`.
+- Anything under `<scTidy>` other than `sctidy/_r/glmnet_irls.py` and `docs/cleanroom/glmnet/{SPEC.md,DECISIONS.md,PROVENANCE.md}`. In particular:
+  - no file named `_r/glmnet_binomial.py`;
+  - no scTidy tests, `benchmarks/glmnet_binomial/`, `tests/fixtures/glmnet_binomial/`, `regulon/elastic_net.py` or `docs/REGULON_RESPONSE_AND_ENET.md`.
   - The allowed `docs/cleanroom/glmnet/PROVENANCE.md` *mentions* some of these names; reading it did not open them.
 - Anything in `<project>/{backups,validation,evidence,staging}`.
 
-Run-time note: `sctidy` is not installed in the `sctidy` conda environment. The test module therefore puts `<scTidy>` on `sys.path` before `import glmnet_binomial`. Importing `sctidy._glmnet_irls` executes the package's `sctidy/__init__.py`. That file was executed by Python but never opened, printed or read by the author.
+Run-time note: `sctidy` is not installed in the `sctidy` conda environment. The test module therefore puts `<scTidy>` on `sys.path` before `import glmnet_binomial`. Importing `sctidy._r.glmnet_irls` executes the package's `sctidy/__init__.py`. That file was executed by Python but never opened, printed or read by the author.
 
 Nothing outside `impl/` was modified. `git status --short` in the scTidy checkout printed nothing (0 lines) after the final run. No package was installed. BLAS, OpenMP and numba were limited to 1 thread in every test run, and R was run single-threaded.
 
@@ -37,7 +37,7 @@ Nothing outside `impl/` was modified. `git status --short` in the scTidy checkou
 | `cleanroom/glmnet_driver/INTERFACE.md` | full read |
 | `cleanroom/glmnet_driver/spec/SPEC_DRIVER.md` | full read |
 | `cleanroom/glmnet_driver/spec/PROVENANCE.md` | full read |
-| `scTidy/sctidy/_glmnet_irls.py` | full read |
+| `scTidy/sctidy/_r/glmnet_irls.py` | full read |
 | `scTidy/docs/cleanroom/glmnet/SPEC.md`, `DECISIONS.md`, `PROVENANCE.md` | full read |
 | `spec/probes/common.R`, `run_r.sh` | full read |
 | `spec/probes/P02_lambdamax.R`, `P03_lambdaseq.R`, `P04_earlystop.R`, `P05_userlambda.R`, `P06_devscale_misc.R`, `P08_interp.R`, `P09_cv.R`, `P10_cv_extra.R`, `P11_errors.R`, `P12_reference.R`, `P13_limits_stop.R`, `P13b_limits_stop.R`, `P13c_limits_devmax.R`, `P17_control_defaults.R`, `P18_pf_inf.R`, `P19_maxit_small.R` | full read |
@@ -54,7 +54,7 @@ All Python runs used `<sctidy-env>/bin/python -B` (Python 3.12.16, numpy 2.2.6, 
 
 1. `ls` and `cat` of the files in §2 (plus the Read tool for `SPEC_DRIVER.md`), and the `grep` of the three help pages.
 2. JSON inspection: Python heredocs printing the keys and `args` of the fixture files (no files written).
-3. Import check: `PYTHONPATH=<scTidy> python -B -c "from sctidy._glmnet_irls import irls_wls_binomial"`. Without `PYTHONPATH`, the import failed (`ModuleNotFoundError: No module named 'sctidy'`), and `pip show sctidy` reported the package as not installed.
+3. Import check: `PYTHONPATH=<scTidy> python -B -c "from sctidy._r.glmnet_irls import irls_wls_binomial"`. Without `PYTHONPATH`, the import failed (`ModuleNotFoundError: No module named 'sctidy'`), and `pip show sctidy` reported the package as not installed.
 4. New black-box probe (R1.16, §4):
    `LC_ALL=C OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 <R-4.6.2-env>/bin/Rscript --vanilla Q1_no_eligible.R > Q1_no_eligible.log 2>&1` (in `impl/probes/`, exit 0).
 5. Development smoke runs: Python heredocs that called `fit_glmnet_binomial` on the P12 fits and on the P06/P19/P03 budget cases, printing metrics (no files written).

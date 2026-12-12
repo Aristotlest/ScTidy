@@ -35,7 +35,7 @@ This document contains no glmnet source code and was derived from none. Every ru
 | `dr_k` | `1 − dev_k / nd`, the deviance ratio at the k-th fitted lambda (1-based) |
 | `big` | 9.9e35 |
 
-Solver functions (existing, in `sctidy/_glmnet_irls.py`; must not be rewritten):
+Solver functions (existing, in `sctidy/_r/glmnet_irls.py`; must not be rewritten):
 
 - `irls_wls_binomial(x, y, w, alpha, lam, penalty, cl_lower, cl_upper, intr, thresh, max_irls, max_cd, exmx, pmin, beta_init, intercept_init) -> (beta, intercept, dev, n_pass, converged)`
 - `binomial_null_deviance(y, w, intercept, pmin)`

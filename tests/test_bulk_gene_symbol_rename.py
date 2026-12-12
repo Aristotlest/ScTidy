@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.gene_annotation_db import build_gene_annotation_db, convert_gene_ids_to_symbol as rename
+from sctidy.core.gene_annotation_db import build_gene_annotation_db, convert_gene_ids_to_symbol as rename
 from test_gene_annotation_db import source
 
 
@@ -146,8 +146,8 @@ def test_empty(database, column):
 
 
 def test_pipeline_to_limma_gene_column(database):
-    from sctidy.bulk_limma import run_bulk_limma_expression
-    from sctidy.pipeline import compile_pipeline
+    from sctidy.stats.bulk_limma import run_bulk_limma_expression
+    from sctidy.core.pipeline import compile_pipeline
     rng = np.random.default_rng(613)
     data = pd.DataFrame(rng.normal(3, .4, (40, 6)), columns=[f's{i}' for i in range(6)])
     data.insert(0, 'gene', ['103', '102'] + [f'unknown{i}' for i in range(38)])

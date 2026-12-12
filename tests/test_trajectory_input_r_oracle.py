@@ -15,7 +15,7 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_trajectory_input import downsample_cells, prepare_trajectory_input
+from sctidy.trajectory.inputs import downsample_cells, prepare_trajectory_input
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('build_trajectory_input_from_seurat.R')

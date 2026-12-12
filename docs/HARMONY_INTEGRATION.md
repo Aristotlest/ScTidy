@@ -8,7 +8,7 @@ independent copy, including ordinary nested metadata;
 not updated inplace. Backed input requires explicit `.to_memory()` first.
 
 ```python
-from sctidy.sc_integration import run_harmony
+from sctidy.integration.harmony import run_harmony
 integrated = run_harmony(adata, batch_column='capture_batch',
                          reduction='pca', key_added='X_pca_harmony',
                          random_seed=0, n_clusters=3)
@@ -17,7 +17,7 @@ integrated = run_harmony(adata, batch_column='capture_batch',
 ## Backends
 
 `backend='harmonypy'` (default, unchanged behaviour) calls the vendored
-harmonypy 0.0.10. `backend='harmony_r'` runs `sctidy._harmony_r`, a pure-Python
+harmonypy 0.0.10. `backend='harmony_r'` runs `sctidy.integration._harmony_r`, a pure-Python
 port of **R harmony 2.1.0** (`RunHarmony` / `HarmonyMatrix` C++ core,
 GPL-3). It reproduces R's float32 arithmetic, Armadillo's k-means
 (`kmeans_centers` + 10 one-iteration `arma::kmeans` rounds, dead-mean

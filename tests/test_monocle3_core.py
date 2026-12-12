@@ -3,9 +3,13 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.special import logsumexp
-from sctidy.monocle3_trajectory import (fit_monocle3_simpleppt, learn_monocle3_graph,
-    order_monocle3_cells, plot_monocle3_graph)
-from sctidy._monocle3_core import _connect_tips, _prune_tree
+from sctidy.trajectory.monocle3_trajectory import (
+    fit_monocle3_simpleppt,
+    learn_monocle3_graph,
+    order_monocle3_cells,
+    plot_monocle3_graph,
+)
+from sctidy.trajectory._monocle3_core import _connect_tips, _prune_tree
 
 
 def frame(x):
@@ -14,7 +18,7 @@ def frame(x):
 
 @pytest.mark.parametrize('offset', [0., 1e8, -1e8])
 def test_squared_distances_translation_zero_and_unit(offset):
-    from sctidy._monocle3_core import _pairwise_sq_dist
+    from sctidy.trajectory._monocle3_core import _pairwise_sq_dist
     a = np.array([[0., 1., 1.], [0., 0., 0.]])
     b = np.array([[1., 0.], [0., 2.]])
     np.testing.assert_array_equal(_pairwise_sq_dist(a + offset, a + offset),
@@ -26,7 +30,7 @@ def test_squared_distances_translation_zero_and_unit(offset):
 @pytest.mark.parametrize('offset', [0., 1e8, -1e8])
 def test_neighbors_and_nearest_principal_node_translation(offset):
     import igraph as ig
-    from sctidy._monocle3_core import search_nn_matrix, _find_nearest_point_on_mst
+    from sctidy.trajectory._monocle3_core import search_nn_matrix, _find_nearest_point_on_mst
     x = np.array([[0., 0.], [1., 0.], [3., 0.]]) + offset
     nn = search_nn_matrix(x, x, 3)
     np.testing.assert_array_equal(nn['nn.idx'], [[1, 2, 3], [2, 1, 3], [3, 2, 1]])
@@ -40,7 +44,7 @@ def test_neighbors_and_nearest_principal_node_translation(offset):
 
 
 def test_soft_assignment_translation():
-    from sctidy._monocle3_core import _soft_assignment
+    from sctidy.trajectory._monocle3_core import _soft_assignment
     x = np.array([[0., 1., 3.], [0., 0., 0.]])
     c = x[:, [0, 2]]
     p, obj = _soft_assignment(x, c, .8)
@@ -135,7 +139,7 @@ def test_partition_roots_and_shortest_path_oracle():
 
 
 def test_projection_line_numeric_oracle():
-    from sctidy._monocle3_core import _project2mst
+    from sctidy.trajectory._monocle3_core import _project2mst
     import igraph as ig
     y = np.array([[0., 2.], [0., 0.]])
     z = np.array([[.25, 1., 1.75], [1., -1., .5]])
@@ -205,7 +209,7 @@ def test_singletons_collision_and_seed():
 
 def test_anndata_facade_preservation_and_draw():
     import anndata as ad
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     x = frame(np.c_[np.linspace(0, 3, 20), np.zeros(20)])
     a = ad.AnnData(np.arange(60).reshape(20, 3), obs=pd.DataFrame({'p': [0]*20,
         'meta': pd.Categorical(['a', None]*10)}, index=x.index))
@@ -226,7 +230,7 @@ def test_anndata_facade_preservation_and_draw():
 def test_graph_survives_h5ad_round_trip(tmp_path):
     # anndata stores the per-cell Series of uns['monocle3_graph'] as one-column DataFrames.
     import anndata as ad
-    from sctidy.monocle3_graph_test import run_monocle3_graph_test
+    from sctidy.trajectory.monocle3_graph_test import run_monocle3_graph_test
     rng = np.random.default_rng(5); t = np.linspace(0, 10, 120)
     a = ad.AnnData(rng.poisson(2, (120, 6)).astype(float),
                    obs=pd.DataFrame({'monocle3_size_factor': 1.}, index=[f'c{i}' for i in range(120)]))
@@ -259,7 +263,7 @@ def test_roots_and_missing_labels_rejected():
 
 def test_one_function_accepts_frames_and_objects():
     import anndata as ad
-    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.core.tidy_object import sctidy_object
     x = frame(np.c_[np.linspace(0, 3, 20), np.zeros(20)])
     a = ad.AnnData(np.ones((20, 2)), obs=pd.DataFrame({'p': [0]*20}, index=x.index))
     a.obsm['X_test'] = x.to_numpy()

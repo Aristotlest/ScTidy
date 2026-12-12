@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
-from sctidy._sct_glmgampoi_model import fit_glmgampoi
+from sctidy._kernels.sct_glmgampoi_model import fit_glmgampoi
 
 rng = np.random.default_rng(81)
 n = 24

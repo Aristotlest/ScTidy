@@ -9,9 +9,9 @@ import pandas as pd
 import importlib.util
 import pytest
 
-from sctidy import gene_annotation_db as annotation
-from sctidy.overrepresentation import add_enrichment_gene_symbols as annotate
-from sctidy.overrepresentation import enrich_gene_sets as ora
+from sctidy.core import gene_annotation_db as annotation
+from sctidy.stats.overrepresentation import add_enrichment_gene_symbols as annotate
+from sctidy.stats.overrepresentation import enrich_gene_sets as ora
 
 needs_gseapy = pytest.mark.skipif(importlib.util.find_spec('gseapy') is None, reason='optional gseapy backend not installed')
 
@@ -166,7 +166,7 @@ def test_explicit_entrez_single_query(databases, monkeypatch):
 
 @needs_gseapy
 def test_ora_annotation_pipeline(databases):
-    from sctidy.pipeline import exec_pipeline
+    from sctidy.core.pipeline import exec_pipeline
     query, sets, background = ["2", "1"], {"hit": ["1", "2"], "zero": ["3"]}, ["1", "2", "3", "0"]
     original = ora(query, gene_sets=sets, background=background, min_gene_set_size=1)
     namespace = dict(query=query, sets=sets, background=background, ora=ora, annotate=annotate)

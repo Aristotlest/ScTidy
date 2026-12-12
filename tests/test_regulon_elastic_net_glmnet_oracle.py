@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy import sc_regulon_elastic_net as en
+from sctidy.regulon import elastic_net as en
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'regulon_elastic_net' / 'fixture'
 PROV = json.loads((FIX / 'provenance.json').read_text())

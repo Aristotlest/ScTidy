@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.gene_annotation_db import build_gene_annotation_db as build, convert_gene_ids as query
-from sctidy.object_io import create_sc_object
-from sctidy.sc_features import annotate_sc_features
+from sctidy.core.gene_annotation_db import build_gene_annotation_db as build, convert_gene_ids as query
+from sctidy.io.object_io import create_sc_object
+from sctidy.pp.features import annotate_sc_features
 
 
 @pytest.fixture(autouse=True)
@@ -152,7 +152,7 @@ def test_bad_sources(tmp_path):
 
 
 def test_annotation_and_io(db,tmp_path,monkeypatch):
-    monkeypatch.setattr('sctidy.gene_annotation_db._internal_db_path',lambda species: db[1])
+    monkeypatch.setattr('sctidy.core.gene_annotation_db._internal_db_path',lambda species: db[1])
     counts=pd.DataFrame([[1,2,3,0]],index=['c'],columns=['ENSG1.9','ENSG3','ENSG4','absent'])
     obj=create_sc_object(counts); original=obj.adata.copy()
     result=obj.annotate_sc_features(species='human',strip_ensembl_version=True)
@@ -173,7 +173,7 @@ def test_annotation_and_io(db,tmp_path,monkeypatch):
 
 
 def test_preflight_and_no_partial_writes(db,monkeypatch):
-    monkeypatch.setattr('sctidy.gene_annotation_db._internal_db_path',lambda species: db[1])
+    monkeypatch.setattr('sctidy.core.gene_annotation_db._internal_db_path',lambda species: db[1])
     obj=create_sc_object(pd.DataFrame([[1]],index=['c'],columns=['ENSG1']))
     before=obj.adata.copy()
     for kwargs in ({'species':'mmu'}, {'species':'hsa','qc_feature_sets':{'bad':[]}}):
@@ -182,7 +182,7 @@ def test_preflight_and_no_partial_writes(db,monkeypatch):
     with pytest.raises(ValueError): obj.annotate_sc_features(species='human',from_type='BAD')
     obj.annotate_sc_features(species='human',inplace=True)
     def fail(*a,**k): raise AssertionError('query before conflict check')
-    monkeypatch.setattr('sctidy.gene_annotation_db.convert_gene_ids',fail)
+    monkeypatch.setattr('sctidy.core.gene_annotation_db.convert_gene_ids',fail)
     with pytest.raises(ValueError): obj.annotate_sc_features(species='human',inplace=True)
     with pytest.raises(ValueError): annotate_sc_features(before[:,:],species='human',inplace=True)
 

@@ -71,7 +71,7 @@
   },
   "ported": {
     "_core.py": {
-      "R/core.R": "DESeq 274, estimateDispersionsGeneEst 658, estimateDispersionsFit 865 (parametric; automatic fitType = \"local\" substitution on failure), estimateDispersionsMAP 944, estimateDispersionsPriorVar 1136, nbinomWaldTest 1333, replaceOutliers 2089, getBaseMeansAndVariances 2158, robustMethodOfMomentsDisp 2297, trimmedCellVariance 2322, trimmedVariance 2346, calculateCooksDistance 2353, recordMaxCooks 2369, nOrMoreInCell 2386, roughDispEstimate 2442, momentsDispEstimate 2459, linearModelMu 2474, linearModelMuNormalized 2485, refitWithoutOutliers 2504, checkFullRank 2644, getAndCheckWeights 2717 (weights fixed at 1); parametricDispersionFit 2186 (ported here with R glm.fit on Cdqrls); estimateSizeFactorsForMatrix 536 reused from sctidy._deseq2_size_factors; localDispersionFit 2214 (through _locfit.py); varLogDispEsts and the prior variance reused from sctidy._deseq2_dispersion",
+      "R/core.R": "DESeq 274, estimateDispersionsGeneEst 658, estimateDispersionsFit 865 (parametric; automatic fitType = \"local\" substitution on failure), estimateDispersionsMAP 944, estimateDispersionsPriorVar 1136, nbinomWaldTest 1333, replaceOutliers 2089, getBaseMeansAndVariances 2158, robustMethodOfMomentsDisp 2297, trimmedCellVariance 2322, trimmedVariance 2346, calculateCooksDistance 2353, recordMaxCooks 2369, nOrMoreInCell 2386, roughDispEstimate 2442, momentsDispEstimate 2459, linearModelMu 2474, linearModelMuNormalized 2485, refitWithoutOutliers 2504, checkFullRank 2644, getAndCheckWeights 2717 (weights fixed at 1); parametricDispersionFit 2186 (ported here with R glm.fit on Cdqrls); estimateSizeFactorsForMatrix 536 reused from sctidy.stats._deseq2_size_factors; localDispersionFit 2214 (through _locfit.py); varLogDispEsts and the prior variance reused from sctidy.stats._deseq2_dispersion",
       "R/fitNbinomGLMs.R": "fitNbinomGLMs 29, fitNbinomGLMsOptim 340",
       "R/wrappers.R": "fitDispWrapper 26, fitDispGridWrapper 63, fitBetaWrapper 102",
       "R/results.R": "results 303 (numeric contrast, Wald), pvalueAdjustment 669, filtered_p 752, getContrast 791, cleanContrast 863, contrastAllZeroNumeric 1276",
@@ -131,15 +131,15 @@
   ],
   "vendored_sha256": {
     "LICENSE": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
-    "NOTICE": "90f7798c91b8152bb0519e2a9ba816d288d66f75cfd2d42d88b94ee8531a8b9d",
+    "NOTICE": "c6e67abab9d90b6f1cacad0ad29aad3c1da64015775210bed2d7e6379c5cf4c1",
     "__init__.py": "917c4cef23ced56ab3bde3787204782b49158e66abc0d947eefab7d724ddce29",
     "_blas.py": "b610fd40c78a934d39515c318905106e3b33027fb407bcf8a93fd1fcf43b1ee4",
-    "_core.py": "ac66d862abbb3bea4a2a69f04446e69aa0b6e9c35f8e1f4167e964a614da808b",
-    "_kernels.py": "53acb902621cd737187af202e7dabf753af9970946f04b5bb8818e487c0ad2e0",
+    "_core.py": "4a24bb1a7e0638058f759b92d48b01f7ba5afb7831aed64cd412dc4eeee3a3fe",
+    "_kernels.py": "2a2ad0badcb77ecb9dd70cdc5c177b20867d57e1a326a89e9fcc6aaf47ca6809",
     "_lbfgsb.py": "8c2bd98f248ffe13ca428cad3c21c58ad73ceddb7c4a71e3df85cf9b9bb51bfc",
     "_linpack.py": "1a0d4220e99adda44cea5567fec3c48a0f848a1a8963d0f9929fa3ce680b19c1",
     "_locfit.py": "0c4c80a9e4d9fb8ae0108b8d3d898036ba4b4b3f31ebead41615fd4cd89f640b",
-    "_nmath.py": "a5b554a2e90f0c8d1b1d7ff3ee6183e48cbd1e59d24107f3a72de3f7d82924f0"
+    "_nmath.py": "18382012f7440c03f4e21373bdbd55bc0f1413542bcff9439e891f3032971378"
   },
   "locfit_tarball": {
     "name": "locfit_1.5-9.12.tar.gz",

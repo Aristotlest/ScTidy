@@ -20,7 +20,8 @@ class ZeroDistanceGraphTests(unittest.TestCase):
                 importlib.import_module(name)
         except ImportError as exc:
             raise unittest.SkipTest(f'Optional graph dependencies unavailable: {exc}') from exc
-        cls.dim = importlib.import_module('sctidy.dimensionality')
+        cls.dim = importlib.import_module('sctidy.pp.dimensionality')
+        cls.gc = importlib.import_module('sctidy.clustering.graph_clusters')
 
     def _make_graph(self, empty_distances=False):
         source = self.ad.AnnData(self.np.ones((8, 3)))
@@ -42,7 +43,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
     def _assert_success(self, empty_distances=False):
         graph = self._make_graph(empty_distances)
         before = pickle.dumps(graph)
-        for operation in (self.dim.run_scanpy_umap, self.dim._cluster_leiden):
+        for operation in (self.dim.run_scanpy_umap, self.gc._cluster_leiden):
             with self.subTest(operation=operation.__name__):
                 result = operation(graph, neighbors_key='neighbors', inplace=False)
                 self.assertIsNot(result, graph)
@@ -58,7 +59,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
         graph = self._make_graph(empty_distances)
         graph.obsp['connectivities'] = self.sparse.csr_matrix((8, 8))
         before = pickle.dumps(graph)
-        for operation in (self.dim.run_scanpy_umap, self.dim._cluster_leiden):
+        for operation in (self.dim.run_scanpy_umap, self.gc._cluster_leiden):
             with self.subTest(operation=operation.__name__):
                 with self.assertRaisesRegex(ValueError, 'positive connections'):
                     operation(graph, neighbors_key='neighbors', inplace=False)

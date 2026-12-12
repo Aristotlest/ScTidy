@@ -5,7 +5,7 @@
   ``fit``/``restricted`` (exact bounded QP + L1 stopping): weights max_abs <= 1e-9,
   identical doublet classes/pairs, bulk weights rtol <= 1e-9.
 * R RNG streams: ``sample(1:L, k)`` (``do_sample``, incl. ``k < L``) and the hashed
-  ``sample2`` path against ``sctidy._r_random``.
+  ``sample2`` path against ``sctidy._r.random``.
 * End to end (opt-in, ``SCTIDY_RUN_R_ORACLES=1``): ``set.seed(seed)`` before
   ``Reference()``/``SpatialRNA()``/``create.RCTD()``/``run.RCTD()`` versus
   ``run_rctd(random_seed=seed)``: identical sigma-fit spots (in order), identical
@@ -25,10 +25,10 @@ from scipy import sparse
 
 import _oracle
 import r_oracle_switch
-from sctidy._r_random import _RUnif, _sample_int_fast
+from sctidy._r.random import _RUnif, _sample_int_fast
 from sctidy._vendor.rctd import fit
 from sctidy._vendor.rctd.modes import restricted
-from sctidy.spatial_deconvolution import run_rctd
+from sctidy.spatial.deconvolution import run_rctd
 
 PKG = {'spacexr': '2.2.1'}
 TYPES = list('ABCD')

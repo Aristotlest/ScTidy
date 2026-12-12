@@ -40,12 +40,13 @@ def cancor_mean(x, y, k=30):
 
 def main(D, R, OUT):
     from d2_full_py import read_input
-    from sctidy.sc_workflow import set_workflow
-    from sctidy.sc_qc import add_qc_metrics
-    from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-    from sctidy.dimensionality import run_pca
-    from sctidy.dimensionality import build_neighbors, find_clusters
-    from sctidy.sc_markers import find_all_markers
+    from sctidy.workflows.samples_workflow import set_workflow
+    from sctidy.qc.metrics import add_qc_metrics
+    from sctidy.pp.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
+    from sctidy.pp.dimensionality import run_pca
+    from sctidy.pp.dimensionality import build_neighbors
+    from sctidy.clustering.graph_clusters import find_clusters
+    from sctidy.annotation.markers import find_all_markers
     OUT.mkdir(parents=True, exist_ok=False)
     out = {}
     rc = pd.read_csv(R / 'cells.csv', index_col='cell')
