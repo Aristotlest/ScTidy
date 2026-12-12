@@ -1,6 +1,6 @@
 # Constraints for the CI test job (.github/workflows/ci.yml): the versions of the
 # sctidy development environment for every package that `pip install ".[test,scanpy,plotting,doublets,gsea]"`
-# resolves on a clean Python 3.12 (generated 2026-12-03 from that environment's pip freeze; doublets/gsea added 2026-12-12).
+# resolves on a clean Python 3.12 (generated 2026-12-03 from that environment's pip freeze; doublets/gsea and pytest-xdist added 2026-12-12).
 # Without them CI installs the newest releases (e.g. pandas 3, anndata 0.13), which the
 # code base is not yet adapted to. Not a lock of the full environment.
 adjustText==1.4.0
@@ -17,6 +17,7 @@ contourpy==1.4.0
 cycler==0.12.1
 debugpy==1.8.22
 donfig==0.8.1.post1
+execnet==2.1.2
 executing==2.3.0
 fast-array-utils==1.5.1
 fastjsonschema==2.22.3
@@ -75,6 +76,7 @@ Pygments==2.21.0
 pynndescent==0.7.0
 pyparsing==3.3.3
 pytest==9.2.0
+pytest-xdist==3.8.0
 python-dateutil==4.0.0
 pytz==2026.6
 PyYAML==6.0.3
