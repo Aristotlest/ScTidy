@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.3
+
+Lower memory use for steps that change only metadata; no function or parameter changed.
+
+### Results that can change
+
+- `set_idents`, `set_default_source`, `set_workflow`, `standardize_column_names`,
+  `rename_cells_to_barcode` and `remove_cell_prefix` (default `inplace=False`) no longer
+  copy every matrix. Like the other non-inplace steps (`docs/COMMON_API_SEMANTICS.md`),
+  the result shares the input's unchanged matrices (X, layers, obsm, varm, obsp, varp,
+  raw.X) read-only and copies obs, var and uns. On a 100,000 × 20,000 sparse object with
+  a counts layer, the peak new allocation of `set_idents` and `set_workflow` drops from
+  about 640 MiB to under 10 MiB. Values, history and the Methods text are unchanged.
+  When such a step returns a plain AnnData, an in-place write into one of its shared
+  matrices now raises `ValueError: assignment destination is read-only`; call
+  `.copy()` first. Through `obj.adata` from user code the matrix is copied on access,
+  as before. An AnnData the caller still holds (`sctidy_object(adata)`) is still copied,
+  never aliased.
+
+### Tests and docs
+
+- CI installs the `doublets` and `gsea` extras that some tests need, skips the R and
+  fixture-machine-bound checks it cannot run, and runs the fast subset in parallel with
+  pytest-xdist (about 10 instead of 15 minutes per run).
+- ruff also checks unused imports and variables in the package (F401, F841, F811).
+- `docs/README.md` lists every documentation page by topic; `docs/API_REFERENCE.md` is
+  titled "API semantics notes" and points to the manifest and `docs/FUNCTIONS.md` for
+  signatures.
+- Every notebook that runs from bundled synthetic data was re-executed with 0.5.3.
+
 ## 0.5.2
 
 Editor support; no function, parameter or result changed at runtime.
